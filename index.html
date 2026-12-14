@@ -739,7 +739,7 @@ $('#odoHint').addEventListener('click',e=>{if(e.target.tagName==='B'&&!car().odo
 const hd=t=>`<h2>${t}<button class="x" aria-label="Close">×</button></h2>`;
 
 // Garage
-function switchCar(id){combo=null;S.cur=id;ls.set(CACHE,S);if(retired(car())&&view==='fill')view='stats';if(!retired(car())&&view==='combo')view='fill';document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+view));document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));['#iMiles','#iGal','#iTotal','#iPrice'].forEach(s=>$(s).value='');edits=[];src='p';for(const k in PW)$(PW[k]).classList.remove('auto');render()}
+function switchCar(id){combo=null;S.cur=id;ls.set(CACHE,S);if(view==='combo')view=retired(car())?'stats':'fill';if(retired(car())&&view==='fill')view='stats';document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+view));document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));['#iMiles','#iGal','#iTotal','#iPrice'].forEach(s=>$(s).value='');edits=[];src='p';for(const k in PW)$(PW[k]).classList.remove('auto');render()}
 $('#chips').addEventListener('change',e=>{const v=e.target.value;if(!v)return;if(combo){combo=null;ls.set(COMBO_ON,false)}switchCar(v)});
 $('#chips').addEventListener('click',e=>{const ch=e.target.closest('[data-chip]');if(ch){if(combo){combo=null;ls.set(COMBO_ON,false);go('fill')}return switchCar(ch.dataset.chip)}if(e.target.closest('#carBtn'))garage();if(e.target.closest('#comboBtn'))comboPicker()});
 function garage(){
