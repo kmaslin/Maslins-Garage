@@ -73,6 +73,15 @@ header h1 img{height:58px;width:auto;display:block}
 .win.auto .tag{visibility:visible}
 .sep{border-top:2px dashed var(--line);margin:12px 0}
 .grades{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:var(--tint);border-radius:14px;padding:4px;margin-bottom:10px}
+.stn{display:flex;align-items:center;gap:8px;width:100%;border:1px dashed var(--line);background:none;border-radius:12px;padding:8px 12px;min-height:44px;margin:-2px 0 10px;text-align:left;font-size:14px;color:var(--ink)}
+.stn svg{width:18px;height:18px;flex:none;fill:none;stroke:var(--carT);stroke-width:2}
+.stn span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.stn span small{color:var(--mute)}
+.stn b{color:var(--carT);font-size:13px;flex:none}
+.stn.busy svg{animation:rot 1.2s linear infinite}
+.slist button{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:10px 12px;margin-top:8px;min-height:52px}
+.slist button.on{border:2px solid var(--blue2)}
+.stlist{display:grid;gap:0}.stlist div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:10px 0;border-top:1px solid var(--line)}.stlist div:first-child{border-top:0}
+.stlist b{font-family:"Barlow Condensed";font-size:20px}
 .grades button{border:0;background:none;border-radius:10px;min-height:42px;font-size:14px;font-weight:600;color:var(--mute);padding:0 2px;white-space:nowrap;display:flex;align-items:center;justify-content:center}
 .grades button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.18)}
 .grades button.on i{display:inline-block;flex:none;width:8px;height:8px;border-radius:50%;margin-right:5px;background:var(--gc)}
@@ -111,6 +120,7 @@ h2{font-size:24px;margin:0 0 10px}
       </div>
       <div class="pbody">
         <div class="grades" id="gradeSeg" role="radiogroup" aria-label="Fuel grade"></div>
+        <button type="button" class="stn" id="stnChip" aria-label="Gas station"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span id="stnTxt">Gas station</span><b id="stnAct"></b></button>
         <div class="prow"><label for="iTotal">Total<small>sale $</small></label><div class="win" id="wT"><em>$</em><input id="iTotal" inputmode="decimal" enterkeyhint="next" placeholder="0.00"><span class="tag">AUTO</span></div></div>
         <div class="prow"><label for="iGal">Gallons<small>volume</small></label><div class="win" id="wG"><input id="iGal" inputmode="numeric" enterkeyhint="next" placeholder="0.000"></div></div>
         <div class="prow"><label for="iPrice">Price<small>per gallon</small></label><div class="win sm" id="wP"><em>$</em><input id="iPrice" inputmode="decimal" enterkeyhint="next" placeholder="0.000"><span class="tag">AUTO</span></div></div>
@@ -188,6 +198,7 @@ body.combo nav{display:none}body.ret nav{grid-template-columns:repeat(3,1fr)}bod
   <div class="card chart"><h2>Miles per month</h2><p class="sm" id="cMilesTxt" style="margin:-6px 0 4px"></p><svg class="line" id="cMilesSvg" role="img" aria-label="Combined miles per month by car"></svg><div class="legend" id="cLegend1"></div></div>
   <div class="card chart"><h2>Fuel spend per month</h2><p class="sm" id="cSpendTxt" style="margin:-6px 0 4px"></p><svg class="line" id="cSpendSvg" role="img" aria-label="Combined fuel spend per month by car"></svg><div class="legend" id="cLegend2"></div></div>
   <div class="card chart"><h2>Gas price by grade</h2><p class="sm" id="cPriceTxt" style="margin:-6px 0 4px"></p><svg class="line" id="cPriceSvg" role="img" aria-label="Average price per gallon by fuel grade"></svg><div class="legend" id="cLegend3"></div></div>
+  <div class="card chart"><h2>Gas stations</h2><p class="sm mute" style="margin:-6px 0 4px">Most visited by these cars in this period.</p><div class="stlist" id="cStList"></div></div>
   <div class="card chart"><h2>By car</h2><div id="comboShare"></div></div>
   <p class="sm mute" style="text-align:center">Combined view shows stats only. Tap a car above to log fill-ups or service.</p>
 </div></section>
@@ -199,6 +210,7 @@ body.combo nav{display:none}body.ret nav{grid-template-columns:repeat(3,1fr)}bod
   <div class="card chart"><h2 id="mTitle">Monthly average MPG</h2><div class="bars" id="mBars"></div><div class="xl" id="mX"></div><p class="sm mute" id="mNote"></p></div>
   <div class="card chart"><h2>Recent fill-ups</h2><p class="sm" id="trendTxt" style="margin:-6px 0 4px;font-weight:600"></p><svg class="line" id="lineSvg" role="img" aria-label="MPG of recent fill-ups"></svg></div>
   <div class="card chart"><h2 id="milesTitle">Miles per month</h2><p class="sm" id="milesTxt" style="margin:-6px 0 4px"></p><svg class="line" id="milesSvg" role="img" aria-label="Miles driven per month, last 12 months"></svg></div>
+  <div class="card chart"><h2>Gas stations</h2><p class="sm mute" style="margin:-6px 0 4px">Most visited in this period, with the average price you paid there.</p><div class="stlist" id="stList"></div></div>
   <div class="card chart"><h2>Gas price per gallon</h2><p class="sm" id="priceTxt" style="margin:-6px 0 4px"></p><svg class="line" id="priceSvg" role="img" aria-label="Average price per gallon by month"></svg></div>
 </div></section>
 
@@ -305,7 +317,7 @@ const CONFIG={api:'https://script.google.com/macros/s/AKfycbyMyTjA8z9T_YuYobmyYq
 const PWKEY='maslingarage.familyPassword',CACHE='maslingarage.cache',PEND='maslingarage.pending';
 const COLS={
   Cars:['id','name','year','make','model','color','since','mode','cost','odoAdj','odoSet','city','factory','fuel','status'],
-  Fuel:['id','car','kind','date','odo','miles','gal','price','city','partial','missed','brand','note','cost','t','grade'],
+  Fuel:['id','car','kind','date','odo','miles','gal','price','city','partial','missed','brand','note','cost','t','grade','station','stationAddr'],
   Service:['id','car','item','name','date','odo','cost','note','group'],
   Schedule:['key','car','id','name','mi','mo','use','soft','oem','rec','order']};
 const NUMS=new Set(['year','odoAdj','city','odo','miles','gal','price','cost','t','mi','mo','use','order']);
@@ -388,7 +400,7 @@ async function load(){
     const d=await(await fetch(CONFIG.api,{cache:'no-store'})).json();
     if(d.ok&&!pending.length){S=fromServer(d);snap=rows(S);ls.set(CACHE,S);syncState='ok'}
   }catch(e){syncState='offline'}
-  pill();render();
+  pill();render();if(syncState==='ok')resolveGeoQueue();
 }
 function pill(){
   const el=document.getElementById('sync');if(!el)return;
@@ -492,6 +504,7 @@ function renderFill(c,st){
   $('#iMiles').placeholder=mode==='trip'?'0':String(Math.round(st.odo)).slice(-3);
   $('#iMiles').inputMode=mode==='trip'?'decimal':'numeric';
   if(!fillGrade||fillGradeCar!==c.id){fillGrade=grade(c);fillGradeCar=c.id}
+  stationUI();setTimeout(()=>locate(),0);
   $('#gradeSeg').innerHTML=Object.entries(GRADES).map(([k,v])=>`<button type="button" role="radio" aria-checked="${k===fillGrade}" class="${k===fillGrade?'on':''}" data-g="${k}" style="--gc:${v[1]}"><i></i>${k==='midgrade'?'Mid':v[0]}</button>`).join('');
   const lastF=st.f[st.f.length-1];
   if(!edits.length&&!$('#iPrice').value&&!$('#iTotal').value&&!$('#iGal').value&&lastF){$('#iPrice').value=lastF.price.toFixed(3);src='p';edits=['p']}
@@ -549,6 +562,13 @@ function periodStats(c,st,per){
   return {...st,f,m,miles,gal,spent,count:f.length,avg:mg?mm/mg:null,best,last:m[m.length-1]||null,avgPrice:gal?spent/gal:null,perFill:f.length?spent/f.length:null,perMile:miles?spent/miles:null,perMonth:f.length/months,city:f.length?f.reduce((a,x)=>a+(x.city??50),0)/f.length:st.city};
 }
 $('#periodSeg2').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(b){ls.set(PERIOD,b.dataset.p);render()}});
+// Most-visited stations among the given fill-ups. Older Fuelly fill-ups only have a brand, so they group by brand.
+function stationList(fills,el){
+  const by={};for(const x of fills){const k=(x.station||x.brand||'').trim();if(!k)continue;const key=k+'|'+(x.stationAddr||'');
+    const o=by[key]=by[key]||{name:k,addr:x.stationAddr||'',n:0,g:0,c:0,last:''};o.n++;o.g+=x.gal;o.c+=x.gal*x.price;if(x.date>o.last)o.last=x.date}
+  const list=Object.values(by).sort((a,b)=>b.n-a.n).slice(0,8),un=fills.filter(x=>!(x.station||x.brand)).length;
+  el.innerHTML=list.length?list.map(o=>`<div><span><b style="font-family:inherit;font-size:16px">${esc(o.name)}</b>${o.addr?`<br><span class="sm mute">${esc(o.addr)}</span>`:''}</span><b>$${(o.c/o.g).toFixed(3)}</b><span class="sm mute">${o.n} fill-up${o.n>1?'s':''} · last ${fd(o.last)}</span><span class="sm mute" style="text-align:right">avg / gal</span></div>`).join('')+(un?`<p class="sm mute" style="margin:8px 0 0">${un} fill-up${un>1?'s':''} without a station.</p>`:''):'<p class="sm mute">No stations recorded in this period yet.</p>';
+}
 function renderStats(c,stAll){
   const per=curPer(),st=periodStats(c,stAll,per);
   for(const b of $('#periodSeg2').children)b.classList.toggle('on',b.dataset.p===per);
@@ -574,7 +594,7 @@ function renderStats(c,stAll){
   const mn=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   $('#mX').innerHTML=ks.map(k=>`<span>${yr?"'"+k.slice(2):mn[+k.slice(5)-1].slice(0,3)}</span>`).join('');
   $('#mNote').textContent='';$('#mTitle').textContent=yr?'Average MPG by year':'Monthly average MPG';
-  drawLine(stAll);drawMiles(stAll,per);drawPrice(stAll,per);
+  drawLine(stAll);drawMiles(stAll,per);drawPrice(stAll,per);stationList(st.f,$('#stList'));
 }
 let lineData=[];
 function drawLine(st){
@@ -676,7 +696,7 @@ function renderLog(c,st){
   $('#logMore').style.display=rows.length>logN?'block':'none';
   $('#logBody').innerHTML=rows.slice(0,logN).map(x=>x.kind==='note'
     ?`<tr data-id="${x.id}"><td>${fd(x.date)}</td><td class="note" colspan="4">✎ ${esc(x.note||'Note')}</td><td>${x.cost?money(x.cost):''}</td></tr>`
-    :`<tr data-id="${x.id}"><td>${fd(x.date)}${x.note?' <span class="mute sm">✎</span>':''}</td><td>${x.miles}</td><td>${x.gal.toFixed(3)}</td><td>${x.mpg!=null?x.mpg.toFixed(2):(x.partial?'partial':'—')}</td><td>${x.price.toFixed(3)}</td><td>${money(x.gal*x.price)}</td></tr>`).join('')||'<tr><td colspan="6" class="mute">Nothing matches.</td></tr>';
+    :`<tr data-id="${x.id}"><td>${fd(x.date)}${x.note?' <span class="mute sm">✎</span>':''}${x.station||x.brand?`<br><span class="mute" style="font-size:12px">${esc(x.station||x.brand)}</span>`:''}</td><td>${x.miles}</td><td>${x.gal.toFixed(3)}</td><td>${x.mpg!=null?x.mpg.toFixed(2):(x.partial?'partial':'—')}</td><td>${x.price.toFixed(3)}</td><td>${money(x.gal*x.price)}</td></tr>`).join('')||'<tr><td colspan="6" class="mute">Nothing matches.</td></tr>';
 }
 
 function renderSvc(c,st){
@@ -708,6 +728,59 @@ function inferOdo(raw,odo){
 // Pump fields. Gallons is always what you type. Total and price fill each other in from gallons:
 // whichever of the two you typed last is kept, and the other is worked out.
 let src='p',edits=[],fillGrade=null,fillGradeCar=null;
+// ---- Gas station from the phone's location ----
+// The phone's position is only used on the device to find nearby stations (OpenStreetMap). Only the chosen
+// station's name and address are saved with the fill-up; coordinates are never sent to the sheet.
+const GEOQ='maslingarage.geoQueue';
+let geo={state:'idle',cands:[],pick:null,at:0};
+const hav=(a,b,c,d)=>{const R=6371e3,r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 2*R*Math.asin(Math.sqrt(x))};
+async function findStations(lat,lon){
+  const q=`[out:json][timeout:10];nwr["amenity"="fuel"](around:300,${lat},${lon});out center tags;`;
+  for(const ep of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){
+    try{const r=await fetch(ep,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q)});if(!r.ok)continue;
+      const d=await r.json();
+      return (d.elements||[]).map(el=>{const t=el.tags||{},la=el.lat??el.center?.lat,lo=el.lon??el.center?.lon;
+        return {name:String(t.name||t.brand||'Gas station'),brand:String(t.brand||t.name||''),addr:String([t['addr:housenumber'],t['addr:street']].filter(Boolean).join(' ')||t['addr:city']||''),dist:hav(lat,lon,la,lo)}})
+        .sort((a,b)=>a.dist-b.dist).slice(0,6)}catch(e){}}
+  throw new Error('lookup failed');
+}
+function locate(force){
+  if(view!=='fill'||combo||retired(car()))return;
+  if(!navigator.geolocation){geo.state='unsupported';stationUI();return}
+  if(!force&&geo.state!=='idle'&&Date.now()-geo.at<180000)return;
+  geo={...geo,state:'locating',at:Date.now()};stationUI();
+  navigator.geolocation.getCurrentPosition(async p=>{
+    geo.lat=p.coords.latitude;geo.lon=p.coords.longitude;
+    try{geo.cands=await findStations(geo.lat,geo.lon);if(!geo.pick?.manual)geo.pick=geo.cands[0]||null;geo.state=geo.pick?'found':'none'}
+    catch(e){geo.state='offline'}
+    stationUI();
+  },err=>{geo.state=err.code===1?'denied':'error';stationUI()},{enableHighAccuracy:true,timeout:12000,maximumAge:60000});
+}
+function stationUI(){
+  const t=$('#stnTxt'),a=$('#stnAct'),ch=$('#stnChip');if(!t)return;
+  ch.classList.toggle('busy',geo.state==='locating');
+  const p=geo.pick;
+  if(p){t.innerHTML=`<b style="color:var(--ink);font-size:14px">${esc(p.name)}</b>${p.addr?` <small>· ${esc(p.addr)}</small>`:''}`;a.textContent=geo.cands.length>1||p.manual?'Change':'Edit';return}
+  a.textContent='Add';
+  t.innerHTML=`<small>${{locating:'Finding the gas station…',none:'No gas station found nearby',denied:'Location is off for this app',offline:'Offline · station will be filled in when you’re back online',error:'Couldn’t get your location',unsupported:'Location isn’t available here'}[geo.state]||'Gas station'}</small>`;
+}
+$('#stnChip').addEventListener('click',()=>{
+  sheet(hd('Gas station')+`<div class="slist">${geo.cands.map((c,i)=>`<button type="button" data-i="${i}" class="${geo.pick&&!geo.pick.manual&&geo.pick.name===c.name&&geo.pick.addr===c.addr?'on':''}"><span><b>${esc(c.name)}</b><br><span class="sm mute">${esc(c.addr||c.brand)}</span></span><span class="sm mute">${c.dist<1000?Math.round(c.dist*3.281)+' ft':(c.dist/1609).toFixed(1)+' mi'}</span></button>`).join('')}</div>
+  <form id="stF"><label>Or type the station<input id="stN" placeholder="Buc-ee’s, H-E-B, Shell…" value="${esc(geo.pick?.manual?geo.pick.name:'')}"></label><div class="acts"><button type="button" class="btn" id="stNone">No station</button><button type="button" class="btn" id="stRetry">Find again</button><button class="btn pri">Use this name</button></div></form>`);
+  $('#sheet').querySelectorAll('[data-i]').forEach(b=>b.addEventListener('click',()=>{geo.pick=geo.cands[+b.dataset.i];geo.state='found';close();stationUI()}));
+  $('#stF').addEventListener('submit',e=>{e.preventDefault();const n=$('#stN').value.trim();if(!n)return;geo.pick={name:n,brand:n,addr:'',manual:true};geo.state='found';close();stationUI()});
+  $('#stNone').addEventListener('click',()=>{geo.pick=null;geo.state='idle';geo.at=Date.now();close();stationUI();$('#stnTxt').innerHTML='<small>No station</small>'});
+  $('#stRetry').addEventListener('click',()=>{close();geo.pick=null;locate(true)});
+});
+// Fill-ups saved offline keep the position on this phone only, until the station can be looked up.
+async function resolveGeoQueue(){
+  const q=ls.get(GEOQ)||{};let changed=false;
+  for(const id of Object.keys(q)){const x=S.fuel.find(f=>f.id===id);if(!x||x.station){delete q[id];continue}
+    try{const c=await findStations(q[id].lat,q[id].lon);if(c[0]){x.station=c[0].name;x.stationAddr=c[0].addr;x.brand=x.brand||c[0].brand;changed=true}delete q[id]}catch(e){break}}
+  ls.set(GEOQ,q);if(changed){save();render()}
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)locate()});
+addEventListener('online',()=>{resolveGeoQueue();if(geo.state==='offline')locate(true)});
 $('#gradeSeg').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(!b)return;fillGrade=b.dataset.g;for(const x of $('#gradeSeg').children){x.classList.toggle('on',x===b);x.setAttribute('aria-checked',x===b)}});
 const PF={t:'#iTotal',g:'#iGal',p:'#iPrice'},PW={t:'#wT',g:'#wG',p:'#wP'},PLACES={t:2,g:3,p:3};
 function pump(changed){
@@ -748,9 +821,11 @@ $('#fillForm').addEventListener('submit',e=>{
   const c=car();
   const o=calc().odo;
   const gsel=fillGrade||grade(c);if(c.fuel!==gsel)c.fuel=gsel;
-  const x={id:uid(),car:c.id,kind:'fuel',grade:gsel,odo:o?o.full:null,date:$('#iDate').value||today(),miles:+m.toFixed(1),gal:+g.toFixed(3),price:+p.toFixed(3),city:+$('#iCity').value,partial:$('#iPartial').checked,missed:$('#iMissed').checked,note:$('#iNote').value.trim(),t:Date.now()};
+  const sp=geo.pick;
+  const x={id:uid(),car:c.id,kind:'fuel',grade:gsel,station:sp?.name||'',stationAddr:sp?.addr||'',brand:sp?.brand||'',odo:o?o.full:null,date:$('#iDate').value||today(),miles:+m.toFixed(1),gal:+g.toFixed(3),price:+p.toFixed(3),city:+$('#iCity').value,partial:$('#iPartial').checked,missed:$('#iMissed').checked,note:$('#iNote').value.trim(),t:Date.now()};
   S.fuel.push(x);save();
   ['#iMiles','#iGal','#iTotal','#iPrice','#iNote'].forEach(s=>{$(s).value=''});edits=[];src='p';for(const k in PW)$(PW[k]).classList.remove('auto');delete $('#iCity').dataset.touched;$('#iPartial').checked=$('#iMissed').checked=false;$('#iDate').value=today();
+  if(!sp&&geo.state==='offline'&&geo.lat!=null){const q=ls.get(GEOQ)||{};q[x.id]={lat:geo.lat,lon:geo.lon};ls.set(GEOQ,q)}
   document.activeElement?.blur();render();
   const mp=fills(c).find(f=>f.id===x.id)?.mpg;
   toast(`Saved · ${mp!=null?mp.toFixed(1)+' mpg':'partial fill'} · ${money(x.gal*x.price)}`,()=>{S.fuel=S.fuel.filter(f=>f.id!==x.id);save();render()});
@@ -800,8 +875,8 @@ $('#logBody').addEventListener('click',e=>{const tr=e.target.closest('tr[data-id
 function editEntry(id){
   const x=S.fuel.find(f=>f.id===id);if(!x)return;
   if(x.kind==='note')return noteSheet(x);
-  sheet(hd('Edit fill-up')+`<form id="eF"><div class="row"><label>Date<input type="date" id="eD" value="${x.date}"></label><label>Trip miles<input id="eM" inputmode="decimal" value="${x.miles}"></label></div><div class="row"><label>Gallons<input id="eG" inputmode="decimal" value="${x.gal}"></label><label>$ / gal<input id="eP" inputmode="decimal" value="${x.price}"></label></div><div class="row"><label>City %<input id="eC" inputmode="numeric" value="${x.city??50}"></label><label>Fuel grade<select id="eGr">${Object.entries(GRADES).map(([k,v])=>`<option value="${k}" ${(x.grade||grade(car()))===k?'selected':''}>${v[0]}</option>`).join('')}</select></label><label>Note<input id="eN" value="${esc(x.note)}"></label></div><label class="chk"><input type="checkbox" id="eX" ${x.partial?'checked':''}>Partial fill</label><label class="chk"><input type="checkbox" id="eMs" ${x.missed?'checked':''}>Missed the fill-up before this</label><div class="acts"><button type="button" class="btn del" id="eDel">Delete</button><button class="btn pri">Save</button></div></form>`);
-  $('#eF').addEventListener('submit',e=>{e.preventDefault();Object.assign(x,{date:$('#eD').value,miles:num($('#eM').value)||0,gal:num($('#eG').value)||0,price:num($('#eP').value)||0,city:num($('#eC').value)??50,grade:$('#eGr').value,note:$('#eN').value.trim(),partial:$('#eX').checked,missed:$('#eMs').checked});save();close();render()});
+  sheet(hd('Edit fill-up')+`<form id="eF"><div class="row"><label>Date<input type="date" id="eD" value="${x.date}"></label><label>Trip miles<input id="eM" inputmode="decimal" value="${x.miles}"></label></div><div class="row"><label>Gallons<input id="eG" inputmode="decimal" value="${x.gal}"></label><label>$ / gal<input id="eP" inputmode="decimal" value="${x.price}"></label></div><div class="row"><label>City %<input id="eC" inputmode="numeric" value="${x.city??50}"></label><label>Fuel grade<select id="eGr">${Object.entries(GRADES).map(([k,v])=>`<option value="${k}" ${(x.grade||grade(car()))===k?'selected':''}>${v[0]}</option>`).join('')}</select></label><label>Station<input id="eSt" value="${esc(x.station||x.brand||'')}"></label><label>Note<input id="eN" value="${esc(x.note)}"></label></div><label class="chk"><input type="checkbox" id="eX" ${x.partial?'checked':''}>Partial fill</label><label class="chk"><input type="checkbox" id="eMs" ${x.missed?'checked':''}>Missed the fill-up before this</label><div class="acts"><button type="button" class="btn del" id="eDel">Delete</button><button class="btn pri">Save</button></div></form>`);
+  $('#eF').addEventListener('submit',e=>{e.preventDefault();Object.assign(x,{date:$('#eD').value,miles:num($('#eM').value)||0,gal:num($('#eG').value)||0,price:num($('#eP').value)||0,city:num($('#eC').value)??50,grade:$('#eGr').value,station:$('#eSt').value.trim(),note:$('#eN').value.trim(),partial:$('#eX').checked,missed:$('#eMs').checked});save();close();render()});
   $('#eDel').addEventListener('click',()=>{const i=S.fuel.indexOf(x);S.fuel.splice(i,1);save();close();render();toast('Fill-up deleted',()=>{S.fuel.splice(i,0,x);save();render()})});
 }
 function noteSheet(x){
@@ -958,7 +1033,7 @@ function renderCombo(){
     const b=stacked($('#cSpendSvg'),ks,sp,f$,cur),avg2=b.full.reduce((x,o)=>x+o.v,0)/(b.full.length||1);
     $('#cSpendTxt').innerHTML=`Average <b>${money(avg2)}</b> a month together · trend <b style="color:${b.chg>0?'var(--bad)':'var(--ok)'}">${b.chg>0?'▲ up':'▼ down'} ${money(Math.abs(b.chg))}</b>`;
   }
-  drawGradePrices(cars);
+  drawGradePrices(cars);stationList(rows.flatMap(r=>r.st.f.filter(x=>inP(x.date))),$('#cStList'));
   $('#comboShare').innerHTML=rows.map(r=>{const pct=T.miles?r.miles/T.miles*100:0;return `<div class="share"><span class="nm"><i class="dot" style="background:${esc(r.c.color)}"></i>${esc(r.c.name)}</span><span><b>${n0(r.miles)} mi</b></span><div class="bar"><i style="width:${pct.toFixed(1)}%;background:${esc(r.c.color)}"></i></div><span class="meta">${pct.toFixed(0)}% of miles · ${money(r.spent)} · ${r.mpg?r.mpg.toFixed(1)+' mpg':'—'} · ${n0(r.gal)} gal · ${r.n} fill-ups</span></div>`}).join('');
 }
 // Monthly average price paid per gallon, one line per fuel grade, last 36 months.
