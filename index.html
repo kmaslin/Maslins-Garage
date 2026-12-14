@@ -38,6 +38,10 @@ header h1 img{height:58px;width:auto;display:block}
 .chip i{width:10px;height:10px;border-radius:50%;background:var(--cc)}
 .chip.on{background:var(--cc);border-color:var(--cc);color:#fff}.chip.on i{background:#fff}
 .chip.add{color:#c3c8d4;font-weight:500}
+.chip.pickc{position:relative;padding-right:12px;cursor:pointer}.chip.pickc b{font-size:12px;opacity:.8}
+.chip.pickc select{appearance:none;-webkit-appearance:none;background:none;border:0;color:inherit;font:inherit;font-weight:600;padding:0;min-height:40px;max-width:11em;cursor:pointer}
+.chip.pickc select option,.chip.pickc select optgroup{color:#111;background:#fff}
+.chip.pickc:not(.on) i{background:#888}
 .empty{padding:40px 16px;text-align:center}
 </style>
 <header><div class="wrap">
@@ -147,7 +151,7 @@ svg.line{width:100%;height:200px;display:block}
 .split i{display:block}.split{display:flex;height:14px;border-radius:7px;overflow:hidden;gap:2px;margin:8px 0 4px}
 </style>
 <style>
-body.combo nav{display:none}body.combo{padding-bottom:24px}
+body.combo nav{display:none}body.ret nav{grid-template-columns:repeat(3,1fr)}body.ret nav [data-v=fill]{display:none}body.combo{padding-bottom:24px}
 .chip.combo{border-style:dashed}.chip.combo.on{background:#3f4656;border-color:#3f4656;border-style:solid;color:#fff}
 .seg{display:inline-flex;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:3px}
 .seg button{border:0;background:none;padding:6px 10px;border-radius:8px;font-size:14px;color:var(--mute);min-height:36px}
@@ -294,7 +298,7 @@ const days=(a,b)=>Math.round((b-a)/864e5);
 const CONFIG={api:'https://script.google.com/macros/s/AKfycbyMyTjA8z9T_YuYobmyYqTR6KZGIzJHj-hApdKI6k9vY1plyrrYvaAQ-QgAr4gLvDe8/exec'};
 const PWKEY='maslingarage.familyPassword',CACHE='maslingarage.cache',PEND='maslingarage.pending';
 const COLS={
-  Cars:['id','name','year','make','model','color','since','mode','cost','odoAdj','odoSet','city','factory','fuel'],
+  Cars:['id','name','year','make','model','color','since','mode','cost','odoAdj','odoSet','city','factory','fuel','status'],
   Fuel:['id','car','kind','date','odo','miles','gal','price','city','partial','missed','brand','note','cost','t'],
   Service:['id','car','item','name','date','odo','cost','note','group'],
   Schedule:['key','car','id','name','mi','mo','use','soft','oem','rec','order']};
@@ -457,10 +461,16 @@ function render(){
   const c=car(),st=stats(c);
   const accent=combo?'#3f4656':(c.color||'#1e40af');
   document.documentElement.style.setProperty('--car',accent);document.documentElement.style.setProperty('--blue2',accent);
-  $('#chips').innerHTML=S.cars.map(x=>`<button class="chip ${!combo&&x.id===c.id?'on':''}" role="tab" aria-selected="${!combo&&x.id===c.id}" data-chip="${esc(x.id)}" style="--cc:${esc(x.color||'#888')}"><i></i>${esc(x.name)}</button>`).join('')+`<button class="chip combo ${combo?'on':''}" id="comboBtn" aria-pressed="${!!combo}">${combo?`Combined · ${comboCars().length}`:'Combine'}</button><button class="chip add" id="carBtn">+ Garage</button>`;
+  const owned=S.cars.filter(x=>!retired(x)),gone=S.cars.filter(retired),isRet=retired(c);
+  const opt=x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`;
+  $('#chips').innerHTML=`<label class="chip pickc ${!combo&&!isRet?'on':''}" style="--cc:${esc(!isRet?c.color:'#888')}"><i></i><select id="ownSel" aria-label="Owned vehicles">${isRet||combo?'<option value="" selected>Owned</option>':''}<optgroup label="Owned vehicles">${owned.map(opt).join('')}</optgroup></select><b>▾</b></label>`
+   +(gone.length?`<label class="chip pickc ${!combo&&isRet?'on':''}" style="--cc:${esc(isRet?c.color:'#888')}"><i></i><select id="retSel" aria-label="Retired vehicles">${!isRet||combo?'<option value="" selected>Retired</option>':''}<optgroup label="Retired vehicles">${gone.map(opt).join('')}</optgroup></select><b>▾</b></label>`:'')
+   +`<button class="chip combo ${combo?'on':''}" id="comboBtn" aria-pressed="${!!combo}">${combo?`Combined · ${comboCars().length}`:'Combine'}</button><button class="chip add" id="carBtn">+ Garage</button>`;
+  if(!combo){const sel=isRet?$('#retSel'):$('#ownSel');if(sel)sel.value=c.id}
   $('#pName').textContent=c.name;$('#pModel').textContent=`${c.year||''} ${c.make||''} ${c.model||''}`.trim();
   $('#odoTxt').textContent=n0(st.odo)+' mi';
-  document.body.classList.toggle('combo',!!combo);
+  document.body.classList.toggle('combo',!!combo);document.body.classList.toggle('ret',!combo&&retired(c));
+  if(!combo&&retired(c)&&view==='fill'){go('stats');return}
   if(combo){$('#pName').textContent='';renderCombo();return}
   renderFill(c,st);
   if(view==='stats')renderStats(c,st);
@@ -716,7 +726,7 @@ $('#toastUndo').addEventListener('click',()=>{undoFn&&undoFn();$('#toast').class
 document.addEventListener('pointermove',e=>{const el=e.target.closest?.('[data-tip]');const tp=$('#tip');if(!el){tp.style.display='none';return}tp.textContent=el.dataset.tip;tp.style.display='block';tp.style.left=Math.min(innerWidth-tp.offsetWidth-8,e.clientX+12)+'px';tp.style.top=(e.clientY-40)+'px'});
 
 // ---- Nav ----
-function go(v){if(combo&&v!=='combo')v='combo';view=v;document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));scrollTo(0,0);render()}
+function go(v){if(combo&&v!=='combo')v='combo';if(!combo&&retired(car())&&(v==='fill'||v==='combo'))v='stats';view=v;document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));scrollTo(0,0);render()}
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(b.dataset.v)});
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g)go(g.dataset.go)});
 
@@ -729,14 +739,17 @@ $('#odoHint').addEventListener('click',e=>{if(e.target.tagName==='B'&&!car().odo
 const hd=t=>`<h2>${t}<button class="x" aria-label="Close">×</button></h2>`;
 
 // Garage
-function switchCar(id){combo=null;S.cur=id;ls.set(CACHE,S);['#iMiles','#iGal','#iTotal','#iPrice'].forEach(s=>$(s).value='');edits=[];src='p';for(const k in PW)$(PW[k]).classList.remove('auto');render()}
+function switchCar(id){combo=null;S.cur=id;ls.set(CACHE,S);if(retired(car())&&view==='fill')view='stats';if(!retired(car())&&view==='combo')view='fill';document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+view));document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));['#iMiles','#iGal','#iTotal','#iPrice'].forEach(s=>$(s).value='');edits=[];src='p';for(const k in PW)$(PW[k]).classList.remove('auto');render()}
+$('#chips').addEventListener('change',e=>{const v=e.target.value;if(!v)return;if(combo){combo=null;ls.set(COMBO_ON,false)}switchCar(v)});
 $('#chips').addEventListener('click',e=>{const ch=e.target.closest('[data-chip]');if(ch){if(combo){combo=null;ls.set(COMBO_ON,false);go('fill')}return switchCar(ch.dataset.chip)}if(e.target.closest('#carBtn'))garage();if(e.target.closest('#comboBtn'))comboPicker()});
 function garage(){
-  sheet(hd('Garage')+S.cars.map(c=>`<button class="carrow ${c.id===S.cur?'on':''}" data-car="${c.id}"><span class="dot" style="background:${esc(c.color||'#888')};width:14px;height:14px"></span><span style="flex:1"><b>${esc(c.name)}</b><br><span class="sm mute">${c.year} ${esc(c.make)} ${esc(c.model)}</span></span></button>`).join('')+
-  `<h2 style="margin-top:20px;font-size:20px">Add a car</h2><form id="carForm"><label>Nickname<input id="cN" required placeholder="e.g. The Pilot"></label><div class="row"><label>Year<input id="cY" inputmode="numeric" required></label><label>Make<input id="cMk" required></label></div><div class="row"><label>Fuel grade<select id="cF">${Object.entries(GRADES).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('')}</select></label><label>Model<input id="cMd" required></label><label>Current odometer<input id="cO" inputmode="numeric" required></label></div><div class="acts"><button class="btn pri">Add car</button></div></form>`);
+  const row=c=>`<div style="display:flex;gap:8px;align-items:center"><button class="carrow ${c.id===S.cur?'on':''}" data-car="${c.id}"><span class="dot" style="background:${esc(c.color||'#888')};width:14px;height:14px"></span><span style="flex:1"><b>${esc(c.name)}</b><br><span class="sm mute">${c.year} ${esc(c.make)} ${esc(c.model)}</span></span></button><button class="btn" data-ret="${c.id}" style="margin-top:8px;flex:none">${retired(c)?'Un-retire':'Retire'}</button></div>`;
+  sheet(hd('Garage')+[['Owned vehicles',S.cars.filter(c=>!retired(c))],['Retired vehicles',S.cars.filter(retired)]].filter(g=>g[1].length).map(([t,cs])=>`<p class="sm mute" style="margin:12px 0 0;font-weight:600">${t}</p>`+cs.map(row).join('')).join('')+
+  `<h2 style="margin-top:20px;font-size:20px">Add a car</h2><form id="carForm"><label>Nickname<input id="cN" required placeholder="e.g. The Pilot"></label><div class="row"><label>Year<input id="cY" inputmode="numeric" required></label><label>Make<input id="cMk" required></label></div><div class="row"><label>Fuel grade<select id="cF">${Object.entries(GRADES).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('')}</select></label><label>Model<input id="cMd" required></label><label>Current odometer<input id="cO" inputmode="numeric" required></label></div><div class="row"><label>Theme color<input id="cC" type="color" value="#9b1c31" style="padding:4px;height:44px"></label><label>Status<select id="cS"><option value="owned">Owned</option><option value="retired">Retired</option></select></label></div><div class="acts"><button class="btn pri">Add car</button></div></form>`);
   $('#sheet').querySelectorAll('[data-car]').forEach(b=>b.addEventListener('click',()=>{close();switchCar(b.dataset.car)}));
+  $('#sheet').querySelectorAll('[data-ret]').forEach(b=>b.addEventListener('click',()=>{const c=S.cars.find(x=>x.id===b.dataset.ret);c.status=retired(c)?'owned':'retired';save();close();render();garage()}));
   $('#carForm').addEventListener('submit',e=>{e.preventDefault();const id=uid();const cols=['#9b1c31','#0f766e','#7c3aed','#b45309','#334155'];
-    S.cars.push({id,fuel:$('#cF').value,name:$('#cN').value.trim(),year:+$('#cY').value,make:$('#cMk').value.trim(),model:$('#cMd').value.trim(),color:cols[S.cars.length%cols.length],since:today(),mode:'odo',cost:'ppg',odoSet:true,odoAdj:+num($('#cO').value)||0,city:50,factory:false,schedule:GENERIC.map(x=>({...x}))});
+    S.cars.push({id,fuel:$('#cF').value,status:$('#cS').value,name:$('#cN').value.trim(),year:+$('#cY').value,make:$('#cMk').value.trim(),model:$('#cMd').value.trim(),color:$('#cC').value||cols[S.cars.length%cols.length],since:today(),mode:'odo',cost:'ppg',odoSet:true,odoAdj:+num($('#cO').value)||0,city:50,factory:false,schedule:GENERIC.map(x=>({...x}))});
     S.cur=id;save();close();render();toast('Car added. Ask Claude to load its factory schedule.')});
 }
 
@@ -848,10 +861,11 @@ let combo=null;
 const GRADES={regular:['Regular','#16a34a'],midgrade:['Midgrade','#d97706'],premium:['Premium','#9333ea'],diesel:['Diesel','#475569']};
 // A car's fuel grade, with a fallback for cars saved before the grade was stored.
 const grade=c=>GRADES[c.fuel]?c.fuel:/golf r|gti|wrx|type r|amg|m\d/i.test(c.model||'')?'premium':'regular';
+const retired=c=>c&&c.status==='retired';
 const comboCars=()=>S.cars.filter(c=>(combo||[]).includes(c.id));
 function comboPicker(){
   const sel=new Set(ls.get(COMBO_SEL)||S.cars.map(c=>c.id));
-  sheet(hd('Combine cars')+`<form id="kF" class="pick"><h3>Pick any cars<span><button type="button" data-all="1">All</button><button type="button" data-all="0">None</button></span></h3>${S.cars.map(c=>`<label class="row2"><input type="checkbox" value="${esc(c.id)}" ${sel.has(c.id)?'checked':''}><span class="dot" style="background:${esc(c.color)}"></span>${esc(c.name)} <span class="sm mute">${c.year} ${esc(c.make)} ${esc(c.model)} · ${GRADES[grade(c)][0]}</span></label>`).join('')}<div class="acts"><button class="btn pri">Show combined stats</button></div><p class="sm" id="kMsg"></p></form>`);
+  sheet(hd('Combine cars')+`<form id="kF" class="pick"><h3>Pick any cars<span><button type="button" data-all="1">All</button><button type="button" data-all="0">None</button></span></h3>${[['Owned vehicles',S.cars.filter(c=>!retired(c))],['Retired vehicles',S.cars.filter(retired)]].filter(g=>g[1].length).map(([t,cs])=>`<p class="sm mute" style="margin:12px 0 0;font-weight:600">${t}</p>`+cs.map(c=>`<label class="row2"><input type="checkbox" value="${esc(c.id)}" ${sel.has(c.id)?'checked':''}><span class="dot" style="background:${esc(c.color)}"></span>${esc(c.name)} <span class="sm mute">${c.year} ${esc(c.make)} ${esc(c.model)} · ${GRADES[grade(c)][0]}</span></label>`).join('')).join('')}<div class="acts"><button class="btn pri">Show combined stats</button></div><p class="sm" id="kMsg"></p></form>`);
   $('#kF').addEventListener('click',e=>{const h=e.target.closest('[data-all]');if(h)$('#kF').querySelectorAll('input').forEach(i=>i.checked=h.dataset.all==='1')});
   $('#kF').addEventListener('submit',e=>{e.preventDefault();const ids=[...$('#kF').querySelectorAll('input:checked')].map(i=>i.value);if(ids.length<1){$('#kMsg').textContent='Pick at least one car.';return}
     combo=ids;ls.set(COMBO_SEL,ids);ls.set(COMBO_ON,true);close();go('combo')});
