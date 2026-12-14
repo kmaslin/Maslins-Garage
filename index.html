@@ -72,6 +72,10 @@ header h1 img{height:58px;width:auto;display:block}
 .win .tag{font-size:11px;font-weight:700;color:var(--carT);margin-left:6px;align-self:center;visibility:hidden}
 .win.auto .tag{visibility:visible}
 .sep{border-top:2px dashed var(--line);margin:12px 0}
+.grades{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:var(--tint);border-radius:14px;padding:4px;margin-bottom:10px}
+.grades button{border:0;background:none;border-radius:10px;min-height:42px;font-size:14px;font-weight:600;color:var(--mute);padding:0 2px;white-space:nowrap;display:flex;align-items:center;justify-content:center}
+.grades button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.grades button.on i{display:inline-block;flex:none;width:8px;height:8px;border-radius:50%;margin-right:5px;background:var(--gc)}
 .hint{font-size:13px;color:var(--mute);margin:-2px 0 8px calc(6.2em + 10px);min-height:1.2em}
 .hint b{color:var(--ink)}
 .modeBtn{background:none;border:0;color:var(--carT);font-size:12px;font-weight:600;padding:2px 0;text-align:left;min-height:24px}
@@ -106,6 +110,7 @@ h2{font-size:24px;margin:0 0 10px}
         <div class="odo"><b id="odoTxt"></b><button type="button" id="odoSet">Set odometer</button></div>
       </div>
       <div class="pbody">
+        <div class="grades" id="gradeSeg" role="radiogroup" aria-label="Fuel grade"></div>
         <div class="prow"><label for="iTotal">Total<small>sale $</small></label><div class="win" id="wT"><em>$</em><input id="iTotal" inputmode="decimal" enterkeyhint="next" placeholder="0.00"><span class="tag">AUTO</span></div></div>
         <div class="prow"><label for="iGal">Gallons<small>volume</small></label><div class="win" id="wG"><input id="iGal" inputmode="numeric" enterkeyhint="next" placeholder="0.000"></div></div>
         <div class="prow"><label for="iPrice">Price<small>per gallon</small></label><div class="win sm" id="wP"><em>$</em><input id="iPrice" inputmode="decimal" enterkeyhint="next" placeholder="0.000"><span class="tag">AUTO</span></div></div>
@@ -300,7 +305,7 @@ const CONFIG={api:'https://script.google.com/macros/s/AKfycbyMyTjA8z9T_YuYobmyYq
 const PWKEY='maslingarage.familyPassword',CACHE='maslingarage.cache',PEND='maslingarage.pending';
 const COLS={
   Cars:['id','name','year','make','model','color','since','mode','cost','odoAdj','odoSet','city','factory','fuel','status'],
-  Fuel:['id','car','kind','date','odo','miles','gal','price','city','partial','missed','brand','note','cost','t'],
+  Fuel:['id','car','kind','date','odo','miles','gal','price','city','partial','missed','brand','note','cost','t','grade'],
   Service:['id','car','item','name','date','odo','cost','note','group'],
   Schedule:['key','car','id','name','mi','mo','use','soft','oem','rec','order']};
 const NUMS=new Set(['year','odoAdj','city','odo','miles','gal','price','cost','t','mi','mo','use','order']);
@@ -486,6 +491,8 @@ function renderFill(c,st){
   $('#odoPre').style.display=mode==='trip'?'none':'';
   $('#iMiles').placeholder=mode==='trip'?'0':String(Math.round(st.odo)).slice(-3);
   $('#iMiles').inputMode=mode==='trip'?'decimal':'numeric';
+  if(!fillGrade||fillGradeCar!==c.id){fillGrade=grade(c);fillGradeCar=c.id}
+  $('#gradeSeg').innerHTML=Object.entries(GRADES).map(([k,v])=>`<button type="button" role="radio" aria-checked="${k===fillGrade}" class="${k===fillGrade?'on':''}" data-g="${k}" style="--gc:${v[1]}"><i></i>${k==='midgrade'?'Mid':v[0]}</button>`).join('');
   const lastF=st.f[st.f.length-1];
   if(!edits.length&&!$('#iPrice').value&&!$('#iTotal').value&&!$('#iGal').value&&lastF){$('#iPrice').value=lastF.price.toFixed(3);src='p';edits=['p']}
   if(!$('#iDate').value)$('#iDate').value=today();
@@ -700,7 +707,8 @@ function inferOdo(raw,odo){
 // ---- Fill-up actions ----
 // Pump fields. Gallons is always what you type. Total and price fill each other in from gallons:
 // whichever of the two you typed last is kept, and the other is worked out.
-let src='p',edits=[];
+let src='p',edits=[],fillGrade=null,fillGradeCar=null;
+$('#gradeSeg').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(!b)return;fillGrade=b.dataset.g;for(const x of $('#gradeSeg').children){x.classList.toggle('on',x===b);x.setAttribute('aria-checked',x===b)}});
 const PF={t:'#iTotal',g:'#iGal',p:'#iPrice'},PW={t:'#wT',g:'#wG',p:'#wP'},PLACES={t:2,g:3,p:3};
 function pump(changed){
   if(changed==='t'||changed==='p'){src=changed;edits=[changed]}
@@ -739,7 +747,8 @@ $('#fillForm').addEventListener('submit',e=>{
   e.preventDefault();const {m,g,p}=calc();if(!(m>0&&g>0&&p>0))return;
   const c=car();
   const o=calc().odo;
-  const x={id:uid(),car:c.id,kind:'fuel',odo:o?o.full:null,date:$('#iDate').value||today(),miles:+m.toFixed(1),gal:+g.toFixed(3),price:+p.toFixed(3),city:+$('#iCity').value,partial:$('#iPartial').checked,missed:$('#iMissed').checked,note:$('#iNote').value.trim(),t:Date.now()};
+  const gsel=fillGrade||grade(c);if(c.fuel!==gsel)c.fuel=gsel;
+  const x={id:uid(),car:c.id,kind:'fuel',grade:gsel,odo:o?o.full:null,date:$('#iDate').value||today(),miles:+m.toFixed(1),gal:+g.toFixed(3),price:+p.toFixed(3),city:+$('#iCity').value,partial:$('#iPartial').checked,missed:$('#iMissed').checked,note:$('#iNote').value.trim(),t:Date.now()};
   S.fuel.push(x);save();
   ['#iMiles','#iGal','#iTotal','#iPrice','#iNote'].forEach(s=>{$(s).value=''});edits=[];src='p';for(const k in PW)$(PW[k]).classList.remove('auto');delete $('#iCity').dataset.touched;$('#iPartial').checked=$('#iMissed').checked=false;$('#iDate').value=today();
   document.activeElement?.blur();render();
@@ -791,8 +800,8 @@ $('#logBody').addEventListener('click',e=>{const tr=e.target.closest('tr[data-id
 function editEntry(id){
   const x=S.fuel.find(f=>f.id===id);if(!x)return;
   if(x.kind==='note')return noteSheet(x);
-  sheet(hd('Edit fill-up')+`<form id="eF"><div class="row"><label>Date<input type="date" id="eD" value="${x.date}"></label><label>Trip miles<input id="eM" inputmode="decimal" value="${x.miles}"></label></div><div class="row"><label>Gallons<input id="eG" inputmode="decimal" value="${x.gal}"></label><label>$ / gal<input id="eP" inputmode="decimal" value="${x.price}"></label></div><div class="row"><label>City %<input id="eC" inputmode="numeric" value="${x.city??50}"></label><label>Note<input id="eN" value="${esc(x.note)}"></label></div><label class="chk"><input type="checkbox" id="eX" ${x.partial?'checked':''}>Partial fill</label><label class="chk"><input type="checkbox" id="eMs" ${x.missed?'checked':''}>Missed the fill-up before this</label><div class="acts"><button type="button" class="btn del" id="eDel">Delete</button><button class="btn pri">Save</button></div></form>`);
-  $('#eF').addEventListener('submit',e=>{e.preventDefault();Object.assign(x,{date:$('#eD').value,miles:num($('#eM').value)||0,gal:num($('#eG').value)||0,price:num($('#eP').value)||0,city:num($('#eC').value)??50,note:$('#eN').value.trim(),partial:$('#eX').checked,missed:$('#eMs').checked});save();close();render()});
+  sheet(hd('Edit fill-up')+`<form id="eF"><div class="row"><label>Date<input type="date" id="eD" value="${x.date}"></label><label>Trip miles<input id="eM" inputmode="decimal" value="${x.miles}"></label></div><div class="row"><label>Gallons<input id="eG" inputmode="decimal" value="${x.gal}"></label><label>$ / gal<input id="eP" inputmode="decimal" value="${x.price}"></label></div><div class="row"><label>City %<input id="eC" inputmode="numeric" value="${x.city??50}"></label><label>Fuel grade<select id="eGr">${Object.entries(GRADES).map(([k,v])=>`<option value="${k}" ${(x.grade||grade(car()))===k?'selected':''}>${v[0]}</option>`).join('')}</select></label><label>Note<input id="eN" value="${esc(x.note)}"></label></div><label class="chk"><input type="checkbox" id="eX" ${x.partial?'checked':''}>Partial fill</label><label class="chk"><input type="checkbox" id="eMs" ${x.missed?'checked':''}>Missed the fill-up before this</label><div class="acts"><button type="button" class="btn del" id="eDel">Delete</button><button class="btn pri">Save</button></div></form>`);
+  $('#eF').addEventListener('submit',e=>{e.preventDefault();Object.assign(x,{date:$('#eD').value,miles:num($('#eM').value)||0,gal:num($('#eG').value)||0,price:num($('#eP').value)||0,city:num($('#eC').value)??50,grade:$('#eGr').value,note:$('#eN').value.trim(),partial:$('#eX').checked,missed:$('#eMs').checked});save();close();render()});
   $('#eDel').addEventListener('click',()=>{const i=S.fuel.indexOf(x);S.fuel.splice(i,1);save();close();render();toast('Fill-up deleted',()=>{S.fuel.splice(i,0,x);save();render()})});
 }
 function noteSheet(x){
@@ -955,7 +964,7 @@ function renderCombo(){
 // Monthly average price paid per gallon, one line per fuel grade, last 36 months.
 function drawGradePrices(cars){
   const svg=$('#cPriceSvg'),by={};
-  for(const c of cars){const gk=grade(c);for(const x of stats(c).f){if(!(x.price>0&&x.gal>0))continue;const k=x.date.slice(0,7);((by[gk]=by[gk]||{})[k]=by[gk][k]||{g:0,c:0});by[gk][k].g+=x.gal;by[gk][k].c+=x.gal*x.price}}
+  for(const c of cars){for(const x of stats(c).f){if(!(x.price>0&&x.gal>0))continue;const gk=GRADES[x.grade]?x.grade:grade(c);const k=x.date.slice(0,7);((by[gk]=by[gk]||{})[k]=by[gk][k]||{g:0,c:0});by[gk][k].g+=x.gal;by[gk][k].c+=x.gal*x.price}}
   const ks=lastMonths(36).filter(k=>Object.values(by).some(m=>m[k]));
   const lines=Object.keys(GRADES).filter(g=>by[g]).map(g=>({g,pts:ks.map((k,i)=>by[g][k]?{i,v:by[g][k].c/by[g][k].g}:null).filter(Boolean)}));
   if(ks.length<2){svg.innerHTML='';$('#cPriceTxt').textContent='Not enough fill-ups yet.';$('#cLegend3').innerHTML='';return}
@@ -967,7 +976,7 @@ function drawGradePrices(cars){
   const paths=lines.map(L=>`<path d="${L.pts.map((p,j)=>(j?'L':'M')+X(p.i).toFixed(1)+' '+Y(p.v).toFixed(1)).join(' ')}" fill="none" stroke="${GRADES[L.g][1]}" stroke-width="2.5" stroke-linejoin="round"/>`+(L.pts.length?`<circle cx="${X(L.pts.at(-1).i)}" cy="${Y(L.pts.at(-1).v)}" r="5" fill="${GRADES[L.g][1]}" stroke="var(--card)" stroke-width="2"/>`:'')).join('');
   const hits=ks.map((k,i)=>`<rect x="${X(i)-(W-l-r)/ks.length/2}" y="${t}" width="${(W-l-r)/ks.length}" height="${H-t-b}" fill="transparent" data-tip="${MN[+k.slice(5)-1]} ${k.slice(0,4)}: ${lines.filter(L=>by[L.g][k]).map(L=>GRADES[L.g][0]+' $'+(by[L.g][k].c/by[L.g][k].g).toFixed(3)).join(' · ')}"/>`).join('');
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g+paths+hits+lab;
-  $('#cLegend3').innerHTML=lines.map(L=>`<span><i style="background:${GRADES[L.g][1]}"></i> ${GRADES[L.g][0]} (${cars.filter(c=>grade(c)===L.g).map(c=>esc(c.name)).join(', ')})</span>`).join('');
+  $('#cLegend3').innerHTML=lines.map(L=>`<span><i style="background:${GRADES[L.g][1]}"></i> ${GRADES[L.g][0]} (${cars.filter(c=>stats(c).f.some(x=>(GRADES[x.grade]?x.grade:grade(c))===L.g)).map(c=>esc(c.name)).join(', ')})</span>`).join('');
   // Price gap between the two grades over the months where both were bought.
   const pr=by.premium,rg=by.regular,both=pr&&rg?ks.filter(k=>pr[k]&&rg[k]):[];
   const gap=both.length?both.reduce((a,k)=>a+pr[k].c/pr[k].g-rg[k].c/rg[k].g,0)/both.length:null;
