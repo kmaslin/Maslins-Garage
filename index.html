@@ -168,7 +168,7 @@ body.combo nav{display:none}body.combo{padding-bottom:24px}
 .share .meta{grid-column:1/-1;font-size:13px;color:var(--mute)}
 .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:6px}
 .pick h3{display:flex;justify-content:space-between;align-items:center;margin:16px 0 4px;font-size:16px}
-.pick h3 button{background:none;border:0;color:var(--blue2);font-weight:600;min-height:36px}
+.pick h3 button{background:none;border:0;color:var(--blue2);font-weight:600;min-height:36px;padding:0 8px}
 .pick label.row2{display:flex;align-items:center;gap:10px;padding:10px 4px;border-top:1px solid var(--line);font-size:16px;color:var(--ink);margin:0}
 .pick label.row2 input{width:22px;height:22px;min-height:0}
 </style>
@@ -178,6 +178,7 @@ body.combo nav{display:none}body.combo{padding-bottom:24px}
   <div class="kpis" id="comboKpis"></div>
   <div class="card chart"><h2>Miles per month</h2><p class="sm" id="cMilesTxt" style="margin:-6px 0 4px"></p><svg class="line" id="cMilesSvg" role="img" aria-label="Combined miles per month by car"></svg><div class="legend" id="cLegend1"></div></div>
   <div class="card chart"><h2>Fuel spend per month</h2><p class="sm" id="cSpendTxt" style="margin:-6px 0 4px"></p><svg class="line" id="cSpendSvg" role="img" aria-label="Combined fuel spend per month by car"></svg><div class="legend" id="cLegend2"></div></div>
+  <div class="card chart"><h2>Gas price by grade</h2><p class="sm" id="cPriceTxt" style="margin:-6px 0 4px"></p><svg class="line" id="cPriceSvg" role="img" aria-label="Average price per gallon by fuel grade"></svg><div class="legend" id="cLegend3"></div></div>
   <div class="card chart"><h2>By car</h2><div id="comboShare"></div></div>
   <p class="sm mute" style="text-align:center">Combined view shows stats only. Tap a car above to log fill-ups or service.</p>
 </div></section>
@@ -293,7 +294,7 @@ const days=(a,b)=>Math.round((b-a)/864e5);
 const CONFIG={api:'https://script.google.com/macros/s/AKfycbyMyTjA8z9T_YuYobmyYqTR6KZGIzJHj-hApdKI6k9vY1plyrrYvaAQ-QgAr4gLvDe8/exec'};
 const PWKEY='maslingarage.familyPassword',CACHE='maslingarage.cache',PEND='maslingarage.pending';
 const COLS={
-  Cars:['id','name','year','make','model','color','since','mode','cost','odoAdj','odoSet','city','factory','household'],
+  Cars:['id','name','year','make','model','color','since','mode','cost','odoAdj','odoSet','city','factory','fuel'],
   Fuel:['id','car','kind','date','odo','miles','gal','price','city','partial','missed','brand','note','cost','t'],
   Service:['id','car','item','name','date','odo','cost','note','group'],
   Schedule:['key','car','id','name','mi','mo','use','soft','oem','rec','order']};
@@ -732,10 +733,10 @@ function switchCar(id){combo=null;S.cur=id;ls.set(CACHE,S);['#iMiles','#iGal','#
 $('#chips').addEventListener('click',e=>{const ch=e.target.closest('[data-chip]');if(ch){if(combo){combo=null;ls.set(COMBO_ON,false);go('fill')}return switchCar(ch.dataset.chip)}if(e.target.closest('#carBtn'))garage();if(e.target.closest('#comboBtn'))comboPicker()});
 function garage(){
   sheet(hd('Garage')+S.cars.map(c=>`<button class="carrow ${c.id===S.cur?'on':''}" data-car="${c.id}"><span class="dot" style="background:${esc(c.color||'#888')};width:14px;height:14px"></span><span style="flex:1"><b>${esc(c.name)}</b><br><span class="sm mute">${c.year} ${esc(c.make)} ${esc(c.model)}</span></span></button>`).join('')+
-  `<h2 style="margin-top:20px;font-size:20px">Add a car</h2><form id="carForm"><label>Nickname<input id="cN" required placeholder="e.g. The Pilot"></label><div class="row"><label>Year<input id="cY" inputmode="numeric" required></label><label>Make<input id="cMk" required></label></div><div class="row"><label>Household<input id="cH" list="hhList" value="${esc(households()[0]||'Maslin')}"></label><datalist id="hhList">${households().map(h=>`<option value="${esc(h)}">`).join('')}</datalist><label>Model<input id="cMd" required></label><label>Current odometer<input id="cO" inputmode="numeric" required></label></div><div class="acts"><button class="btn pri">Add car</button></div></form>`);
+  `<h2 style="margin-top:20px;font-size:20px">Add a car</h2><form id="carForm"><label>Nickname<input id="cN" required placeholder="e.g. The Pilot"></label><div class="row"><label>Year<input id="cY" inputmode="numeric" required></label><label>Make<input id="cMk" required></label></div><div class="row"><label>Fuel grade<select id="cF">${Object.entries(GRADES).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('')}</select></label><label>Model<input id="cMd" required></label><label>Current odometer<input id="cO" inputmode="numeric" required></label></div><div class="acts"><button class="btn pri">Add car</button></div></form>`);
   $('#sheet').querySelectorAll('[data-car]').forEach(b=>b.addEventListener('click',()=>{close();switchCar(b.dataset.car)}));
   $('#carForm').addEventListener('submit',e=>{e.preventDefault();const id=uid();const cols=['#9b1c31','#0f766e','#7c3aed','#b45309','#334155'];
-    S.cars.push({id,household:$('#cH').value.trim()||'Maslin',name:$('#cN').value.trim(),year:+$('#cY').value,make:$('#cMk').value.trim(),model:$('#cMd').value.trim(),color:cols[S.cars.length%cols.length],since:today(),mode:'odo',cost:'ppg',odoSet:true,odoAdj:+num($('#cO').value)||0,city:50,factory:false,schedule:GENERIC.map(x=>({...x}))});
+    S.cars.push({id,fuel:$('#cF').value,name:$('#cN').value.trim(),year:+$('#cY').value,make:$('#cMk').value.trim(),model:$('#cMd').value.trim(),color:cols[S.cars.length%cols.length],since:today(),mode:'odo',cost:'ppg',odoSet:true,odoAdj:+num($('#cO').value)||0,city:50,factory:false,schedule:GENERIC.map(x=>({...x}))});
     S.cur=id;save();close();render();toast('Car added. Ask Claude to load its factory schedule.')});
 }
 
@@ -841,15 +842,17 @@ function ptrShow(f,txt,spin){ptr.style.transform=`translate(-50%,${Math.round(-6
 addEventListener('touchstart',e=>{y0=(scrollY<=0&&!$('#ov').classList.contains('on')&&!refreshing)?e.touches[0].clientY:null;pull=0},{passive:true});
 addEventListener('touchmove',e=>{if(y0==null)return;pull=Math.max(0,e.touches[0].clientY-y0);if(pull>8)ptrShow(pull/110,pull>110?'Release to refresh':'Pull to refresh')},{passive:true});
 addEventListener('touchend',()=>{if(y0==null)return;y0=null;if(pull>110)hardRefresh();else{ptr.style.transform='translate(-50%,-60px)';ptr.style.opacity=0}});
-// ---- Combined (household) view: stats only, across several cars ----
+// ---- Combined view: stats only, across any set of cars ----
 const COMBO_SEL='maslingarage.comboSel',COMBO_ON='maslingarage.comboOn',PERIOD='maslingarage.period';
 let combo=null;
-const households=()=>[...new Set(S.cars.map(c=>c.household||'Maslin'))];
+const GRADES={regular:['Regular','#16a34a'],midgrade:['Midgrade','#d97706'],premium:['Premium','#9333ea'],diesel:['Diesel','#475569']};
+// A car's fuel grade, with a fallback for cars saved before the grade was stored.
+const grade=c=>GRADES[c.fuel]?c.fuel:/golf r|gti|wrx|type r|amg|m\d/i.test(c.model||'')?'premium':'regular';
 const comboCars=()=>S.cars.filter(c=>(combo||[]).includes(c.id));
 function comboPicker(){
-  const sel=new Set(ls.get(COMBO_SEL)||S.cars.filter(c=>(c.household||'Maslin')===((car()||{}).household||'Maslin')).map(c=>c.id));
-  sheet(hd('Combine cars')+`<form id="kF" class="pick">${households().map(h=>`<h3>${esc(h)} household<button type="button" data-hh="${esc(h)}">Select all</button></h3>`+S.cars.filter(c=>(c.household||'Maslin')===h).map(c=>`<label class="row2"><input type="checkbox" value="${esc(c.id)}" ${sel.has(c.id)?'checked':''}><span class="dot" style="background:${esc(c.color)}"></span>${esc(c.name)} <span class="sm mute">${c.year} ${esc(c.make)} ${esc(c.model)}</span></label>`).join('')).join('')}<div class="acts"><button class="btn pri">Show combined stats</button></div><p class="sm" id="kMsg"></p></form>`);
-  $('#kF').addEventListener('click',e=>{const h=e.target.closest('[data-hh]');if(!h)return;const hh=h.dataset.hh;$('#kF').querySelectorAll('input').forEach(i=>{const c=S.cars.find(x=>x.id===i.value);i.checked=(c.household||'Maslin')===hh})});
+  const sel=new Set(ls.get(COMBO_SEL)||S.cars.map(c=>c.id));
+  sheet(hd('Combine cars')+`<form id="kF" class="pick"><h3>Pick any cars<span><button type="button" data-all="1">All</button><button type="button" data-all="0">None</button></span></h3>${S.cars.map(c=>`<label class="row2"><input type="checkbox" value="${esc(c.id)}" ${sel.has(c.id)?'checked':''}><span class="dot" style="background:${esc(c.color)}"></span>${esc(c.name)} <span class="sm mute">${c.year} ${esc(c.make)} ${esc(c.model)} · ${GRADES[grade(c)][0]}</span></label>`).join('')}<div class="acts"><button class="btn pri">Show combined stats</button></div><p class="sm" id="kMsg"></p></form>`);
+  $('#kF').addEventListener('click',e=>{const h=e.target.closest('[data-all]');if(h)$('#kF').querySelectorAll('input').forEach(i=>i.checked=h.dataset.all==='1')});
   $('#kF').addEventListener('submit',e=>{e.preventDefault();const ids=[...$('#kF').querySelectorAll('input:checked')].map(i=>i.value);if(ids.length<1){$('#kMsg').textContent='Pick at least one car.';return}
     combo=ids;ls.set(COMBO_SEL,ids);ls.set(COMBO_ON,true);close();go('combo')});
 }
@@ -861,16 +864,17 @@ function milesByMonth(st){const by={};let prev=null;
     prev=x}return by}
 function stacked(svg,ks,series,fmt,curK){
   const W=svg.clientWidth||600,H=210,l=48,r=8,t=14,b=26,iw=W-l-r,ih=H-t-b;
-  const tot=ks.map((k,i)=>series.reduce((a,s)=>a+(s.v[i]||0),0)),top=Math.max(1,...tot)*1.12,step=niceStep(top,4),hi=Math.ceil(top/step)*step;
+  const tot=ks.map((k,i)=>series.reduce((a,s)=>a+(s.v[i]||0),0)),top=Math.max(1,...tot)*1.2,step=niceStep(top,4),hi=Math.ceil(top/step)*step;
   const X=i=>l+iw*(i+.5)/ks.length,Y=v=>t+ih*(1-v/hi),bw=Math.max(5,iw/ks.length*.62);
   let g='';for(let v=0;v<=hi+1e-9;v+=step)g+=`<line x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${l-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${fmt(v,true)}</text>`;
-  let bars='';ks.forEach((k,i)=>{let base=0;const part=k===curK;series.forEach((s,j)=>{const v=s.v[i]||0;if(v<=0)return;const y1=Y(base+v),y0=Y(base);const h=Math.max(0,y0-y1-(base>0?2:0));bars+=`<rect x="${X(i)-bw/2}" y="${y1}" width="${bw}" height="${h}" rx="3" fill="${s.color}" opacity="${part?.45:1}"/>`;base+=v});
-    bars+=`<rect x="${X(i)-iw/ks.length/2}" y="${t}" width="${iw/ks.length}" height="${ih}" fill="transparent" data-tip="${MN[+k.slice(5)-1]} ${k.slice(0,4)}: ${fmt(tot[i])}${part?' (so far)':''} · ${series.map((s,j)=>s.name+' '+fmt(s.v[i]||0)).join(' · ')}"/>`});
+  let bars='',tops='';ks.forEach((k,i)=>{let base=0;const part=k===curK;series.forEach((s,j)=>{const v=s.v[i]||0;if(v<=0)return;const y1=Y(base+v),y0=Y(base);const h=Math.max(0,y0-y1-(base>0?2:0));bars+=`<rect x="${X(i)-bw/2}" y="${y1}" width="${bw}" height="${h}" rx="3" fill="${s.color}" opacity="${part?.45:1}"/>`;base+=v});
+    if(tot[i]>0&&iw/ks.length>=16)tops+=`<text stroke="var(--card)" stroke-width="3" paint-order="stroke" x="${X(i)}" y="${Y(tot[i])-4}" text-anchor="middle" font-size="${iw/ks.length<26?10:11}" font-weight="600" fill="var(--ink)" letter-spacing="-.2">${fmt(tot[i],'top')}</text>`;
+    bars+=`<rect x="${X(i)-iw/ks.length/2}" y="${t}" width="${iw/ks.length}" height="${ih}" fill="transparent" data-tip=""${MN[+k.slice(5)-1]} ${k.slice(0,4)}: ${fmt(tot[i])}${part?' (so far)':''} · ${series.map((s,j)=>s.name+' '+fmt(s.v[i]||0)).join(' · ')}"/>`});
   const small=W<460,every=Math.ceil(ks.length/(small?6:12));
   const lab=ks.map((k,i)=>i%every===0?`<text x="${X(i)}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--mute)">${ks.length>14?MN[+k.slice(5)-1]+' '+k.slice(2,4):(small?MN[+k.slice(5)-1][0]:MN[+k.slice(5)-1])}</text>`:'').join('');
   const full=ks.map((k,i)=>({k,v:tot[i],i})).filter(o=>o.k!==curK),fit=linfit(full.map(o=>o.v));
   const trend=full.length>2?`<line x1="${X(full[0].i)}" y1="${Y(fit.f(0))}" x2="${X(full[full.length-1].i)}" y2="${Y(fit.f(full.length-1))}" stroke="var(--ink)" stroke-width="2.5" stroke-dasharray="7 5" stroke-linecap="round" opacity=".7"/>`:'';
-  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g+bars+trend+lab;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g+bars+trend+tops+lab;
   return {tot,full,chg:fit.sl*(full.length-1)};
 }
 function renderCombo(){
@@ -878,8 +882,7 @@ function renderCombo(){
   const cars=comboCars();if(!cars.length){combo=null;go('fill');return}
   const per=ls.get(PERIOD)||'12';for(const b of $('#periodSeg').children)b.classList.toggle('on',b.dataset.p===per);
   const cur=ym(pd(today())),y=today().slice(0,4);
-  const hh=[...new Set(cars.map(c=>c.household||'Maslin'))];
-  $('#comboTitle').textContent=hh.length===1&&cars.length===S.cars.filter(c=>(c.household||'Maslin')===hh[0]).length?`${hh[0]} household`:'Combined';
+  $('#comboTitle').textContent=cars.length<=3?cars.map(c=>c.name).join(' + '):`${cars.length} cars combined`;
   $('#comboCars').innerHTML=cars.map(c=>`<span><i style="background:${esc(c.color)}"></i>${esc(c.name)}</span>`).join('');
   const inP=d=>per==='all'?true:per==='ytd'?d.startsWith(y):d.slice(0,7)>lastMonths(12)[0];
   const rows=cars.map(c=>{const st=stats(c),f=st.f.filter(x=>inP(x.date)),mb=milesByMonth(st);
@@ -896,16 +899,38 @@ function renderCombo(){
   const sp=rows.map(r=>{const by={};for(const x of r.st.f)by[x.date.slice(0,7)]=(by[x.date.slice(0,7)]||0)+x.gal*x.price;return {name:r.c.name,color:r.c.color,v:ks.map(k=>by[k]||0)}});
   const leg=rows.map(r=>`<span><i style="background:${esc(r.c.color)}"></i> ${esc(r.c.name)}</span>`).join('')+'<span>– – trend (full months)</span>';
   $('#cLegend1').innerHTML=leg;$('#cLegend2').innerHTML=leg;
-  const fm=(v,ax)=>ax&&v>=1000?(v/1000)+'k':n0(v)+(ax?'':' mi'),f$=(v,ax)=>ax?'$'+n0(v):money(v);
+  const fm=(v,ax)=>ax==='top'?(v>=1000?(v/1000).toFixed(1)+'k':n0(v)):ax&&v>=1000?(v/1000)+'k':n0(v)+(ax?'':' mi'),f$=(v,ax)=>ax==='top'?'$'+n0(v):ax?'$'+n0(v):money(v);
   if(ks.length>1){
     const a=stacked($('#cMilesSvg'),ks,sm,fm,cur),avg=a.full.reduce((x,o)=>x+o.v,0)/(a.full.length||1);
     $('#cMilesTxt').innerHTML=`Average <b>${n0(avg)} mi</b> a month together · trend ${a.chg>=0?'▲ up':'▼ down'} ${n0(Math.abs(a.chg))} mi`;
     const b=stacked($('#cSpendSvg'),ks,sp,f$,cur),avg2=b.full.reduce((x,o)=>x+o.v,0)/(b.full.length||1);
     $('#cSpendTxt').innerHTML=`Average <b>${money(avg2)}</b> a month together · trend <b style="color:${b.chg>0?'var(--bad)':'var(--ok)'}">${b.chg>0?'▲ up':'▼ down'} ${money(Math.abs(b.chg))}</b>`;
   }
+  drawGradePrices(cars);
   $('#comboShare').innerHTML=rows.map(r=>{const pct=T.miles?r.miles/T.miles*100:0;return `<div class="share"><span class="nm"><i class="dot" style="background:${esc(r.c.color)}"></i>${esc(r.c.name)}</span><span><b>${n0(r.miles)} mi</b></span><div class="bar"><i style="width:${pct.toFixed(1)}%;background:${esc(r.c.color)}"></i></div><span class="meta">${pct.toFixed(0)}% of miles · ${money(r.spent)} · ${r.mpg?r.mpg.toFixed(1)+' mpg':'—'} · ${n0(r.gal)} gal · ${r.n} fill-ups</span></div>`}).join('');
 }
-const ro2=new ResizeObserver(()=>{if(view==='combo')renderCombo()});['#cMilesSvg','#cSpendSvg'].forEach(q=>ro2.observe($(q)));
+// Monthly average price paid per gallon, one line per fuel grade, last 36 months.
+function drawGradePrices(cars){
+  const svg=$('#cPriceSvg'),by={};
+  for(const c of cars){const gk=grade(c);for(const x of stats(c).f){if(!(x.price>0&&x.gal>0))continue;const k=x.date.slice(0,7);((by[gk]=by[gk]||{})[k]=by[gk][k]||{g:0,c:0});by[gk][k].g+=x.gal;by[gk][k].c+=x.gal*x.price}}
+  const ks=lastMonths(36).filter(k=>Object.values(by).some(m=>m[k]));
+  const lines=Object.keys(GRADES).filter(g=>by[g]).map(g=>({g,pts:ks.map((k,i)=>by[g][k]?{i,v:by[g][k].c/by[g][k].g}:null).filter(Boolean)}));
+  if(ks.length<2){svg.innerHTML='';$('#cPriceTxt').textContent='Not enough fill-ups yet.';$('#cLegend3').innerHTML='';return}
+  const all=lines.flatMap(l=>l.pts.map(p=>p.v)),W=svg.clientWidth||600,H=200,l=48,r=10,t=14,b=26;
+  const step=niceStep(Math.max(...all)-Math.min(...all)||1,4),lo=Math.floor((Math.min(...all)-step*.3)/step)*step,hi=Math.ceil((Math.max(...all)+step*.3)/step)*step;
+  const X=i=>l+(W-l-r)*i/Math.max(1,ks.length-1),Y=v=>t+(H-t-b)*(1-(v-lo)/(hi-lo));
+  let g='';for(let v=lo;v<=hi+1e-9;v+=step)g+=`<line x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${l-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">$${v.toFixed(2)}</text>`;
+  const every=Math.ceil(ks.length/(W<460?4:7)),lab=ks.map((k,i)=>i%every===0?`<text x="${X(i)}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--mute)">${MN[+k.slice(5)-1]} ${k.slice(2,4)}</text>`:'').join('');
+  const paths=lines.map(L=>`<path d="${L.pts.map((p,j)=>(j?'L':'M')+X(p.i).toFixed(1)+' '+Y(p.v).toFixed(1)).join(' ')}" fill="none" stroke="${GRADES[L.g][1]}" stroke-width="2.5" stroke-linejoin="round"/>`+(L.pts.length?`<circle cx="${X(L.pts.at(-1).i)}" cy="${Y(L.pts.at(-1).v)}" r="5" fill="${GRADES[L.g][1]}" stroke="var(--card)" stroke-width="2"/>`:'')).join('');
+  const hits=ks.map((k,i)=>`<rect x="${X(i)-(W-l-r)/ks.length/2}" y="${t}" width="${(W-l-r)/ks.length}" height="${H-t-b}" fill="transparent" data-tip="${MN[+k.slice(5)-1]} ${k.slice(0,4)}: ${lines.filter(L=>by[L.g][k]).map(L=>GRADES[L.g][0]+' $'+(by[L.g][k].c/by[L.g][k].g).toFixed(3)).join(' · ')}"/>`).join('');
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g+paths+hits+lab;
+  $('#cLegend3').innerHTML=lines.map(L=>`<span><i style="background:${GRADES[L.g][1]}"></i> ${GRADES[L.g][0]} (${cars.filter(c=>grade(c)===L.g).map(c=>esc(c.name)).join(', ')})</span>`).join('');
+  // Price gap between the two grades over the months where both were bought.
+  const pr=by.premium,rg=by.regular,both=pr&&rg?ks.filter(k=>pr[k]&&rg[k]):[];
+  const gap=both.length?both.reduce((a,k)=>a+pr[k].c/pr[k].g-rg[k].c/rg[k].g,0)/both.length:null;
+  $('#cPriceTxt').innerHTML=lines.map(L=>`${GRADES[L.g][0]} latest <b>$${L.pts.at(-1).v.toFixed(2)}</b>`).join(' · ')+(gap!=null?` · premium averaged <b>$${gap.toFixed(2)} more</b> a gallon over ${both.length} months`:'');
+}
+const ro2=new ResizeObserver(()=>{if(view==='combo')renderCombo()});['#cMilesSvg','#cSpendSvg','#cPriceSvg'].forEach(q=>ro2.observe($(q)));
 if(ls.get(COMBO_ON)&&ls.get(COMBO_SEL)){combo=ls.get(COMBO_SEL);view='combo';document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-combo'))}
 pill();render();load();
 }

@@ -9,7 +9,7 @@
  */
 
 var COLS = {
-  Cars:     ['id','name','year','make','model','color','since','mode','cost','odoAdj','odoSet','city','factory','household'],
+  Cars:     ['id','name','year','make','model','color','since','mode','cost','odoAdj','odoSet','city','factory','fuel'],
   Fuel:     ['id','car','kind','date','odo','miles','gal','price','city','partial','missed','brand','note','cost','t'],
   Service:  ['id','car','item','name','date','odo','cost','note','group'],
   Schedule: ['key','car','id','name','mi','mo','use','soft','oem','rec','order']
@@ -32,12 +32,17 @@ function sheet_(tab) {
   return sh;
 }
 
-// Adds any header columns the sheet is missing (for columns added in later versions).
-function ensureHeader_(sh, tab) {
-  var want = COLS[tab], have = sh.getRange(1, 1, 1, want.length).getValues()[0];
-  for (var i = 0; i < want.length; i++) {
-    if (String(have[i]) !== want[i]) { sh.getRange(1, 1, 1, want.length).setValues([want]).setFontWeight('bold'); return; }
+// Returns the header row, adding any missing columns at the end. Columns come from COLS
+// and from any new field the app sends, so new app features don't need a script update.
+function ensureHeader_(sh, tab, extra) {
+  var n = Math.max(sh.getLastColumn(), 1);
+  var head = sh.getRange(1, 1, 1, n).getValues()[0].map(String).filter(function (h) { return h; });
+  var add = COLS[tab].concat(extra || []).filter(function (k) { return head.indexOf(k) < 0; });
+  if (add.length) {
+    sh.getRange(1, head.length + 1, 1, add.length).setValues([add]).setFontWeight('bold');
+    head = head.concat(add);
   }
+  return head;
 }
 
 function ymd_(v) {
@@ -78,8 +83,8 @@ function state_() {
   };
 }
 
-function rowFor_(tab, obj) {
-  return COLS[tab].map(function (k) {
+function rowFor_(head, obj) {
+  return head.map(function (k) {
     var x = obj[k];
     if (x === true) return 1;
     if (x === false || x === null || x === undefined) return x === false ? 0 : '';
@@ -97,13 +102,14 @@ function textFormat_(sh, tab) {
 function upsert_(tab, obj) {
   var sh = sheet_(tab), key = String(obj[COLS[tab][0]] || '');
   if (!key) throw new Error('missing key for ' + tab);
+  var head = ensureHeader_(sh, tab, Object.keys(obj).filter(function (k) { return /^[A-Za-z][A-Za-z0-9_]*$/.test(k); }));
   var keys = sh.getRange(1, 1, sh.getLastRow(), 1).getValues();
-  var row = rowFor_(tab, obj);
+  var row = rowFor_(head, obj);
   for (var i = keys.length - 1; i >= 1; i--) {
     if (String(keys[i][0]) === key) { sh.getRange(i + 1, 1, 1, row.length).setValues([row]); return; }
   }
   var r = sh.getLastRow() + 1;
-  COLS[tab].forEach(function (k, c) { if (DATE_COLS[k]) sh.getRange(r, c + 1).setNumberFormat('@'); });
+  head.forEach(function (k, c) { if (DATE_COLS[k]) sh.getRange(r, c + 1).setNumberFormat('@'); });
   sh.getRange(r, 1, 1, row.length).setValues([row]);
 }
 
