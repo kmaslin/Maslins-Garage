@@ -9,7 +9,7 @@
  */
 
 var COLS = {
-  Cars:     ['id','name','year','make','model','color','since','mode','cost','odoAdj','odoSet','city','factory'],
+  Cars:     ['id','name','year','make','model','color','since','mode','cost','odoAdj','odoSet','city','factory','household'],
   Fuel:     ['id','car','kind','date','odo','miles','gal','price','city','partial','missed','brand','note','cost','t'],
   Service:  ['id','car','item','name','date','odo','cost','note','group'],
   Schedule: ['key','car','id','name','mi','mo','use','soft','oem','rec','order']
@@ -28,7 +28,16 @@ function sheet_(tab) {
     sh.getRange(1, 1, 1, COLS[tab].length).setValues([COLS[tab]]).setFontWeight('bold');
     sh.setFrozenRows(1);
   }
+  ensureHeader_(sh, tab);
   return sh;
+}
+
+// Adds any header columns the sheet is missing (for columns added in later versions).
+function ensureHeader_(sh, tab) {
+  var want = COLS[tab], have = sh.getRange(1, 1, 1, want.length).getValues()[0];
+  for (var i = 0; i < want.length; i++) {
+    if (String(have[i]) !== want[i]) { sh.getRange(1, 1, 1, want.length).setValues([want]).setFontWeight('bold'); return; }
+  }
 }
 
 function ymd_(v) {
