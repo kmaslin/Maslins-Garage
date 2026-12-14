@@ -31,6 +31,7 @@ header .top{display:flex;align-items:center;gap:10px}
 header h1{margin:0;flex:1;line-height:0}
 header h1 img{height:44px;width:auto;display:block}
 .sync{background:none;border:0;color:#c3c8d4;font-size:13px;display:flex;align-items:center;gap:6px;min-height:44px;padding:0 4px}
+.gear{background:none;border:0;color:#fff;width:44px;height:44px;display:flex;align-items:center;justify-content:center;margin-right:-8px}.gear svg{width:22px;height:22px;fill:none;stroke:#c3c8d4;stroke-width:1.8}
 .sync::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c,#c3c8d4)}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:4px 0 2px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
@@ -45,7 +46,7 @@ header h1 img{height:44px;width:auto;display:block}
 .empty{padding:40px 16px;text-align:center}
 </style>
 <header><div class="wrap">
-  <div class="top"><h1><img src="logo.png" alt="Maslin’s Garage" width="127" height="44"></h1><button class="sync" id="sync" aria-label="Sync status"></button></div>
+  <div class="top"><h1><img src="logo.png" alt="Maslin’s Garage" width="127" height="44"></h1><button class="sync" id="sync" aria-label="Sync status"></button><button class="gear" id="gearBtn" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
   <div class="chips" id="chips" role="tablist" aria-label="Cars"></div>
 </div></header>
 
@@ -85,6 +86,19 @@ header h1 img{height:44px;width:auto;display:block}
 .stn.busy svg{animation:rot 1.2s linear infinite}
 .slist button{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:10px 12px;margin-top:8px;min-height:52px}
 .slist button.on{border:2px solid var(--blue2)}
+.carcard{position:relative;border-radius:20px;overflow:hidden;margin-bottom:12px;background:var(--car);color:#fff;min-height:150px;display:flex;align-items:flex-end}
+.carcard .cimg{position:absolute;inset:0;background-size:cover;background-position:center}
+.carcard .cimg.none{display:flex;align-items:center;justify-content:center;opacity:.35}.carcard .cimg.none svg{width:46%;max-width:260px;fill:none;stroke:#fff;stroke-width:1.2}
+.carcard .cinfo{position:relative;width:100%;padding:28px 16px 12px;background:linear-gradient(transparent,rgba(0,0,0,.6))}
+.carcard .cinfo b{display:block;font-size:24px;line-height:1.1}.carcard .cinfo span{font-size:14px;opacity:.9}
+.carcard .pen{position:absolute;top:10px;right:10px;width:44px;height:44px;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:#fff;display:flex;align-items:center;justify-content:center}
+.carcard .pen svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media(min-width:420px){.carcard{min-height:190px}}
+.costbar{display:flex;height:16px;border-radius:8px;overflow:hidden;gap:2px;margin:10px 0 6px}
+.costbar i{display:block;height:100%}
+.costgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.costgrid div{background:var(--bg);border-radius:12px;padding:8px 10px}.costgrid b{display:block;font-family:"Barlow Condensed";font-size:22px}
+.photoPrev{width:100%;aspect-ratio:16/9;border-radius:12px;background:var(--bg) center/cover no-repeat;margin-top:6px;display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:14px}
 .stlist{display:grid;gap:0}.stlist div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:10px 0;border-top:1px solid var(--line)}.stlist div:first-child{border-top:0}
 .stlist b{font-family:"Barlow Condensed";font-size:20px}
 .grades button{border:0;background:none;border-radius:9px;min-height:clamp(34px,5dvh,46px);font-size:14px;font-weight:600;color:var(--mute);padding:0 2px;white-space:nowrap;display:flex;align-items:center;justify-content:center}
@@ -192,6 +206,7 @@ body.combo nav{display:none}body.ret nav{grid-template-columns:repeat(3,1fr)}bod
 .share .bar{grid-column:1/-1;height:8px;background:var(--bg);border-radius:4px;overflow:hidden}.share .bar i{display:block;height:100%;border-radius:4px}
 .share .meta{grid-column:1/-1;font-size:13px;color:var(--mute)}
 .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:6px}
+.sets h3{font-size:16px;margin:16px 0 4px}.sets h3:first-child{margin-top:4px}.sets .acts{margin-top:8px}
 .pick h3{display:flex;justify-content:space-between;align-items:center;margin:16px 0 4px;font-size:16px}
 .pick h3 button{background:none;border:0;color:var(--blue2);font-weight:600;min-height:36px;padding:0 8px}
 .pick label.row2{display:flex;align-items:center;gap:10px;padding:10px 4px;border-top:1px solid var(--line);font-size:16px;color:var(--ink);margin:0}
@@ -204,18 +219,21 @@ body.combo nav{display:none}body.ret nav{grid-template-columns:repeat(3,1fr)}bod
   <div class="card chart"><h2>Miles per month</h2><p class="sm" id="cMilesTxt" style="margin:-6px 0 4px"></p><svg class="line" id="cMilesSvg" role="img" aria-label="Combined miles per month by car"></svg><div class="legend" id="cLegend1"></div></div>
   <div class="card chart"><h2>Fuel spend per month</h2><p class="sm" id="cSpendTxt" style="margin:-6px 0 4px"></p><svg class="line" id="cSpendSvg" role="img" aria-label="Combined fuel spend per month by car"></svg><div class="legend" id="cLegend2"></div></div>
   <div class="card chart"><h2>Gas price by grade</h2><p class="sm" id="cPriceTxt" style="margin:-6px 0 4px"></p><svg class="line" id="cPriceSvg" role="img" aria-label="Average price per gallon by fuel grade"></svg><div class="legend" id="cLegend3"></div></div>
+  <div class="card chart"><h2>Cost of ownership</h2><div id="cCostBox"></div></div>
   <div class="card chart"><h2>Gas stations</h2><p class="sm mute" style="margin:-6px 0 4px">Most visited by these cars in this period.</p><div class="stlist" id="cStList"></div></div>
   <div class="card chart"><h2>By car</h2><div id="comboShare"></div></div>
   <p class="sm mute" style="text-align:center">Combined view shows stats only. Tap a car above to log fill-ups or service.</p>
 </div></section>
 
 <section class="view" id="v-stats"><div class="wrap">
+  <div class="carcard" id="carCard"></div>
   <div class="chead" style="margin-bottom:12px"><div class="seg" id="periodSeg2"><button data-p="12">Last 12 mo</button><button data-p="ytd">This year</button><button data-p="all">All time</button></div><span class="sm mute" id="periodNote"></span></div>
   <div class="hero2" id="statTiles"></div>
   <div class="card" style="margin-top:12px"><div class="figs" id="statFigs"></div></div>
   <div class="card chart"><h2 id="mTitle">Monthly average MPG</h2><div class="bars" id="mBars"></div><div class="xl" id="mX"></div><p class="sm mute" id="mNote"></p></div>
   <div class="card chart"><h2>Recent fill-ups</h2><p class="sm" id="trendTxt" style="margin:-6px 0 4px;font-weight:600"></p><svg class="line" id="lineSvg" role="img" aria-label="MPG of recent fill-ups"></svg></div>
   <div class="card chart"><h2 id="milesTitle">Miles per month</h2><p class="sm" id="milesTxt" style="margin:-6px 0 4px"></p><svg class="line" id="milesSvg" role="img" aria-label="Miles driven per month, last 12 months"></svg></div>
+  <div class="card chart"><h2>Cost of ownership</h2><div id="costBox"></div></div>
   <div class="card chart"><h2>Gas stations</h2><p class="sm mute" style="margin:-6px 0 4px">Most visited in this period, with the average price you paid there.</p><div class="stlist" id="stList"></div></div>
   <div class="card chart"><h2>Gas price per gallon</h2><p class="sm" id="priceTxt" style="margin:-6px 0 4px"></p><svg class="line" id="priceSvg" role="img" aria-label="Average price per gallon by month"></svg></div>
 </div></section>
@@ -253,6 +271,7 @@ td.note{text-align:left;color:var(--mute);font-size:13px}
 .si .bar i{display:block;height:100%;border-radius:4px}
 .si p{grid-column:1/-1;margin:2px 0 0;font-size:14px}
 .si .rec{color:var(--mute)}
+.si .sact{grid-row:1/3;grid-column:2;align-self:start;display:flex;gap:6px;align-items:center}.si .sedit{width:40px;height:44px;border:0;background:none;display:flex;align-items:center;justify-content:center}.si .sedit svg{width:18px;height:18px;fill:none;stroke:var(--mute);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .si .done{grid-row:1/3;grid-column:2;align-self:start;border:0;background:var(--car);color:#fff;border-radius:12px;padding:8px 14px;min-height:44px;font-weight:600}
 .banner{background:var(--card);border:1px dashed var(--line);border-radius:14px;padding:12px 14px;font-size:14px;margin-bottom:12px}
 .hist{margin-top:16px}
@@ -295,6 +314,15 @@ nav button.on{color:var(--carT);font-weight:700}
 <div class="toast" id="toast"><span id="toastTxt"></span><button id="toastAlt"></button><button id="toastUndo">Undo</button></div>
 <div class="tip" id="tip"></div>
 <style>
+#login{position:fixed;inset:0;z-index:30;background:#000;color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px}
+#login.on{display:flex}#login img{width:min(78vw,340px);height:auto}
+#login form{width:min(86vw,360px);display:grid;gap:10px}
+#login input{width:100%;font-size:18px;padding:14px;border-radius:14px;border:1.5px solid rgba(255,255,255,.25);background:rgba(255,255,255,.06);color:#fff}
+#login button{min-height:52px;border:0;border-radius:14px;background:#fff;color:#000;font-weight:700;font-size:17px}
+#login p{margin:0;color:#c3c8d4;font-size:14px;text-align:center;min-height:1.3em}
+</style>
+<div id="login" role="dialog" aria-modal="true" aria-label="Unlock Maslin's Garage"><img src="logo.png" alt="Maslin’s Garage"><form id="loginF"><input id="loginPw" type="password" autocomplete="current-password" placeholder="Family password" aria-label="Family password"><button>Unlock</button></form><p id="loginMsg">Enter the family password once on this device.</p></div>
+<style>
 #ptr{position:fixed;top:calc(env(safe-area-inset-top) + 8px);left:50%;transform:translate(-50%,-60px);opacity:0;z-index:20;background:var(--ink);color:var(--card);border-radius:999px;padding:8px 16px;font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px;pointer-events:none;transition:opacity .15s}
 #ptr svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
 #ptr.spin svg{animation:rot .8s linear infinite}@keyframes rot{to{transform:rotate(360deg)}}
@@ -320,13 +348,13 @@ const days=(a,b)=>Math.round((b-a)/864e5);
 
 // ---- Backend: Google Sheet "Maslin Garage Backend" via Apps Script web app ----
 const CONFIG={api:'https://script.google.com/macros/s/AKfycbyMyTjA8z9T_YuYobmyYqTR6KZGIzJHj-hApdKI6k9vY1plyrrYvaAQ-QgAr4gLvDe8/exec'};
-const PWKEY='maslingarage.familyPassword',CACHE='maslingarage.cache',PEND='maslingarage.pending';
+const LASTSYNC='maslingarage.lastSync',PWKEY='maslingarage.familyPassword',CACHE='maslingarage.cache',PEND='maslingarage.pending';
 const COLS={
-  Cars:['id','name','year','make','model','color','since','mode','cost','odoAdj','odoSet','city','factory','fuel','status'],
+  Cars:['id','name','year','make','model','color','since','mode','cost','odoAdj','odoSet','city','factory','fuel','status','epa','photo'],
   Fuel:['id','car','kind','date','odo','miles','gal','price','city','partial','missed','brand','note','cost','t','grade','station','stationAddr','areaCity','areaState','areaZip'],
   Service:['id','car','item','name','date','odo','cost','note','group'],
   Schedule:['key','car','id','name','mi','mo','use','soft','oem','rec','order']};
-const NUMS=new Set(['year','odoAdj','city','odo','miles','gal','price','cost','t','mi','mo','use','order']);
+const NUMS=new Set(['epa','year','odoAdj','city','odo','miles','gal','price','cost','t','mi','mo','use','order']);
 const BOOLS=new Set(['odoSet','factory','partial','missed','soft']);
 const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
@@ -401,10 +429,13 @@ async function flush(){
 }
 async function load(){
   if(!CONFIG.api){pill();render();return}
+  if(!ls.get(PWKEY)){showLogin();return}
   if(pending.length)await flush();
   try{
-    const d=await(await fetch(CONFIG.api,{cache:'no-store'})).json();
-    if(d.ok&&!pending.length){S=fromServer(d);snap=rows(S);ls.set(CACHE,S);syncState='ok'}
+    let d=await api({action:'state',pw:ls.get(PWKEY)});
+    if(!d.ok&&d.error!=='bad password')d=await(await fetch(CONFIG.api,{cache:'no-store'})).json(); // older script without password-protected reads
+    if(d.ok&&!pending.length){S=fromServer(d);snap=rows(S);ls.set(CACHE,S);syncState='ok';ls.set(LASTSYNC,Date.now())}
+    else if(d.error==='bad password'){showLogin(true);return}
   }catch(e){syncState='offline'}
   pill();render();if(syncState==='ok')resolveGeoQueue();
 }
@@ -575,12 +606,72 @@ function stationList(fills,el){
   const list=Object.values(by).sort((a,b)=>b.n-a.n).slice(0,8),un=fills.filter(x=>!(x.station||x.brand||x.stationAddr)).length;
   el.innerHTML=list.length?list.map(o=>`<div><span><b style="font-family:inherit;font-size:16px">${esc(o.name)}</b>${o.addr?`<br><span class="sm mute">${esc(o.addr)}</span>`:''}</span><b>$${(o.c/o.g).toFixed(3)}</b><span class="sm mute">${o.n} fill-up${o.n>1?'s':''} · last ${fd(o.last)}</span><span class="sm mute" style="text-align:right">avg / gal</span></div>`).join('')+(un?`<p class="sm mute" style="margin:8px 0 0">${un} fill-up${un>1?'s':''} without a station.</p>`:''):'<p class="sm mute">No stations recorded in this period yet.</p>';
 }
+// ---- Car photo (kept privately in the sheet's Photos tab, cached on the phone) ----
+const PHK='maslingarage.photo.';
+const photoData=c=>{const p=ls.get(PHK+c.id);return c.photo&&p&&p.v===c.photo?p.data:null};
+const photoBusy={};
+async function fetchPhoto(c){
+  if(!c.photo||photoData(c)||photoBusy[c.id])return;photoBusy[c.id]=1;
+  try{const r=await api({action:'getphoto',pw:ls.get(PWKEY)||'',car:c.id});if(r.ok&&r.data){ls.set(PHK+c.id,{v:r.v,data:r.data});if(car()?.id===c.id)renderCarCard(c)}}catch(e){}
+  delete photoBusy[c.id];
+}
+function shrinkImage(file){return new Promise((ok,bad)=>{const img=new Image();img.onload=()=>{const w=Math.min(1100,img.width),h=Math.round(img.height*w/img.width);
+  const cv=document.createElement('canvas');cv.width=w;cv.height=h;cv.getContext('2d').drawImage(img,0,0,w,h);ok(cv.toDataURL('image/jpeg',.72));URL.revokeObjectURL(img.src)};img.onerror=bad;img.src=URL.createObjectURL(file)})}
+const CAR_SVG='<svg viewBox="0 0 64 28" aria-hidden="true"><path d="M3 21h4m10 0h28m10 0h6v-6l-6-2-9-8H22l-9 8-10 2v6"/><circle cx="12" cy="21" r="4"/><circle cx="50" cy="21" r="4"/></svg>';
+const PEN_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M14 6l4 4"/></svg>';
+function renderCarCard(c){
+  const d=photoData(c);fetchPhoto(c);
+  $('#carCard').innerHTML=`<div class="cimg ${d?'':'none'}" ${d?`style="background-image:url('${d}')"`:''}>${d?'':CAR_SVG}</div><div class="cinfo"><b>${esc(c.name)}</b><span>${esc([c.year,c.make,c.model].filter(Boolean).join(' '))}${retired(c)?' · Retired':''} · ${GRADES[grade(c)][0]}${c.epa?` · EPA ${c.epa} mpg`:''}</span></div><button class="pen" id="editCar" aria-label="Edit ${esc(c.name)}">${PEN_SVG}</button>`;
+}
+document.addEventListener('click',e=>{if(e.target.closest('#editCar'))editCar(car())});
+function editCar(c){
+  const st=stats(c);let newPhoto=null,removePhoto=false;
+  sheet(hd('Edit '+esc(c.name))+`<form id="ecF"><label>Photo</label><div class="photoPrev" id="ecPrev" style="${photoData(c)?`background-image:url('${photoData(c)}')`:''}">${photoData(c)?'':'No photo'}</div>
+  <div class="row"><label class="btn" style="text-align:center;margin-top:6px">Choose photo<input type="file" id="ecFile" accept="image/*" style="display:none"></label><button type="button" class="btn" id="ecRm" style="margin-top:6px">Remove photo</button></div>
+  <label>Nickname<input id="ecN" value="${esc(c.name)}" required></label>
+  <div class="row"><label>Year<input id="ecY" inputmode="numeric" value="${esc(c.year||'')}"></label><label>Make<input id="ecMk" value="${esc(c.make||'')}"></label></div>
+  <label>Model<input id="ecMd" value="${esc(c.model||'')}"></label>
+  <div class="row"><label>Theme color<input id="ecC" type="color" value="${esc(c.color||'#1e40af')}" style="padding:4px;height:44px"></label><label>Fuel grade<select id="ecG">${Object.entries(GRADES).map(([k,v])=>`<option value="${k}" ${grade(c)===k?'selected':''}>${v[0]}</option>`).join('')}</select></label></div>
+  <div class="row"><label>EPA combined mpg<input id="ecE" inputmode="decimal" value="${esc(c.epa||'')}" placeholder="e.g. 26"></label><label>Status<select id="ecS"><option value="owned">Owned</option><option value="retired" ${retired(c)?'selected':''}>Retired</option></select></label></div>
+  <label>Current odometer<input id="ecO" inputmode="numeric" value="${Math.round(st.odo)}"></label>
+  <div class="acts"><button type="button" class="btn" id="ecX">Cancel</button><button class="btn pri">Save</button></div><p class="sm" id="ecMsg"></p></form>`);
+  $('#ecFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{newPhoto=await shrinkImage(f);removePhoto=false;$('#ecPrev').style.backgroundImage=`url('${newPhoto}')`;$('#ecPrev').textContent=''}catch(x){$('#ecMsg').textContent='Couldn’t read that image.'}});
+  $('#ecRm').addEventListener('click',()=>{newPhoto=null;removePhoto=true;$('#ecPrev').style.backgroundImage='';$('#ecPrev').textContent='No photo'});
+  $('#ecX').addEventListener('click',close);
+  $('#ecF').addEventListener('submit',async e=>{e.preventDefault();
+    if(newPhoto){$('#ecMsg').textContent='Uploading photo…';const v=Date.now().toString(36);
+      try{const r=await api({action:'photo',pw:ls.get(PWKEY)||'',car:c.id,v,data:newPhoto});if(!r.ok)throw 0;c.photo=v;ls.set(PHK+c.id,{v,data:newPhoto})}
+      catch(x){$('#ecMsg').textContent='Couldn’t upload the photo. Check your connection and try again.';return}}
+    if(removePhoto)c.photo='';
+    Object.assign(c,{name:$('#ecN').value.trim()||c.name,year:num($('#ecY').value),make:$('#ecMk').value.trim(),model:$('#ecMd').value.trim(),color:$('#ecC').value,fuel:$('#ecG').value,status:$('#ecS').value,epa:num($('#ecE').value)});
+    const o=num($('#ecO').value);if(o!=null&&Math.round(o)!==Math.round(st.odo)){c.odoAdj=o-st.miles;c.odoSet=true}
+    fillGrade=null;save();close();render();toast('Car updated');
+  });
+}
+// ---- Cost of ownership: fuel + service + other expenses (notes with a cost) for a set of cars ----
+function costOf(cars,per){
+  let fuel=0,svc=0,other=0,miles=0,first=null,last=null;
+  for(const c of cars){const st=stats(c),ps=periodStats(c,st,per);fuel+=ps.spent;miles+=ps.miles;
+    for(const r of S.svc)if(r.car===c.id&&inPer(r.date,per))svc+=+r.cost||0;
+    for(const n of S.fuel)if(n.car===c.id&&n.kind==='note'&&inPer(n.date,per))other+=+n.cost||0;
+    const f=st.f[0]?.date||c.since,l=retired(c)&&st.f.length?st.f[st.f.length-1].date:today();if(!first||f<first)first=f;if(!last||l>last)last=l}
+  const start=per==='all'?first:[perKeys(per)[0]+'-01',first].sort().pop(),months=Math.max(1,(pd(last)-pd(start))/(864e5*30.44));
+  return {fuel,svc,other,miles,total:fuel+svc+other,months};
+}
+function renderCost(el,k){
+  const parts=[['Fuel',k.fuel,'var(--blue2)'],['Service',k.svc,'#d97706'],['Other',k.other,'#64748b']];
+  el.innerHTML=`<div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><span class="big" style="font-size:36px;font-weight:700">${money(k.total)}</span><span class="sm mute">total in this period</span></div>
+  <div class="costbar">${parts.filter(p=>p[1]>0).map(p=>`<i style="width:${(p[1]/k.total*100).toFixed(1)}%;background:${p[2]}" data-tip="${p[0]}: ${money(p[1])}"></i>`).join('')}</div>
+  <div class="legend">${parts.map(p=>`<span><i style="background:${p[2]}"></i> ${p[0]} ${money(p[1])}</span>`).join('')}</div>
+  <div class="costgrid"><div><b>${k.miles?'$'+(k.total/k.miles).toFixed(3):'—'}</b><span class="sm mute">per mile, all-in</span></div><div><b>${k.miles?'$'+(k.fuel/k.miles).toFixed(3):'—'}</b><span class="sm mute">per mile, fuel only</span></div><div><b>${money(k.total/k.months)}</b><span class="sm mute">per month</span></div></div>
+  <p class="sm mute" style="margin:8px 0 0">Service counts what’s logged with a cost. “Other” is notes with a cost (car washes, tolls, parts). Purchase price, insurance and registration aren’t included.</p>`;
+}
 function renderStats(c,stAll){
-  const per=curPer(),st=periodStats(c,stAll,per);
+  const per=curPer(),st=periodStats(c,stAll,per);renderCarCard(c);renderCost($('#costBox'),costOf([c],per));
   for(const b of $('#periodSeg2').children)b.classList.toggle('on',b.dataset.p===per);
   $('#periodNote').textContent=per==='all'?'':per==='ytd'?`Jan–${MN[pd(today()).getMonth()]} ${today().slice(0,4)}`:`${MN[+perKeys('12')[0].slice(5)-1]} ${perKeys('12')[0].slice(0,4)} – now`;
   $('#statTiles').innerHTML=[
-    ['main',n1(st.avg),'Avg MPG',''],
+    ['main',n1(st.avg),'Avg MPG',c.epa&&st.avg?`EPA ${c.epa} · ${st.avg>=c.epa?'+':'−'}${Math.abs((st.avg/c.epa-1)*100).toFixed(0)}%`:''],
     ['',n1(st.last?.mpg),'Last MPG',st.last&&st.avg?((st.last.mpg-st.avg>=0?'+':'')+(st.last.mpg-st.avg).toFixed(1)+' vs avg'):''],
     ['',n1(st.best?.mpg),'Best MPG',st.best?fd(st.best.date):'']
   ].map(t=>`<div class="tile ${t[0]}"><span class="big">${t[1]}</span><span class="sm mute">${t[2]}</span><span class="sm mute">${t[3]}</span></div>`).join('');
@@ -714,7 +805,7 @@ function renderSvc(c,st){
   $('#svcList').innerHTML=list.map(({it,s})=>{
     const [col,lbl]=SC[s.state];
     const info=s.last?`Last ${fd(s.last.date)} at ${n0(s.last.odo)} mi · ${remTxt(s)}`:s.state==='norec'?`Nothing logged since new (${s.age>=24?Math.floor(s.age/12)+' yrs':Math.round(s.age)+' months'}, ${n0(st.odo)} mi). If it was done, tap Done and enter when.`:(s.next?`On schedule, the next one would be due at ${n0(s.next)} mi`:'Log when done');
-    return `<div class="si"><h3><span class="dot" style="background:${col}"></span>${esc(it.name)}</h3><button class="done" data-done="${it.id}">Done</button>
+    return `<div class="si"><h3><span class="dot" style="background:${col}"></span>${esc(it.name)}</h3><span class="sact"><button class="sedit" data-sedit="${it.id}" aria-label="Edit ${esc(it.name)} reminder">${PEN_SVG}</button><button class="done" data-done="${it.id}">Done</button></span>
     <span class="st" style="color:${col}">${lbl} <span class="mute" style="font-weight:400">· ${ivTxt(it)}</span></span>
     ${s.last?`<div class="bar"><i style="width:${Math.min(100,s.frac*100)}%;background:${col}"></i></div>`:''}
     <p>${info}</p><p class="rec sm">${esc(it.oem)}${it.rec?' <b style="color:var(--ink)">Recommended:</b> '+esc(it.rec):''}</p></div>`}).join('');
@@ -833,8 +924,34 @@ $('#iTotal').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault
 
 $('#iGal').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#iMiles').focus()}});
 $('#modeBtn').addEventListener('click',()=>{const c=car();c.mode=(c.mode||'odo')==='odo'?'trip':'odo';$('#iMiles').value='';save();render();$('#iMiles').focus()});
+// Typo check: compares a new fill-up with this car's recent history before saving.
+function fillIssues(c,m,g,p,short){
+  const st=stats(c),full=st.f.filter(x=>!x.missed&&!x.partial&&x.miles>0).slice(-30);
+  if(full.length<5)return {list:[]};
+  const med=a=>{const s=[...a].sort((x,y)=>x-y);return s[Math.floor(s.length/2)]};
+  const pr=med(full.slice(-10).map(x=>x.price)),gmax=Math.max(...full.map(x=>x.gal)),trips=full.map(x=>x.miles).sort((a,b)=>a-b),tp90=trips[Math.floor(trips.length*.9)];
+  const avg=st.avg,mpg=m/g,list=[];let trip=false;
+  if(p<1.5||p>8||Math.abs(p-pr)/pr>.4)list.push(`Price is $${p.toFixed(3)}/gal. Your recent average is about $${pr.toFixed(2)}.`);
+  if(g>gmax*1.15)list.push(`${g.toFixed(3)} gallons is more than this car has ever taken (${gmax.toFixed(1)} gal max).`);
+  if(g<1)list.push(`${g.toFixed(3)} gallons is very small.`);
+  if(m>tp90*1.6){trip=true;list.push(`That’s ${n0(m)} miles since the last logged fill-up. Usually it’s under ${n0(tp90)}.`+(short?' If you went more than 999 miles, type the full odometer reading.':''))}
+  else if(avg&&!$('#iPartial').checked&&!$('#iMissed').checked&&(mpg<avg*.6||mpg>avg*1.45)){trip=true;list.push(`${mpg.toFixed(1)} mpg is far from this car’s ${avg.toFixed(1)} average.`)}
+  return {list,trip};
+}
 $('#fillForm').addEventListener('submit',e=>{
-  e.preventDefault();const {m,g,p}=calc();if(!(m>0&&g>0&&p>0))return;
+  e.preventDefault();const {m,g,p,odo}=calc();if(!(m>0&&g>0&&p>0))return;
+  const iss=e.submitter?.dataset.ok?{list:[]}:fillIssues(car(),m,g,p,odo?.short);
+  if(iss.list.length){
+    sheet(hd('Double-check this fill-up')+`<ul style="padding-left:18px;margin:0">${iss.list.map(t=>`<li style="margin:6px 0">${esc(t)}</li>`).join('')}</ul><div class="acts" style="flex-wrap:wrap"><button type="button" class="btn" id="ckFix">Fix it</button>${iss.trip?'<button type="button" class="btn" id="ckMiss">Missed a fill-up</button>':''}<button type="button" class="btn pri" id="ckOk">Save anyway</button></div>${iss.trip?'<p class="sm mute">“Missed a fill-up” saves it without counting MPG for this tank.</p>':''}`);
+    $('#ckFix').addEventListener('click',close);
+    $('#ckMiss')?.addEventListener('click',()=>{close();$('#iMissed').checked=true;saveFill()});
+    $('#ckOk').addEventListener('click',()=>{close();saveFill()});
+    return;
+  }
+  saveFill();
+});
+function saveFill(){
+  const {m,g,p}=calc();if(!(m>0&&g>0&&p>0))return;
   const c=car();
   const o=calc().odo;
   const gsel=fillGrade||grade(c);if(c.fuel!==gsel)c.fuel=gsel;
@@ -845,7 +962,7 @@ $('#fillForm').addEventListener('submit',e=>{
   const mp=fills(c).find(f=>f.id===x.id)?.mpg;
   const head=`Saved · ${mp!=null?mp.toFixed(1)+' mpg':'partial fill'} · ${money(x.gal*x.price)}`,undo=()=>{S.fuel=S.fuel.filter(f=>f.id!==x.id);save();render()};
   toast(head,undo);stationForFill(x,head,undo);
-});
+}
 
 // ---- Toast / tooltip ----
 let tt,undoFn;
@@ -954,7 +1071,40 @@ function svcSheet(item,rec){
   $('#sF').addEventListener('submit',e=>{e.preventDefault();Object.assign(rec,{item:$('#sI').value,date:$('#sD').value,odo:num($('#sO').value)||0,cost:num($('#sC').value),note:$('#sN').value.trim()});if(isNew)S.svc.push(rec);save();close();render()});
   $('#sDel')?.addEventListener('click',()=>{S.svc=S.svc.filter(r=>r.id!==rec.id);save();close();render()});
 }
-$('#svcList').addEventListener('click',e=>{const b=e.target.closest('[data-done]');if(b)svcSheet(car().schedule.find(i=>i.id===b.dataset.done))});
+// One tap logs the service as done today at the current odometer; Edit changes the details.
+$('#svcList').addEventListener('click',e=>{
+  const ed=e.target.closest('[data-sedit]');if(ed)return editReminder(car(),car().schedule.find(i=>i.id===ed.dataset.sedit));
+  const b=e.target.closest('[data-done]');if(!b)return;
+  const c=car(),it=c.schedule.find(i=>i.id===b.dataset.done),rec={id:uid(),car:c.id,item:it.id,name:'',date:today(),odo:Math.round(stats(c).odo),cost:null,note:'',group:''};
+  S.svc.push(rec);save();render();
+  toast(`${it.name} logged · today at ${n0(rec.odo)} mi`,()=>{S.svc=S.svc.filter(r=>r.id!==rec.id);save();render()},['Edit',()=>svcSheet(null,rec)]);
+});
+function editReminder(c,it){
+  sheet(hd('Edit reminder')+`<form id="erF"><label>Name<input id="erN" value="${esc(it.name)}" required></label>
+  <div class="row"><label>Every … miles<input id="erM" inputmode="numeric" value="${esc(it.use||it.mi||'')}"></label><label>Every … months<input id="erT" inputmode="numeric" value="${esc(it.mo||'')}"></label></div>
+  <label>Factory schedule note<input id="erO" value="${esc(it.oem||'')}"></label><label>Recommendation<input id="erR" value="${esc(it.rec||'')}"></label>
+  <label class="chk"><input type="checkbox" id="erS" ${it.soft?'checked':''}>Inspection only (don’t flag as “no record”)</label>
+  <div class="acts"><button type="button" class="btn del" id="erDel">Delete</button><button class="btn pri">Save</button></div></form>`);
+  $('#erF').addEventListener('submit',e=>{e.preventDefault();const mi=num($('#erM').value);Object.assign(it,{name:$('#erN').value.trim()||it.name,use:mi,mi:it.mi&&mi&&mi>it.mi?mi:it.mi,mo:num($('#erT').value),oem:$('#erO').value.trim(),rec:$('#erR').value.trim(),soft:$('#erS').checked?1:''});save();close();render()});
+  $('#erDel').addEventListener('click',()=>{const i=c.schedule.indexOf(it);c.schedule.splice(i,1);save();close();render();toast(`${it.name} reminder deleted`,()=>{c.schedule.splice(i,0,it);save();render()})});
+}
+// ---- Settings ----
+const BUILD='2026-12-14';
+$('#gearBtn').addEventListener('click',()=>{
+  const last=ls.get(LASTSYNC),pc=pending.length;
+  sheet(hd('Settings')+`<div class="sets">
+   <h3>Family password</h3><p class="sm mute">${ls.get(PWKEY)?'Saved on this device. Needed to open the app and to save changes.':'Not saved on this device.'}</p>
+   <div class="acts"><button type="button" class="btn" id="stPw">Change password</button><button type="button" class="btn del" id="stOut">Lock this device</button></div>
+   <h3>Sync</h3><p class="sm mute">${{ok:'Up to date',saving:'Saving…',loading:'Loading…',offline:'Offline',locked:'Locked',error:'Sync error'}[syncState]||syncState}${pc?` · ${pc} change${pc>1?'s':''} waiting`:''}${last?` · last synced ${new Date(last).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}`:''}</p>
+   <div class="acts"><button type="button" class="btn pri" id="stRef">Refresh app and data</button></div>
+   <h3>Cars</h3><div class="acts"><button type="button" class="btn" id="stGar">Manage cars</button></div>
+   <h3>Location</h3><p class="sm mute">After you tap Save, the app uses your location once to find the gas station and area. Only the station name and address are stored, never your coordinates. To stop iPhone asking each time, set Settings → Apps → Safari → Location to Allow, or open the app from its home-screen icon.</p>
+   <p class="sm mute" style="margin-top:16px">Maslin’s Garage · build ${BUILD} · data in the “Maslin Garage Backend” Google Sheet</p></div>`);
+  $('#stPw').addEventListener('click',()=>{close();askPw()});
+  $('#stOut').addEventListener('click',()=>{try{localStorage.removeItem(PWKEY)}catch(x){}close();showLogin()});
+  $('#stRef').addEventListener('click',()=>{close();hardRefresh()});
+  $('#stGar').addEventListener('click',()=>{close();garage()});
+});
 $('#svcHist').addEventListener('click',e=>{const r=e.target.closest('[data-svc]');if(r)svcSheet(null,S.svc.find(x=>x.id===r.dataset.svc))});
 $('#addSvcRec').addEventListener('click',()=>svcSheet(null));
 $('#addSvcItem').addEventListener('click',()=>{
@@ -962,6 +1112,14 @@ $('#addSvcItem').addEventListener('click',()=>{
   $('#cF').addEventListener('submit',e=>{e.preventDefault();car().schedule.push({id:uid(),name:$('#rN').value.trim(),mi:num($('#rM').value),mo:num($('#rT').value),oem:'Custom reminder.',rec:$('#rR').value.trim(),use:null});save();close();render()});
 });
 
+function showLogin(wrong){
+  $('#login').classList.add('on');syncState='locked';pill();
+  $('#loginMsg').textContent=wrong?'That password didn’t work. It may have changed. Try again.':'Enter the family password once on this device.';
+  setTimeout(()=>$('#loginPw').focus(),50);
+}
+$('#loginF').addEventListener('submit',async e=>{e.preventDefault();const pw=$('#loginPw').value;if(!pw)return;$('#loginMsg').textContent='Checking…';
+  try{const r=await api({action:'checkpw',pw});if(r.ok){ls.set(PWKEY,pw);$('#loginPw').value='';$('#login').classList.remove('on');syncState='loading';pill();load()}else $('#loginMsg').textContent='That’s not it. Try again.'}
+  catch(x){$('#loginMsg').textContent='Can’t reach the sheet. Check your connection.'}});
 function askPw(){
   sheet(hd('Family password')+`<p class="sm">Saving changes needs the family password. It’s remembered on this device.</p><form id="pF"><label>Password<input id="pV" type="password" autocomplete="current-password"></label><div class="acts"><button type="button" class="btn" id="pForget">Forget on this device</button><button class="btn pri">Save</button></div><p class="sm" id="pMsg"></p></form>`);
   $('#pF').addEventListener('submit',async e=>{e.preventDefault();const pw=$('#pV').value;$('#pMsg').textContent='Checking…';
@@ -1051,7 +1209,7 @@ function renderCombo(){
     const b=stacked($('#cSpendSvg'),ks,sp,f$,cur),avg2=b.full.reduce((x,o)=>x+o.v,0)/(b.full.length||1);
     $('#cSpendTxt').innerHTML=`Average <b>${money(avg2)}</b> a month together · trend <b style="color:${b.chg>0?'var(--bad)':'var(--ok)'}">${b.chg>0?'▲ up':'▼ down'} ${money(Math.abs(b.chg))}</b>`;
   }
-  drawGradePrices(cars);stationList(rows.flatMap(r=>r.st.f.filter(x=>inP(x.date))),$('#cStList'));
+  drawGradePrices(cars);renderCost($('#cCostBox'),costOf(cars,per));stationList(rows.flatMap(r=>r.st.f.filter(x=>inP(x.date))),$('#cStList'));
   $('#comboShare').innerHTML=rows.map(r=>{const pct=T.miles?r.miles/T.miles*100:0;return `<div class="share"><span class="nm"><i class="dot" style="background:${esc(r.c.color)}"></i>${esc(r.c.name)}</span><span><b>${n0(r.miles)} mi</b></span><div class="bar"><i style="width:${pct.toFixed(1)}%;background:${esc(r.c.color)}"></i></div><span class="meta">${pct.toFixed(0)}% of miles · ${money(r.spent)} · ${r.mpg?r.mpg.toFixed(1)+' mpg':'—'} · ${n0(r.gal)} gal · ${r.n} fill-ups</span></div>`}).join('');
 }
 // Monthly average price paid per gallon, one line per fuel grade, last 36 months.

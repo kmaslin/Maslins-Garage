@@ -2,8 +2,9 @@
  * Maslin Garage — backend for the "Maslin Garage Backend" Google Sheet.
  * Bound script: open the sheet → Extensions → Apps Script, paste this file, Save.
  *
- * Reads (GET) are open. Writes (POST) need the family password, stored in
- * Project Settings → Script Properties as FAMILY_PASSWORD.
+ * Everything needs the family password (Project Settings → Script Properties → FAMILY_PASSWORD):
+ * reads are POST {action:'state', pw}; plain GET requests get nothing back.
+ * Car photos are kept privately in a "Photos" tab, split across cells (a cell holds 50,000 characters).
  *
  * Tabs: Cars, Fuel, Service, Schedule. Row 1 is the header; the first column is the key.
  */
@@ -127,7 +128,33 @@ function passwordOk_(pw) {
 
 // ---------- web app ----------
 function doGet(e) {
-  return json_(state_());
+  return json_({ ok: false, error: 'locked', note: 'Maslin Garage needs the family password.' });
+}
+
+// ---------- photos (Photos tab: car id, version, then the image as base64 split over cells) ----------
+var PHOTO_CHUNK = 45000;
+function photoSheet_() {
+  var sh = ss_().getSheetByName('Photos');
+  if (!sh) { sh = ss_().insertSheet('Photos'); sh.getRange(1, 1, 1, 3).setValues([['car', 'v', 'parts']]).setFontWeight('bold'); }
+  return sh;
+}
+function photoRow_(sh, car) {
+  var v = sh.getRange(1, 1, Math.max(sh.getLastRow(), 1), 1).getValues();
+  for (var i = 1; i < v.length; i++) if (String(v[i][0]) === car) return i + 1;
+  return 0;
+}
+function savePhoto_(car, v, data) {
+  var sh = photoSheet_(), r = photoRow_(sh, car) || sh.getLastRow() + 1, parts = [];
+  for (var i = 0; i < data.length; i += PHOTO_CHUNK) parts.push(data.slice(i, i + PHOTO_CHUNK));
+  sh.getRange(r, 1, 1, Math.max(sh.getLastColumn(), 3 + parts.length)).clearContent();
+  sh.getRange(r, 1, 1, 3 + parts.length).setValues([[car, v, parts.length].concat(parts)]);
+}
+function getPhoto_(car) {
+  var sh = photoSheet_(), r = photoRow_(sh, car);
+  if (!r) return { ok: true, car: car, v: '', data: '' };
+  var head = sh.getRange(r, 1, 1, 3).getValues()[0], n = Number(head[2]) || 0;
+  var data = n ? sh.getRange(r, 4, 1, n).getValues()[0].join('') : '';
+  return { ok: true, car: car, v: String(head[1]), data: data };
 }
 
 function doPost(e) {
@@ -135,10 +162,13 @@ function doPost(e) {
   try { body = JSON.parse(e.postData.contents || '{}'); } catch (err) { return json_({ ok: false, error: 'bad json' }); }
   if (!passwordOk_(body.pw)) return json_({ ok: false, error: 'bad password' });
   if (body.action === 'checkpw') return json_({ ok: true });
+  if (body.action === 'state') return json_(state_());
+  if (body.action === 'getphoto') return json_(getPhoto_(String(body.car || '')));
 
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
+    if (body.action === 'photo') { savePhoto_(String(body.car || ''), String(body.v || ''), String(body.data || '')); return json_({ ok: true }); }
     var ops = body.action === 'batch' ? (body.ops || []) : [body];
     ops.forEach(function (op) {
       if (!COLS[op.tab]) throw new Error('unknown tab ' + op.tab);
