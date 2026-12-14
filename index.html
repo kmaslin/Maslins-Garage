@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Maslin Garage</title>
-<meta name="claude:search" content="A family fuel log and car maintenance tracker, like Fuelly. Log a fill-up with trip miles, gallons and price in a few taps, see live MPG, monthly averages, cost stats and a searchable log book. A service tab tracks factory maintenance intervals by miles and time and flags what is due.">
+<meta name="claude:search" content="A family fuel log and car maintenance tracker, like Fuelly. Log a fill-up from a gas-pump style panel (total, gallons, price) plus the odometer in a few taps, see live MPG, monthly averages, cost stats and a searchable log book. A service tab tracks factory maintenance intervals by miles and time and flags what is due.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -24,87 +24,102 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--blue2);outline-offs
 <body>
 
 <style>
-header{background:var(--blue);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 0 14px}
-header .wrap{display:flex;align-items:center;gap:10px}
-header h1{font-size:22px;margin:0;letter-spacing:.3px;flex:1;font-weight:700}
-header h1 span{opacity:.6;font-weight:500}
-.pill{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);color:#fff;border-radius:999px;padding:8px 14px;min-height:44px;display:flex;align-items:center;gap:6px;font-weight:600}
-.pill small{opacity:.7;font-weight:500}
-.sync{background:none;border:0;color:#fff;font-size:13px;display:flex;align-items:center;gap:6px;min-height:44px;padding:0 4px;opacity:.9}
-.sync::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c,#fff)}
+:root{--car:#1e40af;--carT:light-dark(var(--car),color-mix(in srgb,var(--car) 45%,#fff));--tint:color-mix(in srgb,var(--car) 9%,var(--card));--tint2:color-mix(in srgb,var(--car) 16%,var(--card))}
+header{background:var(--card);border-bottom:1px solid var(--line);padding:calc(8px + env(safe-area-inset-top)) 0 10px;position:sticky;top:0;z-index:4}
+header .top{display:flex;align-items:center;gap:10px}
+header h1{font-size:24px;margin:0;flex:1;font-weight:700;letter-spacing:.2px}
+header h1 span{color:var(--carT)}
+.sync{background:none;border:0;color:var(--mute);font-size:13px;display:flex;align-items:center;gap:6px;min-height:44px;padding:0 4px}
+.sync::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c,var(--mute))}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 0 2px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;display:flex;align-items:center;gap:8px;border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:0 16px;min-height:44px;font-weight:600;font-size:15px}
+.chip i{width:10px;height:10px;border-radius:50%;background:var(--cc)}
+.chip.on{background:var(--cc);border-color:var(--cc);color:#fff}.chip.on i{background:#fff}
+.chip.add{color:var(--mute);font-weight:500}
 .empty{padding:40px 16px;text-align:center}
 </style>
 <header><div class="wrap">
-  <h1>Maslin <span>Garage</span></h1>
-  <button class="sync" id="sync" aria-label="Sync status"></button>
-  <button class="pill" id="carBtn" aria-label="Switch car"></button>
+  <div class="top"><h1>Maslin’s <span>Garage</span></h1><button class="sync" id="sync" aria-label="Sync status"></button></div>
+  <div class="chips" id="chips" role="tablist" aria-label="Cars"></div>
 </div></header>
 
 <style>
 .view{display:none;padding-top:16px}.view.on{display:block}
-#v-fill .hero{background:var(--blue);margin-top:-16px;padding:0 0 22px;color:#fff}
-.odo{display:flex;justify-content:space-between;align-items:baseline;font-size:14px;opacity:.85;padding:4px 0 10px}
-.odo button{background:none;border:0;color:#fff;text-decoration:underline;text-underline-offset:3px;padding:8px 0}
-.form{background:var(--card);color:var(--ink);border-radius:18px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
-.seg{display:inline-flex;background:var(--bg);border-radius:10px;padding:3px}
-.seg button{border:0;background:none;padding:6px 12px;border-radius:8px;font-size:14px;color:var(--mute);min-height:34px}
-.seg button.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.15)}
-.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
-.f label{display:block;font-size:13px;color:var(--mute);margin:0 0 2px 2px}
-.f input{width:100%;font-family:"Barlow Condensed",sans-serif;font-size:30px;font-weight:600;padding:8px 12px;border:2px solid var(--line);border-radius:12px;background:var(--bg);min-height:56px}
-.f input:focus{border-color:var(--blue2);outline:0}
-.f.wide{grid-column:1/-1}
-.flab{display:flex!important;justify-content:space-between;align-items:center}
-.swap{border:0;background:none;color:var(--blue2);font-size:13px;font-weight:600;padding:0 2px;min-height:24px;text-decoration:underline;text-underline-offset:2px}
-.hint{font-size:13px;color:var(--mute);margin:4px 2px 0;min-height:1.2em}
+.pump{background:var(--card);border:1px solid var(--line);border-radius:22px;overflow:hidden;box-shadow:0 6px 24px color-mix(in srgb,var(--car) 14%,transparent)}
+.ptop{background:var(--car);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:12px}
+.ptop svg{width:30px;height:30px;flex:none;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;opacity:.9}
+.ptop>div:nth-child(2){min-width:0}.ptop b{display:block;font-size:19px;line-height:1.15}
+.ptop>div span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ptop span{font-size:13px;opacity:.85}
+.ptop .odo{margin-left:auto;text-align:right;flex:none}.ptop .odo b{font-family:"Barlow Condensed";font-size:22px}
+.ptop .odo button{background:none;border:0;color:#fff;font-size:12px;opacity:.85;text-decoration:underline;text-underline-offset:2px;padding:4px 0;min-height:28px}
+.pbody{padding:14px 14px 16px}
+.prow{display:grid;grid-template-columns:6.2em minmax(0,1fr);align-items:center;gap:10px;margin-bottom:8px}
+.prow label{font-size:14px;font-weight:600;line-height:1.15}
+.prow label small{display:block;font-weight:500;color:var(--mute);font-size:12px}
+.win{display:flex;align-items:baseline;background:var(--tint);border:2px solid transparent;border-radius:14px;padding:0 14px;min-height:62px}
+.win:focus-within{border-color:var(--car);background:var(--card)}
+.win em{font-style:normal;font-family:"Barlow Condensed";font-size:26px;color:var(--mute);margin-right:2px}
+.win input{flex:1;width:100%;border:0;background:none;outline:0;text-align:right;font-family:"Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;font-size:40px;font-weight:600;padding:6px 0;letter-spacing:.5px}
+.win.sm input{font-size:30px}
+.win.auto{background:var(--tint2)}.win.auto input{color:var(--carT)}
+.win .tag{font-size:11px;font-weight:700;color:var(--carT);margin-left:6px;align-self:center;visibility:hidden}
+.win.auto .tag{visibility:visible}
+.sep{border-top:2px dashed var(--line);margin:12px 0}
+.hint{font-size:13px;color:var(--mute);margin:-2px 0 8px calc(6.2em + 10px);min-height:1.2em}
 .hint b{color:var(--ink)}
-.live{display:flex;align-items:center;gap:14px;margin:14px 2px 4px}
-.live .big{font-size:52px;line-height:1;font-weight:700}
-.live .big small{font-size:18px;color:var(--mute);font-weight:500;margin-left:4px}
-.save{width:100%;margin-top:12px;border:0;border-radius:14px;background:var(--hot);color:#fff;font-weight:700;font-size:19px;min-height:56px}
-.save:disabled{opacity:.4}
+.modeBtn{background:none;border:0;color:var(--carT);font-size:12px;font-weight:600;padding:2px 0;text-align:left;min-height:24px}
+.res{display:flex;align-items:center;gap:14px;background:var(--tint);border-radius:16px;padding:12px 16px;margin-top:6px}
+.res .big{font-size:48px;line-height:1;font-weight:700;color:var(--carT)}
+.res .big small{font-size:17px;color:var(--mute);font-weight:500;margin-left:4px}
+.save{width:100%;margin-top:12px;border:0;border-radius:16px;background:var(--ink);color:var(--card);font-weight:700;font-size:19px;min-height:58px}
+.save:disabled{opacity:.35}
 .more{margin-top:10px}.more summary{color:var(--mute);font-size:14px;padding:8px 2px;cursor:pointer}
 .opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding-top:6px}
 .opts input,.opts select{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px;min-height:44px}
 .chk{display:flex;align-items:center;gap:8px;font-size:15px;min-height:44px}
 .chk input{width:22px;height:22px;min-height:0}
-.due{display:grid;gap:8px;margin-top:16px}
-.dueit{display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:14px;background:var(--card);border:1px solid var(--line)}
+.due{display:grid;gap:0;margin-top:14px;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.due:empty{display:none}
+.dueit{display:flex;gap:10px;align-items:center;padding:12px 14px;background:none;border:0;border-top:1px solid var(--line)}
+.dueit:first-child{border-top:0}
 .dot{width:10px;height:10px;border-radius:50%;flex:none}
-.recent{margin-top:16px}
+.recent{margin-top:14px}
 .rrow{display:grid;grid-template-columns:5.5em 1fr auto;gap:8px;padding:10px 0;border-top:1px solid var(--line);align-items:baseline}
 .rrow:first-child{border-top:0}
-.rrow b{font-family:"Barlow Condensed";font-size:20px}
+.rrow b{font-family:"Barlow Condensed";font-size:20px;color:var(--carT)}
 h2{font-size:24px;margin:0 0 10px}
 </style>
 <main>
 <section class="view on" id="v-fill">
-  <div class="hero"><div class="wrap">
-    <div class="odo"><span id="odoTxt"></span><button id="odoSet">Set odometer</button></div>
-    <form class="form" id="fillForm" autocomplete="off">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-        <div class="seg" id="modeSeg"><button type="button" data-m="trip">Trip miles</button><button type="button" data-m="odo">Odometer</button></div>
-        <span class="sm mute" id="fillDate"></span>
+  <div class="wrap" id="fillWrap">
+    <form class="pump" id="fillForm" autocomplete="off">
+      <div class="ptop">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h12M4 11h10M14 8h2a2 2 0 0 1 2 2v6a1.5 1.5 0 0 0 3 0V8l-3-3"/></svg>
+        <div><b id="pName"></b><span id="pModel"></span></div>
+        <div class="odo"><b id="odoTxt"></b><button type="button" id="odoSet">Set odometer</button></div>
       </div>
-      <div class="fields">
-        <div class="f wide"><label for="iMiles" id="milesLbl">Trip miles</label><input id="iMiles" inputmode="decimal" enterkeyhint="next" placeholder="0"><div class="hint" id="odoHint"></div></div>
-        <div class="f"><label for="iGal">Gallons</label><input id="iGal" inputmode="decimal" enterkeyhint="next" placeholder="0.000"></div>
-        <div class="f"><label for="iPrice" class="flab"><span id="costLbl">$ / gal</span><button type="button" class="swap" id="costSwap">Total $</button></label><input id="iPrice" inputmode="decimal" enterkeyhint="done"></div>
-      </div>
-      <div class="live"><div class="big" id="liveMpg">—<small>mpg</small></div><div class="sm" id="liveSub"></div></div>
-      <details class="more"><summary>Date, city %, partial fill, note</summary>
+      <div class="pbody">
+        <div class="prow"><label for="iTotal">Total<small>sale $</small></label><div class="win" id="wT"><em>$</em><input id="iTotal" inputmode="decimal" enterkeyhint="next" placeholder="0.00"><span class="tag">AUTO</span></div></div>
+        <div class="prow"><label for="iGal">Gallons<small>volume</small></label><div class="win" id="wG"><input id="iGal" inputmode="decimal" enterkeyhint="next" placeholder="0.000"><span class="tag">AUTO</span></div></div>
+        <div class="prow"><label for="iPrice">Price<small>per gallon</small></label><div class="win sm" id="wP"><em>$</em><input id="iPrice" inputmode="decimal" enterkeyhint="next" placeholder="0.000"><span class="tag">AUTO</span></div></div>
+        <div class="sep"></div>
+        <div class="prow"><label for="iMiles"><span id="milesLbl">Odometer</span><small><button type="button" class="modeBtn" id="modeBtn"></button></small></label><div class="win sm"><em id="odoPre">…</em><input id="iMiles" inputmode="numeric" enterkeyhint="done"></div></div>
+        <div class="hint" id="odoHint"></div>
+        <div class="res"><div class="big" id="liveMpg">—<small>mpg</small></div><div class="sm" id="liveSub"></div></div>
+        <details class="more"><summary>Date (<span id="fillDate">today</span>), city %, partial fill, note</summary>
         <div class="opts">
           <label class="sm mute">Date<input type="date" id="iDate"></label>
-                    <label class="sm mute">City %<select id="iCity"></select></label>
+          <label class="sm mute">City %<select id="iCity"></select></label>
           <label class="sm mute">Note<input id="iNote" placeholder="optional"></label>
           <label class="chk"><input type="checkbox" id="iPartial">Partial fill</label>
           <label class="chk"><input type="checkbox" id="iMissed">Missed last fill</label>
         </div>
-      </details>
-      <button class="save" id="saveBtn" disabled>Save fill-up</button>
+        </details>
+        <button class="save" id="saveBtn" disabled>Save fill-up</button>
+      </div>
     </form>
-  </div></div>
-  <div class="wrap">
     <div class="due" id="dueList"></div>
     <div class="card recent"><h2>Recent</h2><div id="recentList"></div></div>
   </div>
@@ -115,7 +130,7 @@ h2{font-size:24px;margin:0 0 10px}
 .tile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;text-align:center}
 .tile .big{font-size:40px;font-weight:700;line-height:1.05}
 .tile .sm{display:block}
-.tile.main{background:var(--blue);color:#fff;border:0}.tile.main .mute{color:#c9d4ff}
+.tile.main{background:var(--car);color:#fff;border:0}.tile.main .mute{color:#fff;opacity:.85}
 .figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;margin-top:12px}
 .figs div{padding:12px 4px;border-top:1px solid var(--line)}
 .figs b{display:block;font-family:"Barlow Condensed";font-size:28px;line-height:1.1}
@@ -145,7 +160,7 @@ svg.line{width:100%;height:200px;display:block}
 .tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
 .tools input{flex:1 1 180px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);min-height:44px}
 .btn{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 14px;min-height:44px;font-weight:600}
-.btn.pri{background:var(--blue);color:#fff;border:0}
+.btn.pri{background:var(--car);color:#fff;border:0}
 table{width:100%;border-collapse:collapse;font-size:15px}
 th{text-align:right;font-weight:600;color:var(--mute);font-size:13px;padding:8px 6px;border-bottom:1px solid var(--line)}
 td{text-align:right;padding:10px 6px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
@@ -174,7 +189,7 @@ td.note{text-align:left;color:var(--mute);font-size:13px}
 .si .bar i{display:block;height:100%;border-radius:4px}
 .si p{grid-column:1/-1;margin:2px 0 0;font-size:14px}
 .si .rec{color:var(--mute)}
-.si .done{grid-row:1/3;grid-column:2;align-self:start;border:0;background:var(--blue);color:#fff;border-radius:12px;padding:8px 14px;min-height:44px;font-weight:600}
+.si .done{grid-row:1/3;grid-column:2;align-self:start;border:0;background:var(--car);color:#fff;border-radius:12px;padding:8px 14px;min-height:44px;font-weight:600}
 .banner{background:var(--card);border:1px dashed var(--line);border-radius:14px;padding:12px 14px;font-size:14px;margin-bottom:12px}
 .hist{margin-top:16px}
 </style>
@@ -190,7 +205,7 @@ td.note{text-align:left;color:var(--mute);font-size:13px}
 nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom);z-index:5}
 nav button{border:0;background:none;padding:8px 0 10px;min-height:60px;font-size:13px;color:var(--mute);display:flex;flex-direction:column;align-items:center;gap:2px}
 nav button svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-nav button.on{color:var(--blue2);font-weight:700}
+nav button.on{color:var(--carT);font-weight:700}
 .ov{position:fixed;inset:0;background:rgba(5,8,20,.55);display:none;align-items:flex-end;justify-content:center;z-index:10}
 .ov.on{display:flex}
 .sheet{background:var(--card);width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));max-height:90vh;overflow:auto}
@@ -395,11 +410,13 @@ const ivTxt=it=>{const mi=it.use||it.mi;return [mi?'every '+n0(mi)+' mi':'',it.m
 // ---- Render ----
 let view='fill';
 function render(){
-  if(!S.cars.length){$('#v-fill .hero .wrap').style.display='none';$('#dueList').innerHTML=`<div class="card empty">${syncState==='loading'?'Loading from the Google Sheet…':syncState==='nobackend'?'This copy isn’t connected to the Google Sheet yet.':'Couldn’t reach the Google Sheet. Pull down or reopen to retry.'}</div>`;$('#carBtn').textContent='—';return}
-  $('#v-fill .hero .wrap').style.display='';
+  if(!S.cars.length){$('#fillForm').style.display='none';$('#dueList').innerHTML=`<div class="card empty">${syncState==='loading'?'Loading from the Google Sheet…':syncState==='nobackend'?'This copy isn’t connected to the Google Sheet yet.':'Couldn’t reach the Google Sheet. Pull down or reopen to retry.'}</div>`;$('#chips').innerHTML='';return}
+  $('#fillForm').style.display='';
   const c=car(),st=stats(c);
-  $('#carBtn').innerHTML=esc(c.name)+' <small>▾</small>';
-  $('#odoTxt').textContent='Odometer ≈ '+n0(st.odo)+' mi';
+  document.documentElement.style.setProperty('--car',c.color||'#1e40af');document.documentElement.style.setProperty('--blue2',c.color||'#1e40af');
+  $('#chips').innerHTML=S.cars.map(x=>`<button class="chip ${x.id===c.id?'on':''}" role="tab" aria-selected="${x.id===c.id}" data-chip="${esc(x.id)}" style="--cc:${esc(x.color||'#888')}"><i></i>${esc(x.name)}</button>`).join('')+`<button class="chip add" id="carBtn">+ Garage</button>`;
+  $('#pName').textContent=c.name;$('#pModel').textContent=`${c.year||''} ${c.make||''} ${c.model||''}`.trim();
+  $('#odoTxt').textContent=n0(st.odo)+' mi';
   renderFill(c,st);
   if(view==='stats')renderStats(c,st);
   if(view==='log')renderLog(c,st);
@@ -407,16 +424,14 @@ function render(){
 }
 
 function renderFill(c,st){
-  const mode=c.mode||'trip';
-  for(const b of $('#modeSeg').children)b.classList.toggle('on',b.dataset.m===mode);
-  $('#milesLbl').textContent=mode==='trip'?'Trip miles':'Odometer — last 3 digits is enough';
+  const mode=c.mode||'odo';
+  $('#milesLbl').textContent=mode==='trip'?'Trip miles':'Odometer';
+  $('#modeBtn').textContent=mode==='trip'?'use odometer':'last 3 digits';
+  $('#odoPre').style.display=mode==='trip'?'none':'';
   $('#iMiles').placeholder=mode==='trip'?'0':String(Math.round(st.odo)).slice(-3);
   $('#iMiles').inputMode=mode==='trip'?'decimal':'numeric';
-  const cm=c.cost||'ppg';
-  $('#costLbl').textContent=cm==='ppg'?'$ / gal':'Total $';
-  $('#costSwap').textContent=cm==='ppg'?'Total $':'$ / gal';
   const lastF=st.f[st.f.length-1];
-  if(!$('#iPrice').dataset.touched){$('#iPrice').value=cm==='ppg'&&lastF?lastF.price.toFixed(3):'';$('#iPrice').placeholder=cm==='ppg'?'0.000':'0.00'}
+  if(!edits.length&&!$('#iPrice').value&&!$('#iTotal').value&&!$('#iGal').value&&lastF){$('#iPrice').value=lastF.price.toFixed(3);edits=['p']}
   if(!$('#iDate').value)$('#iDate').value=today();
   $('#fillDate').textContent=$('#iDate').value===today()?'Today':fd($('#iDate').value);
   const sel=$('#iCity');if(!sel.options.length)sel.innerHTML=[0,10,20,30,40,50,60,70,80,90,100].map(v=>`<option value="${v}">${v}% city</option>`).join('');
@@ -433,12 +448,11 @@ function calc(){
   const c=car(),st=stats(c),mode=c.mode||'trip';
   let m=num($('#iMiles').value),odo=null;
   if(mode==='odo'){const o=inferOdo($('#iMiles').value,st.odo);odo=o;m=o?o.full-st.odo:null}
-  const g=num($('#iGal').value),v=num($('#iPrice').value),cm=c.cost||'ppg';
-  let p=cm==='ppg'?v:(v!=null&&g?v/g:null);
-  return {m,g,p,total:cm==='ppg'?(g&&p?g*p:null):v,st,mode,odo,cm,c};
+  const g=num($('#iGal').value),p=num($('#iPrice').value),t=num($('#iTotal').value);
+  return {m,g,p,total:t,st,mode,odo,c};
 }
 function live(){
-  const {m,g,p,total,st,mode,odo,cm,c}=calc();
+  const {m,g,p,total,st,mode,odo,c}=calc();
   const ok=m>0&&g>0&&p>0;
   $('#saveBtn').disabled=!ok;
   const h=$('#odoHint');
@@ -449,7 +463,7 @@ function live(){
   if(m>0&&g>0&&!partial&&!$('#iMissed').checked){
     const mpg=m/g;$('#liveMpg').innerHTML=mpg.toFixed(1)+'<small>mpg</small>';
     const d=st.avg?mpg-st.avg:null;
-    $('#liveSub').innerHTML=(d!=null?`<b style="color:${d>=0?'var(--ok)':'var(--bad)'}">${d>=0?'+':''}${d.toFixed(1)}</b> vs ${st.avg.toFixed(1)} avg<br>`:'')+(cm==='ppg'?(total?money(total)+' total':''):(p?'$'+p.toFixed(3)+' / gal':''));
+    $('#liveSub').innerHTML=(d!=null?`<b style="color:${d>=0?'var(--ok)':'var(--bad)'}">${d>=0?'+':''}${d.toFixed(1)}</b> vs ${st.avg.toFixed(1)} avg<br>`:'')+(total?money(total)+' · '+n0(m)+' mi':'');
   }else{
     $('#liveMpg').innerHTML='—<small>mpg</small>';
     $('#liveSub').textContent=partial?'Partial fill: MPG is calculated at the next full tank':(m<0?'Odometer is lower than the last reading':'');
@@ -539,23 +553,34 @@ function inferOdo(raw,odo){
   return {full:c,short:true};
 }
 // ---- Fill-up actions ----
-['#iMiles','#iGal','#iPrice'].forEach(s=>$(s).addEventListener('input',()=>{if(s==='#iPrice')$(s).dataset.touched=1;live()}));
-$('#costSwap').addEventListener('click',()=>{const c=car();c.cost=(c.cost||'ppg')==='ppg'?'total':'ppg';delete $('#iPrice').dataset.touched;save();render();$('#iPrice').focus()});
+// Pump fields: type any two of total / gallons / price and the third fills itself.
+let edits=[];
+const PF={t:'#iTotal',g:'#iGal',p:'#iPrice'},PW={t:'#wT',g:'#wG',p:'#wP'};
+function pump(changed){
+  if(changed){edits=edits.filter(k=>k!==changed);if(num($(PF[changed]).value)>0)edits.push(changed);edits=edits.slice(-2)}
+  const auto=edits.length===2?['t','g','p'].find(k=>!edits.includes(k)):null;
+  for(const k in PF){const was=$(PW[k]).classList.contains('auto');$(PW[k]).classList.toggle('auto',k===auto);if(was&&k!==auto&&!edits.includes(k))$(PF[k]).value=''}
+  if(auto){const t=num($(PF.t).value),g=num($(PF.g).value),p=num($(PF.p).value);
+    $(PF[auto]).value=auto==='t'?(g*p).toFixed(2):auto==='g'?(t/p).toFixed(3):(t/g).toFixed(3)}
+  live();
+}
+for(const k in PF)$(PF[k]).addEventListener('input',()=>pump(k));
+$('#iMiles').addEventListener('input',live);
+document.addEventListener('focusin',e=>{if(e.target.closest&&e.target.closest('.win'))e.target.select?.()});
 ['#iPartial','#iMissed'].forEach(s=>$(s).addEventListener('change',live));
 $('#iCity').addEventListener('change',e=>e.target.dataset.touched=1);
 $('#iDate').addEventListener('change',()=>render());
-$('#iPrice').addEventListener('focus',e=>e.target.select());
-$('#iMiles').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#iGal').focus()}});
-$('#iGal').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#iPrice').focus()}});
-$('#modeSeg').addEventListener('click',e=>{const m=e.target.dataset.m;if(!m)return;car().mode=m;$('#iMiles').value='';save();render();$('#iMiles').focus()});
+$('#iTotal').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#iGal').focus()}});
+
+$('#iGal').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#iMiles').focus()}});
+$('#modeBtn').addEventListener('click',()=>{const c=car();c.mode=(c.mode||'odo')==='odo'?'trip':'odo';$('#iMiles').value='';save();render();$('#iMiles').focus()});
 $('#fillForm').addEventListener('submit',e=>{
   e.preventDefault();const {m,g,p}=calc();if(!(m>0&&g>0&&p>0))return;
   const c=car();
   const o=calc().odo;
   const x={id:uid(),car:c.id,kind:'fuel',odo:o?o.full:null,date:$('#iDate').value||today(),miles:+m.toFixed(1),gal:+g.toFixed(3),price:+p.toFixed(3),city:+$('#iCity').value,partial:$('#iPartial').checked,missed:$('#iMissed').checked,note:$('#iNote').value.trim(),t:Date.now()};
   S.fuel.push(x);save();
-  ['#iMiles','#iGal','#iNote'].forEach(s=>{$(s).value='';delete $(s).dataset.touched});
-  delete $('#iPrice').dataset.touched;delete $('#iCity').dataset.touched;$('#iPartial').checked=$('#iMissed').checked=false;$('#iDate').value=today();
+  ['#iMiles','#iGal','#iTotal','#iPrice','#iNote'].forEach(s=>{$(s).value=''});edits=[];for(const k in PW)$(PW[k]).classList.remove('auto');delete $('#iCity').dataset.touched;$('#iPartial').checked=$('#iMissed').checked=false;$('#iDate').value=today();
   document.activeElement?.blur();render();
   const mp=fills(c).find(f=>f.id===x.id)?.mpg;
   toast(`Saved · ${mp!=null?mp.toFixed(1)+' mpg':'partial fill'} · ${money(x.gal*x.price)}`,()=>{S.fuel=S.fuel.filter(f=>f.id!==x.id);save();render()});
@@ -581,14 +606,16 @@ $('#odoHint').addEventListener('click',e=>{if(e.target.tagName==='B'&&!car().odo
 const hd=t=>`<h2>${t}<button class="x" aria-label="Close">×</button></h2>`;
 
 // Garage
-$('#carBtn').addEventListener('click',()=>{
+function switchCar(id){S.cur=id;ls.set(CACHE,S);['#iMiles','#iGal','#iTotal','#iPrice'].forEach(s=>$(s).value='');edits=[];for(const k in PW)$(PW[k]).classList.remove('auto');render()}
+$('#chips').addEventListener('click',e=>{const ch=e.target.closest('[data-chip]');if(ch)return switchCar(ch.dataset.chip);if(e.target.closest('#carBtn'))garage()});
+function garage(){
   sheet(hd('Garage')+S.cars.map(c=>`<button class="carrow ${c.id===S.cur?'on':''}" data-car="${c.id}"><span class="dot" style="background:${esc(c.color||'#888')};width:14px;height:14px"></span><span style="flex:1"><b>${esc(c.name)}</b><br><span class="sm mute">${c.year} ${esc(c.make)} ${esc(c.model)}</span></span></button>`).join('')+
   `<h2 style="margin-top:20px;font-size:20px">Add a car</h2><form id="carForm"><label>Nickname<input id="cN" required placeholder="e.g. The Pilot"></label><div class="row"><label>Year<input id="cY" inputmode="numeric" required></label><label>Make<input id="cMk" required></label></div><div class="row"><label>Model<input id="cMd" required></label><label>Current odometer<input id="cO" inputmode="numeric" required></label></div><div class="acts"><button class="btn pri">Add car</button></div></form>`);
-  $('#sheet').querySelectorAll('[data-car]').forEach(b=>b.addEventListener('click',()=>{S.cur=b.dataset.car;save();close();['#iMiles','#iGal'].forEach(s=>$(s).value='');delete $('#iPrice').dataset.touched;render()}));
+  $('#sheet').querySelectorAll('[data-car]').forEach(b=>b.addEventListener('click',()=>{close();switchCar(b.dataset.car)}));
   $('#carForm').addEventListener('submit',e=>{e.preventDefault();const id=uid();const cols=['#9b1c31','#0f766e','#7c3aed','#b45309','#334155'];
     S.cars.push({id,name:$('#cN').value.trim(),year:+$('#cY').value,make:$('#cMk').value.trim(),model:$('#cMd').value.trim(),color:cols[S.cars.length%cols.length],since:today(),mode:'odo',cost:'ppg',odoSet:true,odoAdj:+num($('#cO').value)||0,city:50,factory:false,schedule:GENERIC.map(x=>({...x}))});
     S.cur=id;save();close();render();toast('Car added. Ask Claude to load its factory schedule.')});
-});
+}
 
 // Odometer
 $('#odoSet').addEventListener('click',()=>{const st=stats(car());
