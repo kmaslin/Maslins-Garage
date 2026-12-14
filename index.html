@@ -258,7 +258,8 @@ const SUBMAP={engine_oil:'oil',oil_filter:'oil',tire_rotation:'rot',transmission
 const NICE={'safety_devices':'Safety equipment','Engine Flush':'Engine flush','Engine Tune':'Engine tune'};
 function svcRecs(carId,date,odo,cost,subs,note){
   const ids=[],other=[];
-  for(const raw of String(subs).split(',').map(x=>x.trim()).filter(Boolean)){const k=SUBMAP[raw.toLowerCase()];if(k){if(!ids.includes(k))ids.push(k)}else other.push(NICE[raw]||raw.replace(/_/g,' '))}
+  const sch=(S.cars.find(c=>c.id===carId)||{}).schedule||[];
+  for(const raw of String(subs).split(',').map(x=>x.trim()).filter(Boolean)){let k=SUBMAP[raw.toLowerCase()];if(k==='dsg'&&!sch.some(i=>i.id==='dsg')&&sch.some(i=>i.id==='trn'))k='trn';if(k){if(!ids.includes(k))ids.push(k)}else other.push(NICE[raw]||raw.replace(/_/g,' '))}
   const recs=ids.map(id=>({id:uid(),car:carId,item:id,date,odo,cost:null,note}));
   if(other.length)recs.push({id:uid(),car:carId,item:'',name:other.join(', '),date,odo,cost:null,note});
   if(!recs.length)recs.push({id:uid(),car:carId,item:'',name:'Service',date,odo,cost:null,note});
