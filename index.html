@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Maslin’s Garage</title>
-<link rel="icon" href="icon-512.png"><link rel="apple-touch-icon" href="icon.png"><meta name="apple-mobile-web-app-title" content="Garage"><meta name="theme-color" content="#000000">
+<link rel="icon" href="icon-512.png"><link rel="apple-touch-icon" href="icon.png"><meta name="apple-mobile-web-app-title" content="Garage"><meta name="theme-color" content="#000000"><link rel="manifest" href="manifest.json"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="claude:search" content="A family fuel log and car maintenance tracker, like Fuelly. Log a fill-up from a gas-pump style panel (total, gallons, price) plus the odometer in a few taps, see live MPG, monthly averages, cost stats and a searchable log book. A service tab tracks factory maintenance intervals by miles and time and flags what is due.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
@@ -873,6 +873,7 @@ let refreshing=false;
 async function hardRefresh(){
   if(refreshing)return;refreshing=true;ptrShow(1,'Refreshing…',true);
   try{await flush()}catch(e){}
+  try{const r=await navigator.serviceWorker?.getRegistration();await r?.update()}catch(e){}
   const base=location.href.split('#')[0];
   try{await Promise.all([base,'logo.png','icon.png','icon-512.png'].map(u=>fetch(new URL(u,base),{cache:'reload'})))}catch(e){}
   location.reload();
@@ -974,6 +975,8 @@ function drawGradePrices(cars){
 }
 const ro2=new ResizeObserver(()=>{if(view==='combo')renderCombo()});['#cMilesSvg','#cSpendSvg','#cPriceSvg'].forEach(q=>ro2.observe($(q)));
 if(ls.get(COMBO_ON)&&ls.get(COMBO_SEL)){combo=ls.get(COMBO_SEL);view='combo';document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-combo'))}
+// Save a copy of the app on the device so it opens with no signal (only on the real site, not in previews).
+if('serviceWorker' in navigator&&location.protocol==='https:'&&/github\.io$/.test(location.hostname)){try{navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{})}catch(e){}}
 pill();render();load();
 }
 </script>
