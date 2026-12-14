@@ -151,6 +151,8 @@ svg.line{width:100%;height:200px;display:block}
   <div class="card" style="margin-top:12px"><div class="figs" id="statFigs"></div></div>
   <div class="card chart"><h2>Monthly average MPG</h2><div class="bars" id="mBars"></div><div class="xl" id="mX"></div><p class="sm mute" id="mNote"></p></div>
   <div class="card chart"><h2>Recent fill-ups</h2><p class="sm" id="trendTxt" style="margin:-6px 0 4px;font-weight:600"></p><svg class="line" id="lineSvg" role="img" aria-label="MPG of recent fill-ups"></svg></div>
+  <div class="card chart"><h2>Miles per month</h2><p class="sm" id="milesTxt" style="margin:-6px 0 4px"></p><svg class="line" id="milesSvg" role="img" aria-label="Miles driven per month, last 12 months"></svg></div>
+  <div class="card chart"><h2>Gas price per gallon</h2><p class="sm" id="priceTxt" style="margin:-6px 0 4px"></p><svg class="line" id="priceSvg" role="img" aria-label="Average price per gallon by month"></svg></div>
 </div></section>
 
 <style>
@@ -495,7 +497,7 @@ function renderStats(c,st){
   const mn=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   $('#mX').innerHTML=ks.map(k=>`<span>${mn[+k.slice(5)-1].slice(0,3)}</span>`).join('');
   $('#mNote').textContent=c.fuelly&&ks.length<13?'Earlier months fill in once the Fuelly export is imported.':'';
-  drawLine(st);
+  drawLine(st);drawMiles(st);drawPrice(st);
 }
 let lineData=[];
 function drawLine(st){
@@ -520,7 +522,65 @@ function drawLine(st){
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
   svg.innerHTML=g+trend+`<path d="${d}" fill="none" stroke="var(--blue2)" stroke-width="2.5"/>`+dots+lab;
 }
-const ro=new ResizeObserver(()=>view==='stats'&&drawLine(stats(car())));ro.observe($('#lineSvg'));
+const ro=new ResizeObserver(()=>{if(view!=='stats')return;const st=stats(car());drawLine(st);drawMiles(st);drawPrice(st)});
+['#lineSvg','#milesSvg','#priceSvg'].forEach(q=>ro.observe($(q)));
+
+// ---- Shared chart helpers ----
+const MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const ym=d=>d.getFullYear()+'-'+pad(d.getMonth()+1);
+function lastMonths(n){const d=pd(today());d.setDate(1);const out=[];for(let i=n-1;i>=0;i--){const x=new Date(d);x.setMonth(d.getMonth()-i);out.push(ym(x))}return out}
+function linfit(ys){const n=ys.length,mx=(n-1)/2,my=ys.reduce((a,v)=>a+v,0)/n,den=ys.reduce((a,v,i)=>a+(i-mx)**2,0)||1;const sl=ys.reduce((a,v,i)=>a+(i-mx)*(v-my),0)/den;return{sl,f:i=>my+sl*(i-mx)}}
+function niceStep(range,target){const raw=range/target,p=10**Math.floor(Math.log10(raw)),m=raw/p;return (m<1.5?1:m<3?2:m<7?5:10)*p}
+
+// Miles driven per calendar month. Each tank's miles are spread evenly over the days since the
+// previous fill-up, so a month with two fill-ups doesn't look like double the driving.
+// Missed fill-ups have no trip miles, so their miles come from the odometer jump when both readings exist.
+function drawMiles(st){
+  const svg=$('#milesSvg');if(!svg)return;
+  const byM={};let prev=null;
+  for(const x of st.f){let m=x.miles;if((x.missed||!m)&&x.odo&&prev?.odo&&x.odo>prev.odo)m=x.odo-prev.odo;
+    if(m>0){const a=prev?pd(prev.date):pd(x.date),z=pd(x.date),n=Math.max(1,days(a,z));
+      for(let i=prev?1:0;i<=(prev?n:0);i++){const d=new Date(a);d.setDate(a.getDate()+i);const k=ym(d);byM[k]=(byM[k]||0)+m/(prev?n:1)}}
+    prev=x}
+  const first=(car().since||st.f[0]?.date||today()).slice(0,7),cur=ym(pd(today()));
+  const ks=lastMonths(12).filter(k=>k>=first),vals=ks.map(k=>byM[k]||0);
+  if(ks.length<2){svg.innerHTML='';$('#milesTxt').textContent='Not enough history yet.';return}
+  const W=svg.clientWidth||600,H=200,l=44,r=8,t=14,b=26,iw=W-l-r,ih=H-t-b;
+  const top=Math.max(500,...vals)*1.12,step=niceStep(top,4),hi=Math.ceil(top/step)*step;
+  const X=i=>l+iw*(i+.5)/ks.length,Y=v=>t+ih*(1-v/hi),bw=Math.max(6,iw/ks.length*.62);
+  let g='';for(let v=0;v<=hi;v+=step)g+=`<line x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${l-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${v>=1000?(v/1000)+'k':v}</text>`;
+  const bars=ks.map((k,i)=>{const h=ih*vals[i]/hi,part=k===cur;return `<path d="M${X(i)-bw/2},${Y(0)} v${-Math.max(0,h-4)} q0,-4 4,-4 h${bw-8} q4,0 4,4 v${Math.max(0,h-4)} z" fill="var(--blue2)" opacity="${part?.4:1}"/><rect x="${X(i)-iw/ks.length/2}" y="${t}" width="${iw/ks.length}" height="${ih}" fill="transparent" data-tip="${MN[+k.slice(5)-1]} ${k.slice(0,4)}: ${n0(vals[i])} mi${part?' (so far)':''}"/>`}).join('');
+  const small=W<460,lab=ks.map((k,i)=>`<text x="${X(i)}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--mute)">${small?MN[+k.slice(5)-1][0]:MN[+k.slice(5)-1]}</text>`).join('');
+  // Trend over the complete months only; the current month is still filling in.
+  const full=ks.map((k,i)=>({k,v:vals[i],i})).filter(o=>o.k!==cur),fit=linfit(full.map(o=>o.v));
+  const trend=full.length>2?`<line x1="${X(full[0].i)}" y1="${Y(fit.f(0))}" x2="${X(full[full.length-1].i)}" y2="${Y(fit.f(full.length-1))}" stroke="var(--ink)" stroke-width="2.5" stroke-dasharray="7 5" stroke-linecap="round" opacity=".7"/>`:'';
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g+bars+trend+lab;
+  const avg=full.reduce((a,o)=>a+o.v,0)/(full.length||1),chg=fit.sl*(full.length-1);
+  $('#milesTxt').innerHTML=`Average <b>${n0(avg)} mi</b> a month · trend ${chg>=0?'▲ up':'▼ down'} ${n0(Math.abs(chg))} mi over the year · ${MN[+cur.slice(5)-1]} so far: ${n0(byM[cur]||0)} mi (up to the last fill-up)`;
+}
+
+// Average price per gallon each month (weighted by gallons), last 36 months or as far back as the log goes.
+function drawPrice(st){
+  const svg=$('#priceSvg');if(!svg)return;
+  const by={};for(const x of st.f){if(!(x.price>0&&x.gal>0))continue;const k=x.date.slice(0,7);(by[k]=by[k]||{g:0,c:0});by[k].g+=x.gal;by[k].c+=x.gal*x.price}
+  const ks=lastMonths(36).filter(k=>by[k]),ys=ks.map(k=>by[k].c/by[k].g);
+  const W=svg.clientWidth||600,H=200,l=48,r=10,t=14,b=26;
+  if(ks.length<2){svg.innerHTML='';$('#priceTxt').textContent='Not enough fill-ups yet.';return}
+  const step=niceStep(Math.max(...ys)-Math.min(...ys)||1,4),lo=Math.floor((Math.min(...ys)-step*.3)/step)*step,hi=Math.ceil((Math.max(...ys)+step*.3)/step)*step;
+  const X=i=>l+(W-l-r)*i/(ks.length-1),Y=v=>t+(H-t-b)*(1-(v-lo)/(hi-lo));
+  let g='';for(let v=lo;v<=hi+1e-9;v+=step)g+=`<line x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${l-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">$${v.toFixed(2)}</text>`;
+  const every=Math.ceil(ks.length/(W<460?4:7)),lab=ks.map((k,i)=>i%every===0?`<text x="${X(i)}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--mute)">${MN[+k.slice(5)-1]} ${k.slice(2,4)}</text>`:'').join('');
+  const d=ys.map((v,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1)).join(' ');
+  const area=d+` L${X(ys.length-1)} ${Y(lo)} L${X(0)} ${Y(lo)} Z`;
+  const fit=linfit(ys),up=fit.sl>0,tc=up?'var(--bad)':'var(--ok)';
+  const trend=`<line x1="${X(0)}" y1="${Y(fit.f(0))}" x2="${X(ys.length-1)}" y2="${Y(fit.f(ys.length-1))}" stroke="${tc}" stroke-width="2.5" stroke-dasharray="7 5" stroke-linecap="round"/>`;
+  const hits=ks.map((k,i)=>`<rect x="${X(i)-(W-l-r)/ks.length/2}" y="${t}" width="${(W-l-r)/ks.length}" height="${H-t-b}" fill="transparent" data-tip="${MN[+k.slice(5)-1]} ${k.slice(0,4)}: $${ys[i].toFixed(3)}/gal"/>`).join('');
+  const li=ys.length-1,dot=`<circle cx="${X(li)}" cy="${Y(ys[li])}" r="5" fill="var(--blue2)" stroke="var(--card)" stroke-width="2"/>`;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  svg.innerHTML=g+`<path d="${area}" fill="var(--blue2)" opacity=".08"/>`+trend+`<path d="${d}" fill="none" stroke="var(--blue2)" stroke-width="2.5" stroke-linejoin="round"/>`+dot+hits+lab;
+  const lo$=Math.min(...ys),hi$=Math.max(...ys),chg=fit.sl*li;
+  $('#priceTxt').innerHTML=`Latest <b>$${ys[li].toFixed(2)}</b> · low $${lo$.toFixed(2)} (${MN[+ks[ys.indexOf(lo$)].slice(5)-1]} ${ks[ys.indexOf(lo$)].slice(2,4)}) · high $${hi$.toFixed(2)} (${MN[+ks[ys.indexOf(hi$)].slice(5)-1]} ${ks[ys.indexOf(hi$)].slice(2,4)}) · <b style="color:${tc}">${up?'▲ rising':'▼ falling'} $${(Math.abs(chg)).toFixed(2)} over ${ks.length} months</b>`;
+}
 
 let logN=25;
 function renderLog(c,st){
