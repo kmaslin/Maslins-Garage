@@ -144,17 +144,13 @@ h2{font-size:24px;margin:0 0 10px}
 .xl{display:flex;gap:2px;font-size:12px;color:var(--mute)}.xl span{flex:1;text-align:center;white-space:nowrap;overflow:hidden}
 svg.line{width:100%;height:200px;display:block}
 .tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);padding:6px 10px;border-radius:8px;font-size:13px;display:none;z-index:9}
-.save3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
-.save3 div{background:var(--bg);border-radius:12px;padding:10px;text-align:center}
-.save3 b{font-family:"Barlow Condensed";font-size:26px;display:block}
 .split i{display:block}.split{display:flex;height:14px;border-radius:7px;overflow:hidden;gap:2px;margin:8px 0 4px}
 </style>
 <section class="view" id="v-stats"><div class="wrap">
   <div class="hero2" id="statTiles"></div>
   <div class="card" style="margin-top:12px"><div class="figs" id="statFigs"></div></div>
   <div class="card chart"><h2>Monthly average MPG</h2><div class="bars" id="mBars"></div><div class="xl" id="mX"></div><p class="sm mute" id="mNote"></p></div>
-  <div class="card chart"><h2>Recent fill-ups</h2><svg class="line" id="lineSvg" role="img" aria-label="MPG of recent fill-ups"></svg></div>
-  <div class="card chart"><h2>What better mileage would save</h2><p class="sm mute" style="margin:0">Per fill-up, using the last one as a guide.</p><div class="save3" id="savings"></div></div>
+  <div class="card chart"><h2>Recent fill-ups</h2><p class="sm" id="trendTxt" style="margin:-6px 0 4px;font-weight:600"></p><svg class="line" id="lineSvg" role="img" aria-label="MPG of recent fill-ups"></svg></div>
 </div></section>
 
 <style>
@@ -500,9 +496,6 @@ function renderStats(c,st){
   $('#mX').innerHTML=ks.map(k=>`<span>${mn[+k.slice(5)-1].slice(0,3)}</span>`).join('');
   $('#mNote').textContent=c.fuelly&&ks.length<13?'Earlier months fill in once the Fuelly export is imported.':'';
   drawLine(st);
-  // savings
-  const L=st.last;
-  $('#savings').innerHTML=L?[1,2,3].map(k=>{const s=(L.gal-L.miles/(L.mpg+k))*L.price;return `<div><b>${money(s)}</b><span class="sm mute">at ${(L.mpg+k).toFixed(1)} mpg<br>+${(L.gal*k).toFixed(1)} mi range</span></div>`}).join(''):'';
 }
 let lineData=[];
 function drawLine(st){
@@ -517,8 +510,15 @@ function drawLine(st){
   const d=pts.map((p,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(p.mpg).toFixed(1)).join(' ');
   const lab=pts.map((p,i)=>(i%Math.ceil(pts.length/6)===0)?`<text x="${X(i)}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--mute)">${fd(p.date).slice(0,-3)}</text>`:'').join('');
   const dots=pts.map((p,i)=>`<circle cx="${X(i)}" cy="${Y(p.mpg)}" r="5" fill="var(--blue2)" stroke="var(--card)" stroke-width="2"/><rect x="${X(i)-14}" y="${t}" width="28" height="${H-t-b}" fill="transparent" data-tip="${fd(p.date)}: ${p.mpg.toFixed(2)} mpg · ${p.miles} mi"/>`).join('');
+  // Trend: least-squares line through the points. Green if MPG is improving, red if it's getting worse.
+  const n=pts.length,mx=(n-1)/2,my=ys.reduce((a,v)=>a+v,0)/n;
+  const slope=ys.reduce((a,v,i)=>a+(i-mx)*(v-my),0)/ys.reduce((a,v,i)=>a+(i-mx)**2,0);
+  const tc=slope>=0?'var(--ok)':'var(--bad)',ty=i=>my+slope*(i-mx);
+  const trend=`<line x1="${X(0)}" y1="${Y(ty(0))}" x2="${X(n-1)}" y2="${Y(ty(n-1))}" stroke="${tc}" stroke-width="2.5" stroke-dasharray="7 5" stroke-linecap="round"/>`;
+  const tt=$('#trendTxt');tt.style.color=tc;
+  tt.textContent=(slope>=0?'▲ Improving':'▼ Getting worse')+` · ${slope>=0?'+':''}${(slope*(n-1)).toFixed(1)} mpg over the last ${n} fill-ups`;
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
-  svg.innerHTML=g+`<path d="${d}" fill="none" stroke="var(--blue2)" stroke-width="2.5"/>`+dots+lab;
+  svg.innerHTML=g+trend+`<path d="${d}" fill="none" stroke="var(--blue2)" stroke-width="2.5"/>`+dots+lab;
 }
 const ro=new ResizeObserver(()=>view==='stats'&&drawLine(stats(car())));ro.observe($('#lineSvg'));
 
