@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Maslin’s Garage</title>
-<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png"><meta name="apple-mobile-web-app-title" content="Garage"><meta name="theme-color" content="#000000">
+<link rel="icon" href="icon-512.png"><link rel="apple-touch-icon" href="icon.png"><meta name="apple-mobile-web-app-title" content="Garage"><meta name="theme-color" content="#000000">
 <meta name="claude:search" content="A family fuel log and car maintenance tracker, like Fuelly. Log a fill-up from a gas-pump style panel (total, gallons, price) plus the odometer in a few taps, see live MPG, monthly averages, cost stats and a searchable log book. A service tab tracks factory maintenance intervals by miles and time and flags what is due.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
@@ -733,7 +733,7 @@ async function hardRefresh(){
   if(refreshing)return;refreshing=true;ptrShow(1,'Refreshing…',true);
   try{await flush()}catch(e){}
   const base=location.href.split('#')[0];
-  try{await Promise.all([base,'logo.png','icon.png'].map(u=>fetch(new URL(u,base),{cache:'reload'})))}catch(e){}
+  try{await Promise.all([base,'logo.png','icon.png','icon-512.png'].map(u=>fetch(new URL(u,base),{cache:'reload'})))}catch(e){}
   location.reload();
 }
 // Pull down from the top of the page to refresh.
