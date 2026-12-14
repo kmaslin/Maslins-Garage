@@ -102,7 +102,7 @@ h2{font-size:24px;margin:0 0 10px}
       </div>
       <div class="pbody">
         <div class="prow"><label for="iTotal">Total<small>sale $</small></label><div class="win" id="wT"><em>$</em><input id="iTotal" inputmode="decimal" enterkeyhint="next" placeholder="0.00"><span class="tag">AUTO</span></div></div>
-        <div class="prow"><label for="iGal">Gallons<small>volume</small></label><div class="win" id="wG"><input id="iGal" inputmode="decimal" enterkeyhint="next" placeholder="0.000"><span class="tag">AUTO</span></div></div>
+        <div class="prow"><label for="iGal">Gallons<small>volume</small></label><div class="win" id="wG"><input id="iGal" inputmode="numeric" enterkeyhint="next" placeholder="0.000"></div></div>
         <div class="prow"><label for="iPrice">Price<small>per gallon</small></label><div class="win sm" id="wP"><em>$</em><input id="iPrice" inputmode="decimal" enterkeyhint="next" placeholder="0.000"><span class="tag">AUTO</span></div></div>
         <div class="sep"></div>
         <div class="prow"><label for="iMiles"><span id="milesLbl">Odometer</span><small><button type="button" class="modeBtn" id="modeBtn"></button></small></label><div class="win sm"><em id="odoPre">…</em><input id="iMiles" inputmode="numeric" enterkeyhint="done"></div></div>
@@ -431,7 +431,7 @@ function renderFill(c,st){
   $('#iMiles').placeholder=mode==='trip'?'0':String(Math.round(st.odo)).slice(-3);
   $('#iMiles').inputMode=mode==='trip'?'decimal':'numeric';
   const lastF=st.f[st.f.length-1];
-  if(!edits.length&&!$('#iPrice').value&&!$('#iTotal').value&&!$('#iGal').value&&lastF){$('#iPrice').value=lastF.price.toFixed(3);edits=['p']}
+  if(!edits.length&&!$('#iPrice').value&&!$('#iTotal').value&&!$('#iGal').value&&lastF){$('#iPrice').value=lastF.price.toFixed(3);src='p';edits=['p']}
   if(!$('#iDate').value)$('#iDate').value=today();
   $('#fillDate').textContent=$('#iDate').value===today()?'Today':fd($('#iDate').value);
   const sel=$('#iCity');if(!sel.options.length)sel.innerHTML=[0,10,20,30,40,50,60,70,80,90,100].map(v=>`<option value="${v}">${v}% city</option>`).join('');
@@ -553,18 +553,34 @@ function inferOdo(raw,odo){
   return {full:c,short:true};
 }
 // ---- Fill-up actions ----
-// Pump fields: type any two of total / gallons / price and the third fills itself.
-let edits=[];
-const PF={t:'#iTotal',g:'#iGal',p:'#iPrice'},PW={t:'#wT',g:'#wG',p:'#wP'};
+// Pump fields. Gallons is always what you type. Total and price fill each other in from gallons:
+// whichever of the two you typed last is kept, and the other is worked out.
+let src='p',edits=[];
+const PF={t:'#iTotal',g:'#iGal',p:'#iPrice'},PW={t:'#wT',g:'#wG',p:'#wP'},PLACES={t:2,g:3,p:3};
 function pump(changed){
-  if(changed){edits=edits.filter(k=>k!==changed);if(num($(PF[changed]).value)>0)edits.push(changed);edits=edits.slice(-2)}
-  const auto=edits.length===2?['t','g','p'].find(k=>!edits.includes(k)):null;
-  for(const k in PF){const was=$(PW[k]).classList.contains('auto');$(PW[k]).classList.toggle('auto',k===auto);if(was&&k!==auto&&!edits.includes(k))$(PF[k]).value=''}
-  if(auto){const t=num($(PF.t).value),g=num($(PF.g).value),p=num($(PF.p).value);
-    $(PF[auto]).value=auto==='t'?(g*p).toFixed(2):auto==='g'?(t/p).toFixed(3):(t/g).toFixed(3)}
+  if(changed==='t'||changed==='p'){src=changed;edits=[changed]}
+  const other=src==='t'?'p':'t',g=num($(PF.g).value),v=num($(PF[src]).value);
+  $(PW[src]).classList.remove('auto');$(PW.g).classList.remove('auto');
+  if(g>0&&v>0){$(PF[other]).value=src==='t'?(v/g).toFixed(3):(g*v).toFixed(2);$(PW[other]).classList.add('auto')}
+  else if($(PW[other]).classList.contains('auto')){$(PF[other]).value='';$(PW[other]).classList.remove('auto')}
   live();
 }
-for(const k in PF)$(PF[k]).addEventListener('input',()=>pump(k));
+// Register-style entry: digits fill from the right and the decimal point is placed for you
+// (5249 → 52.49). Typing a "." yourself switches that field to normal entry.
+function cashFormat(el,places,e){
+  let raw=el.dataset.raw??'';
+  if(e.inputType==='insertText')raw+=e.data||'';
+  else if(e.inputType==='deleteContentBackward'){if(!raw)raw=el.dataset.prev||'';raw=raw.slice(0,-1)}
+  else raw=el.value;
+  if(!el.value&&e.inputType!=='insertText')raw='';
+  raw=raw.replace(',','.').replace(/[^0-9.]/g,'').replace(/(\..*)\./g,'$1');
+  if(raw.includes('.'))el.value=raw;
+  else{const d=raw.replace(/^0+/,'');el.value=d?(d.padStart(places+1,'0').slice(0,-places)+'.'+d.slice(-places)):''}
+  el.dataset.raw=raw;el.dataset.prev=raw;
+}
+for(const k in PF){const el=$(PF[k]);el.inputMode='numeric';
+  el.addEventListener('input',e=>{cashFormat(el,PLACES[k],e);pump(k)});
+  el.addEventListener('focus',()=>{el.dataset.raw='';el.dataset.prev=el.value.replace(/\D/g,'').replace(/^0+/,'')});}
 $('#iMiles').addEventListener('input',live);
 document.addEventListener('focusin',e=>{if(e.target.closest&&e.target.closest('.win'))e.target.select?.()});
 ['#iPartial','#iMissed'].forEach(s=>$(s).addEventListener('change',live));
@@ -580,7 +596,7 @@ $('#fillForm').addEventListener('submit',e=>{
   const o=calc().odo;
   const x={id:uid(),car:c.id,kind:'fuel',odo:o?o.full:null,date:$('#iDate').value||today(),miles:+m.toFixed(1),gal:+g.toFixed(3),price:+p.toFixed(3),city:+$('#iCity').value,partial:$('#iPartial').checked,missed:$('#iMissed').checked,note:$('#iNote').value.trim(),t:Date.now()};
   S.fuel.push(x);save();
-  ['#iMiles','#iGal','#iTotal','#iPrice','#iNote'].forEach(s=>{$(s).value=''});edits=[];for(const k in PW)$(PW[k]).classList.remove('auto');delete $('#iCity').dataset.touched;$('#iPartial').checked=$('#iMissed').checked=false;$('#iDate').value=today();
+  ['#iMiles','#iGal','#iTotal','#iPrice','#iNote'].forEach(s=>{$(s).value=''});edits=[];src='p';for(const k in PW)$(PW[k]).classList.remove('auto');delete $('#iCity').dataset.touched;$('#iPartial').checked=$('#iMissed').checked=false;$('#iDate').value=today();
   document.activeElement?.blur();render();
   const mp=fills(c).find(f=>f.id===x.id)?.mpg;
   toast(`Saved · ${mp!=null?mp.toFixed(1)+' mpg':'partial fill'} · ${money(x.gal*x.price)}`,()=>{S.fuel=S.fuel.filter(f=>f.id!==x.id);save();render()});
@@ -606,7 +622,7 @@ $('#odoHint').addEventListener('click',e=>{if(e.target.tagName==='B'&&!car().odo
 const hd=t=>`<h2>${t}<button class="x" aria-label="Close">×</button></h2>`;
 
 // Garage
-function switchCar(id){S.cur=id;ls.set(CACHE,S);['#iMiles','#iGal','#iTotal','#iPrice'].forEach(s=>$(s).value='');edits=[];for(const k in PW)$(PW[k]).classList.remove('auto');render()}
+function switchCar(id){S.cur=id;ls.set(CACHE,S);['#iMiles','#iGal','#iTotal','#iPrice'].forEach(s=>$(s).value='');edits=[];src='p';for(const k in PW)$(PW[k]).classList.remove('auto');render()}
 $('#chips').addEventListener('click',e=>{const ch=e.target.closest('[data-chip]');if(ch)return switchCar(ch.dataset.chip);if(e.target.closest('#carBtn'))garage()});
 function garage(){
   sheet(hd('Garage')+S.cars.map(c=>`<button class="carrow ${c.id===S.cur?'on':''}" data-car="${c.id}"><span class="dot" style="background:${esc(c.color||'#888')};width:14px;height:14px"></span><span style="flex:1"><b>${esc(c.name)}</b><br><span class="sm mute">${c.year} ${esc(c.make)} ${esc(c.model)}</span></span></button>`).join('')+
