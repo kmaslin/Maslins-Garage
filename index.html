@@ -120,7 +120,6 @@ h2{font-size:24px;margin:0 0 10px}
       </div>
       <div class="pbody">
         <div class="grades" id="gradeSeg" role="radiogroup" aria-label="Fuel grade"></div>
-        <button type="button" class="stn" id="stnChip" aria-label="Gas station"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span id="stnTxt">Gas station</span><b id="stnAct"></b></button>
         <div class="prow"><label for="iTotal">Total<small>sale $</small></label><div class="win" id="wT"><em>$</em><input id="iTotal" inputmode="decimal" enterkeyhint="next" placeholder="0.00"><span class="tag">AUTO</span></div></div>
         <div class="prow"><label for="iGal">Gallons<small>volume</small></label><div class="win" id="wG"><input id="iGal" inputmode="numeric" enterkeyhint="next" placeholder="0.000"></div></div>
         <div class="prow"><label for="iPrice">Price<small>per gallon</small></label><div class="win sm" id="wP"><em>$</em><input id="iPrice" inputmode="decimal" enterkeyhint="next" placeholder="0.000"><span class="tag">AUTO</span></div></div>
@@ -277,7 +276,7 @@ nav button.on{color:var(--carT);font-weight:700}
 .carrow{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px;margin-top:8px;width:100%;background:var(--bg);text-align:left;min-height:56px}
 .carrow.on{border-color:var(--blue2);border-width:2px}
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:14px;padding:12px 16px;display:none;align-items:center;gap:14px;z-index:11;box-shadow:0 8px 24px rgba(0,0,0,.3);max-width:92vw}
-.toast.on{display:flex}.toast button{background:none;border:0;color:var(--hot);font-weight:700;min-height:36px}
+.toast.on{display:flex}.toast button{background:none;border:0;color:var(--hot);font-weight:700;min-height:36px;flex:none}#toastTxt{min-width:0;flex:1 1 100%;white-space:pre-line;font-size:15px;line-height:1.35}.toast{width:min(92vw,440px);flex-wrap:wrap;row-gap:2px;justify-content:flex-end}#toast:has(#toastAlt[style*='none']):has(#toastUndo[style*='none']) #toastTxt{flex-basis:auto}
 </style>
 <nav id="nav">
   <button data-v="fill" class="on"><svg viewBox="0 0 24 24"><path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h12M4 11h10M14 8h2a2 2 0 0 1 2 2v6a1.5 1.5 0 0 0 3 0V8l-3-3"/></svg>Fill up</button>
@@ -286,7 +285,7 @@ nav button.on{color:var(--carT);font-weight:700}
   <button data-v="svc"><svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg>Service</button>
 </nav>
 <div class="ov" id="ov"><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
-<div class="toast" id="toast"><span id="toastTxt"></span><button id="toastUndo">Undo</button></div>
+<div class="toast" id="toast"><span id="toastTxt"></span><button id="toastAlt"></button><button id="toastUndo">Undo</button></div>
 <div class="tip" id="tip"></div>
 <style>
 #ptr{position:fixed;top:calc(env(safe-area-inset-top) + 8px);left:50%;transform:translate(-50%,-60px);opacity:0;z-index:20;background:var(--ink);color:var(--card);border-radius:999px;padding:8px 16px;font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px;pointer-events:none;transition:opacity .15s}
@@ -504,7 +503,7 @@ function renderFill(c,st){
   $('#iMiles').placeholder=mode==='trip'?'0':String(Math.round(st.odo)).slice(-3);
   $('#iMiles').inputMode=mode==='trip'?'decimal':'numeric';
   if(!fillGrade||fillGradeCar!==c.id){fillGrade=grade(c);fillGradeCar=c.id}
-  stationUI();setTimeout(()=>locate(),0);
+
   $('#gradeSeg').innerHTML=Object.entries(GRADES).map(([k,v])=>`<button type="button" role="radio" aria-checked="${k===fillGrade}" class="${k===fillGrade?'on':''}" data-g="${k}" style="--gc:${v[1]}"><i></i>${k==='midgrade'?'Mid':v[0]}</button>`).join('');
   const lastF=st.f[st.f.length-1];
   if(!edits.length&&!$('#iPrice').value&&!$('#iTotal').value&&!$('#iGal').value&&lastF){$('#iPrice').value=lastF.price.toFixed(3);src='p';edits=['p']}
@@ -732,7 +731,6 @@ let src='p',edits=[],fillGrade=null,fillGradeCar=null;
 // The phone's position is only used on the device to find nearby stations (OpenStreetMap). Only the chosen
 // station's name and address are saved with the fill-up; coordinates are never sent to the sheet.
 const GEOQ='maslingarage.geoQueue';
-let geo={state:'idle',cands:[],pick:null,at:0};
 const hav=(a,b,c,d)=>{const R=6371e3,r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 2*R*Math.asin(Math.sqrt(x))};
 async function findStations(lat,lon){
   const q=`[out:json][timeout:10];nwr["amenity"="fuel"](around:300,${lat},${lon});out center tags;`;
@@ -744,34 +742,26 @@ async function findStations(lat,lon){
         .sort((a,b)=>a.dist-b.dist).slice(0,6)}catch(e){}}
   throw new Error('lookup failed');
 }
-function locate(force){
-  if(view!=='fill'||combo||retired(car()))return;
-  if(!navigator.geolocation){geo.state='unsupported';stationUI();return}
-  if(!force&&geo.state!=='idle'&&Date.now()-geo.at<180000)return;
-  geo={...geo,state:'locating',at:Date.now()};stationUI();
+// Runs after Save: gets the position once, finds the nearest station and adds it to that fill-up.
+function stationForFill(x,head,undo){
+  if(!navigator.geolocation)return;
   navigator.geolocation.getCurrentPosition(async p=>{
-    geo.lat=p.coords.latitude;geo.lon=p.coords.longitude;
-    try{geo.cands=await findStations(geo.lat,geo.lon);if(!geo.pick?.manual)geo.pick=geo.cands[0]||null;geo.state=geo.pick?'found':'none'}
-    catch(e){geo.state='offline'}
-    stationUI();
-  },err=>{geo.state=err.code===1?'denied':'error';stationUI()},{enableHighAccuracy:true,timeout:12000,maximumAge:60000});
+    const lat=p.coords.latitude,lon=p.coords.longitude;
+    let cands;try{cands=await findStations(lat,lon)}catch(e){const q=ls.get(GEOQ)||{};q[x.id]={lat,lon};ls.set(GEOQ,q);return}
+    if(!S.fuel.includes(x)||x.station)return;
+    if(!cands.length){if($('#toast').classList.contains('on'))toast(`${head}\nNo station found nearby`,undo,['Add',()=>stationPicker(x,[])]);return}
+    setStation(x,cands[0]);
+    toast(`${head}\nat ${cands[0].name}${cands[0].addr?' · '+cands[0].addr:''}`,$('#toast').classList.contains('on')?undo:null,['Change',()=>stationPicker(x,cands)]);
+  },()=>{},{enableHighAccuracy:true,timeout:15000,maximumAge:120000});
 }
-function stationUI(){
-  const t=$('#stnTxt'),a=$('#stnAct'),ch=$('#stnChip');if(!t)return;
-  ch.classList.toggle('busy',geo.state==='locating');
-  const p=geo.pick;
-  if(p){t.innerHTML=`<b style="color:var(--ink);font-size:14px">${esc(p.name)}</b>${p.addr?` <small>· ${esc(p.addr)}</small>`:''}`;a.textContent=geo.cands.length>1||p.manual?'Change':'Edit';return}
-  a.textContent='Add';
-  t.innerHTML=`<small>${{locating:'Finding the gas station…',none:'No gas station found nearby',denied:'Location is off for this app',offline:'Offline · station will be filled in when you’re back online',error:'Couldn’t get your location',unsupported:'Location isn’t available here'}[geo.state]||'Gas station'}</small>`;
+function setStation(x,c){x.station=c?.name||'';x.stationAddr=c?.addr||'';x.brand=c?.brand||x.brand||'';save();render()}
+function stationPicker(x,cands){
+  sheet(hd('Gas station')+`<div class="slist">${cands.map((c,i)=>`<button type="button" data-i="${i}" class="${x.station===c.name&&x.stationAddr===c.addr?'on':''}"><span><b>${esc(c.name)}</b><br><span class="sm mute">${esc(c.addr||c.brand)}</span></span><span class="sm mute">${c.dist<1000?Math.round(c.dist*3.281)+' ft':(c.dist/1609).toFixed(1)+' mi'}</span></button>`).join('')}</div>
+  <form id="stF"><label>Or type the station<input id="stN" placeholder="Buc-ee’s, H-E-B, Shell…"></label><div class="acts"><button type="button" class="btn" id="stNone">No station</button><button class="btn pri">Use this name</button></div></form>`);
+  $('#sheet').querySelectorAll('[data-i]').forEach(b=>b.addEventListener('click',()=>{setStation(x,cands[+b.dataset.i]);close()}));
+  $('#stF').addEventListener('submit',e=>{e.preventDefault();const n=$('#stN').value.trim();if(!n)return;setStation(x,{name:n,brand:n,addr:''});close()});
+  $('#stNone').addEventListener('click',()=>{setStation(x,null);close()});
 }
-$('#stnChip').addEventListener('click',()=>{
-  sheet(hd('Gas station')+`<div class="slist">${geo.cands.map((c,i)=>`<button type="button" data-i="${i}" class="${geo.pick&&!geo.pick.manual&&geo.pick.name===c.name&&geo.pick.addr===c.addr?'on':''}"><span><b>${esc(c.name)}</b><br><span class="sm mute">${esc(c.addr||c.brand)}</span></span><span class="sm mute">${c.dist<1000?Math.round(c.dist*3.281)+' ft':(c.dist/1609).toFixed(1)+' mi'}</span></button>`).join('')}</div>
-  <form id="stF"><label>Or type the station<input id="stN" placeholder="Buc-ee’s, H-E-B, Shell…" value="${esc(geo.pick?.manual?geo.pick.name:'')}"></label><div class="acts"><button type="button" class="btn" id="stNone">No station</button><button type="button" class="btn" id="stRetry">Find again</button><button class="btn pri">Use this name</button></div></form>`);
-  $('#sheet').querySelectorAll('[data-i]').forEach(b=>b.addEventListener('click',()=>{geo.pick=geo.cands[+b.dataset.i];geo.state='found';close();stationUI()}));
-  $('#stF').addEventListener('submit',e=>{e.preventDefault();const n=$('#stN').value.trim();if(!n)return;geo.pick={name:n,brand:n,addr:'',manual:true};geo.state='found';close();stationUI()});
-  $('#stNone').addEventListener('click',()=>{geo.pick=null;geo.state='idle';geo.at=Date.now();close();stationUI();$('#stnTxt').innerHTML='<small>No station</small>'});
-  $('#stRetry').addEventListener('click',()=>{close();geo.pick=null;locate(true)});
-});
 // Fill-ups saved offline keep the position on this phone only, until the station can be looked up.
 async function resolveGeoQueue(){
   const q=ls.get(GEOQ)||{};let changed=false;
@@ -779,8 +769,7 @@ async function resolveGeoQueue(){
     try{const c=await findStations(q[id].lat,q[id].lon);if(c[0]){x.station=c[0].name;x.stationAddr=c[0].addr;x.brand=x.brand||c[0].brand;changed=true}delete q[id]}catch(e){break}}
   ls.set(GEOQ,q);if(changed){save();render()}
 }
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)locate()});
-addEventListener('online',()=>{resolveGeoQueue();if(geo.state==='offline')locate(true)});
+addEventListener('online',()=>resolveGeoQueue());
 $('#gradeSeg').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(!b)return;fillGrade=b.dataset.g;for(const x of $('#gradeSeg').children){x.classList.toggle('on',x===b);x.setAttribute('aria-checked',x===b)}});
 const PF={t:'#iTotal',g:'#iGal',p:'#iPrice'},PW={t:'#wT',g:'#wG',p:'#wP'},PLACES={t:2,g:3,p:3};
 function pump(changed){
@@ -821,19 +810,20 @@ $('#fillForm').addEventListener('submit',e=>{
   const c=car();
   const o=calc().odo;
   const gsel=fillGrade||grade(c);if(c.fuel!==gsel)c.fuel=gsel;
-  const sp=geo.pick;
-  const x={id:uid(),car:c.id,kind:'fuel',grade:gsel,station:sp?.name||'',stationAddr:sp?.addr||'',brand:sp?.brand||'',odo:o?o.full:null,date:$('#iDate').value||today(),miles:+m.toFixed(1),gal:+g.toFixed(3),price:+p.toFixed(3),city:+$('#iCity').value,partial:$('#iPartial').checked,missed:$('#iMissed').checked,note:$('#iNote').value.trim(),t:Date.now()};
+  const x={id:uid(),car:c.id,kind:'fuel',grade:gsel,station:'',stationAddr:'',brand:'',odo:o?o.full:null,date:$('#iDate').value||today(),miles:+m.toFixed(1),gal:+g.toFixed(3),price:+p.toFixed(3),city:+$('#iCity').value,partial:$('#iPartial').checked,missed:$('#iMissed').checked,note:$('#iNote').value.trim(),t:Date.now()};
   S.fuel.push(x);save();
   ['#iMiles','#iGal','#iTotal','#iPrice','#iNote'].forEach(s=>{$(s).value=''});edits=[];src='p';for(const k in PW)$(PW[k]).classList.remove('auto');delete $('#iCity').dataset.touched;$('#iPartial').checked=$('#iMissed').checked=false;$('#iDate').value=today();
-  if(!sp&&geo.state==='offline'&&geo.lat!=null){const q=ls.get(GEOQ)||{};q[x.id]={lat:geo.lat,lon:geo.lon};ls.set(GEOQ,q)}
   document.activeElement?.blur();render();
   const mp=fills(c).find(f=>f.id===x.id)?.mpg;
-  toast(`Saved · ${mp!=null?mp.toFixed(1)+' mpg':'partial fill'} · ${money(x.gal*x.price)}`,()=>{S.fuel=S.fuel.filter(f=>f.id!==x.id);save();render()});
+  const head=`Saved · ${mp!=null?mp.toFixed(1)+' mpg':'partial fill'} · ${money(x.gal*x.price)}`,undo=()=>{S.fuel=S.fuel.filter(f=>f.id!==x.id);save();render()};
+  toast(head,undo);stationForFill(x,head,undo);
 });
 
 // ---- Toast / tooltip ----
 let tt,undoFn;
-function toast(msg,undo){$('#toastTxt').textContent=msg;undoFn=undo;$('#toastUndo').style.display=undo?'':'none';$('#toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('#toast').classList.remove('on'),6000)}
+let altFn;
+function toast(msg,undo,alt){$('#toastTxt').textContent=msg;undoFn=undo;$('#toastUndo').style.display=undo?'':'none';altFn=alt?.[1];$('#toastAlt').textContent=alt?.[0]||'';$('#toastAlt').style.display=alt?'':'none';$('#toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('#toast').classList.remove('on'),6000)}
+$('#toastAlt').addEventListener('click',()=>{altFn&&altFn();$('#toast').classList.remove('on')});
 $('#toastUndo').addEventListener('click',()=>{undoFn&&undoFn();$('#toast').classList.remove('on')});
 document.addEventListener('pointermove',e=>{const el=e.target.closest?.('[data-tip]');const tp=$('#tip');if(!el){tp.style.display='none';return}tp.textContent=el.dataset.tip;tp.style.display='block';tp.style.left=Math.min(innerWidth-tp.offsetWidth-8,e.clientX+12)+'px';tp.style.top=(e.clientY-40)+'px'});
 
