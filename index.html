@@ -434,7 +434,9 @@ async function load(){
   try{
     let d=await api({action:'state',pw:ls.get(PWKEY)});
     if(!d.ok&&d.error!=='bad password')d=await(await fetch(CONFIG.api,{cache:'no-store'})).json(); // older script without password-protected reads
-    if(d.ok&&!pending.length){S=fromServer(d);snap=rows(S);ls.set(CACHE,S);syncState='ok';ls.set(LASTSYNC,Date.now())}
+    if(d.ok&&!pending.length){S=fromServer(d);snap=rows(S);ls.set(CACHE,S);syncState='ok';ls.set(LASTSYNC,Date.now());
+      // One-time: EPA combined ratings for the original three cars (fueleconomy.gov), if not set yet.
+      const EPA0={bluesteel:26,nessie:20,cx9:23};let add=false;for(const c of S.cars)if(!c.epa&&EPA0[c.id]){c.epa=EPA0[c.id];add=true}if(add)save()}
     else if(d.error==='bad password'){showLogin(true);return}
   }catch(e){syncState='offline'}
   pill();render();if(syncState==='ok')resolveGeoQueue();
