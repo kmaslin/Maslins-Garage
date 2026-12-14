@@ -1,0 +1,163 @@
+/**
+ * Maslin Garage — backend for the "Maslin Garage Backend" Google Sheet.
+ * Bound script: open the sheet → Extensions → Apps Script, paste this file, Save.
+ *
+ * Reads (GET) are open. Writes (POST) need the family password, stored in
+ * Project Settings → Script Properties as FAMILY_PASSWORD.
+ *
+ * Tabs: Cars, Fuel, Service, Schedule. Row 1 is the header; the first column is the key.
+ */
+
+var COLS = {
+  Cars:     ['id','name','year','make','model','color','since','mode','cost','odoAdj','odoSet','city','factory'],
+  Fuel:     ['id','car','kind','date','odo','miles','gal','price','city','partial','missed','brand','note','cost','t'],
+  Service:  ['id','car','item','name','date','odo','cost','note','group'],
+  Schedule: ['key','car','id','name','mi','mo','use','soft','oem','rec','order']
+};
+var DATE_COLS = { since: 1, date: 1 };
+var BACKUP_FOLDER = 'Maslin Garage Backups';
+var BACKUPS_KEPT = 8;
+
+// ---------- helpers ----------
+function ss_() { return SpreadsheetApp.getActiveSpreadsheet(); }
+
+function sheet_(tab) {
+  var sh = ss_().getSheetByName(tab);
+  if (!sh) {
+    sh = ss_().insertSheet(tab);
+    sh.getRange(1, 1, 1, COLS[tab].length).setValues([COLS[tab]]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+function ymd_(v) {
+  if (Object.prototype.toString.call(v) === '[object Date]' && !isNaN(v)) {
+    return Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  }
+  return String(v || '');
+}
+
+function json_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function readTab_(tab) {
+  var sh = sheet_(tab), v = sh.getDataRange().getValues();
+  if (v.length < 2) return [];
+  var head = v[0].map(String), out = [];
+  for (var i = 1; i < v.length; i++) {
+    if (v[i][0] === '' || v[i][0] === null) continue;
+    var o = {};
+    for (var c = 0; c < head.length; c++) {
+      var k = head[c]; if (!k) continue;
+      o[k] = DATE_COLS[k] ? ymd_(v[i][c]) : v[i][c];
+    }
+    out.push(o);
+  }
+  return out;
+}
+
+function state_() {
+  return {
+    ok: true,
+    cars: readTab_('Cars'),
+    fuel: readTab_('Fuel'),
+    service: readTab_('Service'),
+    schedule: readTab_('Schedule'),
+    at: new Date().toISOString()
+  };
+}
+
+function rowFor_(tab, obj) {
+  return COLS[tab].map(function (k) {
+    var x = obj[k];
+    if (x === true) return 1;
+    if (x === false || x === null || x === undefined) return x === false ? 0 : '';
+    return x;
+  });
+}
+
+// Keep date columns as plain text so Sheets never turns them into date serials.
+function textFormat_(sh, tab) {
+  COLS[tab].forEach(function (k, i) {
+    if (DATE_COLS[k]) sh.getRange(2, i + 1, Math.max(sh.getMaxRows() - 1, 1), 1).setNumberFormat('@');
+  });
+}
+
+function upsert_(tab, obj) {
+  var sh = sheet_(tab), key = String(obj[COLS[tab][0]] || '');
+  if (!key) throw new Error('missing key for ' + tab);
+  var keys = sh.getRange(1, 1, sh.getLastRow(), 1).getValues();
+  var row = rowFor_(tab, obj);
+  for (var i = keys.length - 1; i >= 1; i--) {
+    if (String(keys[i][0]) === key) { sh.getRange(i + 1, 1, 1, row.length).setValues([row]); return; }
+  }
+  var r = sh.getLastRow() + 1;
+  COLS[tab].forEach(function (k, c) { if (DATE_COLS[k]) sh.getRange(r, c + 1).setNumberFormat('@'); });
+  sh.getRange(r, 1, 1, row.length).setValues([row]);
+}
+
+function delete_(tab, key) {
+  var sh = sheet_(tab), keys = sh.getRange(1, 1, sh.getLastRow(), 1).getValues();
+  for (var i = keys.length - 1; i >= 1; i--) {
+    if (String(keys[i][0]) === String(key)) { sh.deleteRow(i + 1); return; }
+  }
+}
+
+function passwordOk_(pw) {
+  var want = PropertiesService.getScriptProperties().getProperty('FAMILY_PASSWORD');
+  return !want || String(pw || '') === String(want);
+}
+
+// ---------- web app ----------
+function doGet(e) {
+  return json_(state_());
+}
+
+function doPost(e) {
+  var body = {};
+  try { body = JSON.parse(e.postData.contents || '{}'); } catch (err) { return json_({ ok: false, error: 'bad json' }); }
+  if (!passwordOk_(body.pw)) return json_({ ok: false, error: 'bad password' });
+  if (body.action === 'checkpw') return json_({ ok: true });
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var ops = body.action === 'batch' ? (body.ops || []) : [body];
+    ops.forEach(function (op) {
+      if (!COLS[op.tab]) throw new Error('unknown tab ' + op.tab);
+      if (op.action === 'upsert') upsert_(op.tab, op.row || {});
+      else if (op.action === 'delete') delete_(op.tab, op.key);
+      else throw new Error('unknown action ' + op.action);
+    });
+  } catch (err) {
+    return json_({ ok: false, error: String(err.message || err) });
+  } finally {
+    lock.releaseLock();
+  }
+  return json_({ ok: true, n: (body.ops || [1]).length });
+}
+
+// ---------- one-time setup & backups ----------
+/** Run once from the editor: formats date columns as text and installs the weekly backup. */
+function setup() {
+  Object.keys(COLS).forEach(function (tab) { textFormat_(sheet_(tab), tab); });
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'backupWeekly') ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger('backupWeekly').timeBased().everyWeeks(1).onWeekDay(ScriptApp.WeekDay.SUNDAY).atHour(3).create();
+  backupWeekly();
+}
+
+/** Copies the whole sheet into "Maslin Garage Backups", keeping the newest 8. */
+function backupWeekly() {
+  var it = DriveApp.getFoldersByName(BACKUP_FOLDER);
+  var folder = it.hasNext() ? it.next() : DriveApp.createFolder(BACKUP_FOLDER);
+  var stamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  DriveApp.getFileById(ss_().getId()).makeCopy('Maslin Garage Backup ' + stamp, folder);
+  var files = [], f = folder.getFiles();
+  while (f.hasNext()) files.push(f.next());
+  files.sort(function (a, b) { return b.getDateCreated() - a.getDateCreated(); });
+  files.slice(BACKUPS_KEPT).forEach(function (x) { x.setTrashed(true); });
+}
