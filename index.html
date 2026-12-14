@@ -521,7 +521,7 @@ function renderSvc(c,st){
   const list=c.schedule.map(it=>({it,s:svcStatus(c,it,st.odo)})).sort((a,b)=>order[a.s.state]-order[b.s.state]);
   $('#svcList').innerHTML=list.map(({it,s})=>{
     const [col,lbl]=SC[s.state];
-    const info=s.last?`Last ${fd(s.last.date)} at ${n0(s.last.odo)} mi · ${remTxt(s)}`:s.state==='norec'?`Nothing logged in ${Math.floor(s.age/12)} yrs / ${n0(st.odo)} mi. If it was done, tap Done and enter when.`:(s.next?`On schedule, the next one would be due at ${n0(s.next)} mi`:'Log when done');
+    const info=s.last?`Last ${fd(s.last.date)} at ${n0(s.last.odo)} mi · ${remTxt(s)}`:s.state==='norec'?`Nothing logged since new (${s.age>=24?Math.floor(s.age/12)+' yrs':Math.round(s.age)+' months'}, ${n0(st.odo)} mi). If it was done, tap Done and enter when.`:(s.next?`On schedule, the next one would be due at ${n0(s.next)} mi`:'Log when done');
     return `<div class="si"><h3><span class="dot" style="background:${col}"></span>${esc(it.name)}</h3><button class="done" data-done="${it.id}">Done</button>
     <span class="st" style="color:${col}">${lbl} <span class="mute" style="font-weight:400">· ${ivTxt(it)}</span></span>
     ${s.last?`<div class="bar"><i style="width:${Math.min(100,s.frac*100)}%;background:${col}"></i></div>`:''}
