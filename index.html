@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Maslin Garage</title>
+<title>Maslin’s Garage</title>
+<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png"><meta name="apple-mobile-web-app-title" content="Garage"><meta name="theme-color" content="#000000">
 <meta name="claude:search" content="A family fuel log and car maintenance tracker, like Fuelly. Log a fill-up from a gas-pump style panel (total, gallons, price) plus the odometer in a few taps, see live MPG, monthly averages, cost stats and a searchable log book. A service tab tracks factory maintenance intervals by miles and time and flags what is due.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
@@ -25,22 +26,22 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--blue2);outline-offs
 
 <style>
 :root{--car:#1e40af;--carT:light-dark(var(--car),color-mix(in srgb,var(--car) 45%,#fff));--tint:color-mix(in srgb,var(--car) 9%,var(--card));--tint2:color-mix(in srgb,var(--car) 16%,var(--card))}
-header{background:var(--card);border-bottom:1px solid var(--line);padding:calc(8px + env(safe-area-inset-top)) 0 10px;position:sticky;top:0;z-index:4}
+header{background:#000;color:#fff;padding:calc(8px + env(safe-area-inset-top)) 0 10px;position:sticky;top:0;z-index:4}
 header .top{display:flex;align-items:center;gap:10px}
-header h1{font-size:24px;margin:0;flex:1;font-weight:700;letter-spacing:.2px}
-header h1 span{color:var(--carT)}
-.sync{background:none;border:0;color:var(--mute);font-size:13px;display:flex;align-items:center;gap:6px;min-height:44px;padding:0 4px}
-.sync::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c,var(--mute))}
+header h1{margin:0;flex:1;line-height:0}
+header h1 img{height:58px;width:auto;display:block}
+.sync{background:none;border:0;color:#c3c8d4;font-size:13px;display:flex;align-items:center;gap:6px;min-height:44px;padding:0 4px}
+.sync::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c,#c3c8d4)}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:4px 0 2px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
-.chip{flex:none;display:flex;align-items:center;gap:8px;border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:0 16px;min-height:44px;font-weight:600;font-size:15px}
+.chip{flex:none;display:flex;align-items:center;gap:8px;border:1.5px solid rgba(255,255,255,.22);background:rgba(255,255,255,.06);color:#fff;border-radius:999px;padding:0 16px;min-height:44px;font-weight:600;font-size:15px}
 .chip i{width:10px;height:10px;border-radius:50%;background:var(--cc)}
 .chip.on{background:var(--cc);border-color:var(--cc);color:#fff}.chip.on i{background:#fff}
-.chip.add{color:var(--mute);font-weight:500}
+.chip.add{color:#c3c8d4;font-weight:500}
 .empty{padding:40px 16px;text-align:center}
 </style>
 <header><div class="wrap">
-  <div class="top"><h1>Maslin’s <span>Garage</span></h1><button class="sync" id="sync" aria-label="Sync status"></button></div>
+  <div class="top"><h1><img src="logo.png" alt="Maslin’s Garage" width="168" height="58"></h1><button class="sync" id="sync" aria-label="Sync status"></button></div>
   <div class="chips" id="chips" role="tablist" aria-label="Cars"></div>
 </div></header>
 
