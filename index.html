@@ -231,6 +231,12 @@ nav button.on{color:var(--carT);font-weight:700}
 <div class="ov" id="ov"><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast"><span id="toastTxt"></span><button id="toastUndo">Undo</button></div>
 <div class="tip" id="tip"></div>
+<style>
+#ptr{position:fixed;top:calc(env(safe-area-inset-top) + 8px);left:50%;transform:translate(-50%,-60px);opacity:0;z-index:20;background:var(--ink);color:var(--card);border-radius:999px;padding:8px 16px;font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px;pointer-events:none;transition:opacity .15s}
+#ptr svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+#ptr.spin svg{animation:rot .8s linear infinite}@keyframes rot{to{transform:rotate(360deg)}}
+</style>
+<div id="ptr" aria-live="polite"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg><span>Pull to refresh</span></div>
 
 <script>
 {
@@ -334,7 +340,7 @@ async function load(){
   if(!CONFIG.api){pill();render();return}
   if(pending.length)await flush();
   try{
-    const d=await(await fetch(CONFIG.api)).json();
+    const d=await(await fetch(CONFIG.api,{cache:'no-store'})).json();
     if(d.ok&&!pending.length){S=fromServer(d);snap=rows(S);ls.set(CACHE,S);syncState='ok'}
   }catch(e){syncState='offline'}
   pill();render();
@@ -719,7 +725,23 @@ function askPw(){
     try{const r=await api({action:'checkpw',pw});if(r.ok){ls.set(PWKEY,pw);close();syncState='ok';flush()}else $('#pMsg').textContent='That’s not it.'}catch(x){$('#pMsg').textContent='Couldn’t reach the sheet.'}});
   $('#pForget').addEventListener('click',()=>{try{localStorage.removeItem(PWKEY)}catch(x){}close();syncState='locked';pill()});
 }
-$('#sync').addEventListener('click',()=>{if(syncState==='locked')askPw();else if(syncState==='nobackend')toast('Paste the Apps Script URL into CONFIG.api to connect.');else{load()}});
+$('#sync').addEventListener('click',()=>{if(syncState==='locked')askPw();else if(syncState==='nobackend')toast('Paste the Apps Script URL into CONFIG.api to connect.');else hardRefresh()});
+// Refresh: send anything waiting, pull the newest copy of the app past the browser cache, then reload.
+// The reload fetches fresh data from the sheet.
+let refreshing=false;
+async function hardRefresh(){
+  if(refreshing)return;refreshing=true;ptrShow(1,'Refreshing…',true);
+  try{await flush()}catch(e){}
+  const base=location.href.split('#')[0];
+  try{await Promise.all([base,'logo.png','icon.png'].map(u=>fetch(new URL(u,base),{cache:'reload'})))}catch(e){}
+  location.reload();
+}
+// Pull down from the top of the page to refresh.
+const ptr=document.getElementById('ptr');let y0=null,pull=0;
+function ptrShow(f,txt,spin){ptr.style.transform=`translate(-50%,${Math.round(-60+90*Math.min(f,1))}px)`;ptr.style.opacity=Math.min(1,f*1.4);ptr.querySelector('span').textContent=txt;ptr.classList.toggle('spin',!!spin)}
+addEventListener('touchstart',e=>{y0=(scrollY<=0&&!$('#ov').classList.contains('on')&&!refreshing)?e.touches[0].clientY:null;pull=0},{passive:true});
+addEventListener('touchmove',e=>{if(y0==null)return;pull=Math.max(0,e.touches[0].clientY-y0);if(pull>8)ptrShow(pull/110,pull>110?'Release to refresh':'Pull to refresh')},{passive:true});
+addEventListener('touchend',()=>{if(y0==null)return;y0=null;if(pull>110)hardRefresh();else{ptr.style.transform='translate(-50%,-60px)';ptr.style.opacity=0}});
 pill();render();load();
 }
 </script>
