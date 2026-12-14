@@ -321,7 +321,7 @@ const CONFIG={api:'https://script.google.com/macros/s/AKfycbyMyTjA8z9T_YuYobmyYq
 const PWKEY='maslingarage.familyPassword',CACHE='maslingarage.cache',PEND='maslingarage.pending';
 const COLS={
   Cars:['id','name','year','make','model','color','since','mode','cost','odoAdj','odoSet','city','factory','fuel','status'],
-  Fuel:['id','car','kind','date','odo','miles','gal','price','city','partial','missed','brand','note','cost','t','grade','station','stationAddr'],
+  Fuel:['id','car','kind','date','odo','miles','gal','price','city','partial','missed','brand','note','cost','t','grade','station','stationAddr','areaCity','areaState','areaZip'],
   Service:['id','car','item','name','date','odo','cost','note','group'],
   Schedule:['key','car','id','name','mi','mo','use','soft','oem','rec','order']};
 const NUMS=new Set(['year','odoAdj','city','odo','miles','gal','price','cost','t','mi','mo','use','order']);
@@ -568,9 +568,9 @@ function periodStats(c,st,per){
 $('#periodSeg2').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(b){ls.set(PERIOD,b.dataset.p);render()}});
 // Most-visited stations among the given fill-ups. Older Fuelly fill-ups only have a brand, so they group by brand.
 function stationList(fills,el){
-  const by={};for(const x of fills){const k=(x.station||x.brand||'').trim();if(!k)continue;const key=k+'|'+(x.stationAddr||'');
-    const o=by[key]=by[key]||{name:k,addr:x.stationAddr||'',n:0,g:0,c:0,last:''};o.n++;o.g+=x.gal;o.c+=x.gal*x.price;if(x.date>o.last)o.last=x.date}
-  const list=Object.values(by).sort((a,b)=>b.n-a.n).slice(0,8),un=fills.filter(x=>!(x.station||x.brand)).length;
+  const by={};for(const x of fills){const k=(x.station||x.brand||(x.stationAddr?'Unnamed station':'')).trim();if(!k)continue;const key=k+'|'+(x.stationAddr||'')+'|'+(x.areaCity||'');
+    const o=by[key]=by[key]||{name:k,addr:[x.stationAddr,areaTxt(x)].filter(Boolean).join(', '),n:0,g:0,c:0,last:''};o.n++;o.g+=x.gal;o.c+=x.gal*x.price;if(x.date>o.last)o.last=x.date}
+  const list=Object.values(by).sort((a,b)=>b.n-a.n).slice(0,8),un=fills.filter(x=>!(x.station||x.brand||x.stationAddr)).length;
   el.innerHTML=list.length?list.map(o=>`<div><span><b style="font-family:inherit;font-size:16px">${esc(o.name)}</b>${o.addr?`<br><span class="sm mute">${esc(o.addr)}</span>`:''}</span><b>$${(o.c/o.g).toFixed(3)}</b><span class="sm mute">${o.n} fill-up${o.n>1?'s':''} · last ${fd(o.last)}</span><span class="sm mute" style="text-align:right">avg / gal</span></div>`).join('')+(un?`<p class="sm mute" style="margin:8px 0 0">${un} fill-up${un>1?'s':''} without a station.</p>`:''):'<p class="sm mute">No stations recorded in this period yet.</p>';
 }
 function renderStats(c,stAll){
@@ -700,7 +700,7 @@ function renderLog(c,st){
   $('#logMore').style.display=rows.length>logN?'block':'none';
   $('#logBody').innerHTML=rows.slice(0,logN).map(x=>x.kind==='note'
     ?`<tr data-id="${x.id}"><td>${fd(x.date)}</td><td class="note" colspan="4">✎ ${esc(x.note||'Note')}</td><td>${x.cost?money(x.cost):''}</td></tr>`
-    :`<tr data-id="${x.id}"><td>${fd(x.date)}${x.note?' <span class="mute sm">✎</span>':''}${x.station||x.brand?`<br><span class="mute" style="font-size:12px">${esc(x.station||x.brand)}</span>`:''}</td><td>${x.miles}</td><td>${x.gal.toFixed(3)}</td><td>${x.mpg!=null?x.mpg.toFixed(2):(x.partial?'partial':'—')}</td><td>${x.price.toFixed(3)}</td><td>${money(x.gal*x.price)}</td></tr>`).join('')||'<tr><td colspan="6" class="mute">Nothing matches.</td></tr>';
+    :`<tr data-id="${x.id}"><td>${fd(x.date)}${x.note?' <span class="mute sm">✎</span>':''}${x.station||x.brand||x.areaCity?`<br><span class="mute" style="font-size:12px">${esc(x.station||x.brand||'')}${(x.station||x.brand)&&x.areaCity?', ':''}${esc(x.areaCity||'')}</span>`:''}</td><td>${x.miles}</td><td>${x.gal.toFixed(3)}</td><td>${x.mpg!=null?x.mpg.toFixed(2):(x.partial?'partial':'—')}</td><td>${x.price.toFixed(3)}</td><td>${money(x.gal*x.price)}</td></tr>`).join('')||'<tr><td colspan="6" class="mute">Nothing matches.</td></tr>';
 }
 
 function renderSvc(c,st){
@@ -748,30 +748,51 @@ async function findStations(lat,lon){
   throw new Error('lookup failed');
 }
 // Runs after Save: gets the position once, finds the nearest station and adds it to that fill-up.
+// Street address, city, state and ZIP for a position (OpenStreetMap Nominatim). Saved with every
+// fill-up so prices can be compared by area, even when no named station is found.
+async function reverseGeo(lat,lon){
+  const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}`,{headers:{'Accept-Language':'en'}});
+  if(!r.ok)throw new Error('reverse failed');
+  const a=(await r.json()).address||{};
+  return {street:String([a.house_number,a.road].filter(Boolean).join(' ')),city:String(a.city||a.town||a.village||a.hamlet||a.suburb||a.county||''),
+    state:String((a['ISO3166-2-lvl4']||'').split('-')[1]||a.state||''),zip:String(a.postcode||'').slice(0,5)};
+}
+// Finds the station and the area for a position. Throws if offline, so the position can be kept for later.
+async function placeFor(lat,lon){
+  const [cands,area]=await Promise.all([findStations(lat,lon),reverseGeo(lat,lon).catch(()=>null)]);
+  return {cands,area};
+}
+function applyPlace(x,c,area){
+  x.station=c?.name||'';x.stationAddr=c?.addr||area?.street||'';x.brand=c?.brand||x.brand||'';
+  if(area){x.areaCity=area.city;x.areaState=area.state;x.areaZip=area.zip}
+}
+const areaTxt=x=>[x.areaCity,[x.areaState,x.areaZip].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+// Runs after Save: gets the position once, finds the nearest station and the area, and adds them to that fill-up.
 function stationForFill(x,head,undo){
   if(!navigator.geolocation)return;
   navigator.geolocation.getCurrentPosition(async p=>{
     const lat=p.coords.latitude,lon=p.coords.longitude;
-    let cands;try{cands=await findStations(lat,lon)}catch(e){const q=ls.get(GEOQ)||{};q[x.id]={lat,lon};ls.set(GEOQ,q);return}
+    let pl;try{pl=await placeFor(lat,lon)}catch(e){const q=ls.get(GEOQ)||{};q[x.id]={lat,lon};ls.set(GEOQ,q);return}
     if(!S.fuel.includes(x)||x.station)return;
-    if(!cands.length){if($('#toast').classList.contains('on'))toast(`${head}\nNo station found nearby`,undo,['Add',()=>stationPicker(x,[])]);return}
-    setStation(x,cands[0]);
-    toast(`${head}\nat ${cands[0].name}${cands[0].addr?' · '+cands[0].addr:''}`,$('#toast').classList.contains('on')?undo:null,['Change',()=>stationPicker(x,cands)]);
+    const live=$('#toast').classList.contains('on');
+    applyPlace(x,pl.cands[0],pl.area);save();render();
+    if(!pl.cands.length){toast(`${head}\nNo station found · near ${x.stationAddr||areaTxt(x)||'your location'}`,live?undo:null,['Add',()=>stationPicker(x,[],pl.area)]);return}
+    toast(`${head}\nat ${pl.cands[0].name}${x.stationAddr?' · '+x.stationAddr:''}`,live?undo:null,['Change',()=>stationPicker(x,pl.cands,pl.area)]);
   },()=>{},{enableHighAccuracy:true,timeout:15000,maximumAge:120000});
 }
-function setStation(x,c){x.station=c?.name||'';x.stationAddr=c?.addr||'';x.brand=c?.brand||x.brand||'';save();render()}
-function stationPicker(x,cands){
+function setStation(x,c,area){applyPlace(x,c,area);save();render()}
+function stationPicker(x,cands,area){
   sheet(hd('Gas station')+`<div class="slist">${cands.map((c,i)=>`<button type="button" data-i="${i}" class="${x.station===c.name&&x.stationAddr===c.addr?'on':''}"><span><b>${esc(c.name)}</b><br><span class="sm mute">${esc(c.addr||c.brand)}</span></span><span class="sm mute">${c.dist<1000?Math.round(c.dist*3.281)+' ft':(c.dist/1609).toFixed(1)+' mi'}</span></button>`).join('')}</div>
   <form id="stF"><label>Or type the station<input id="stN" placeholder="Buc-ee’s, H-E-B, Shell…"></label><div class="acts"><button type="button" class="btn" id="stNone">No station</button><button class="btn pri">Use this name</button></div></form>`);
-  $('#sheet').querySelectorAll('[data-i]').forEach(b=>b.addEventListener('click',()=>{setStation(x,cands[+b.dataset.i]);close()}));
-  $('#stF').addEventListener('submit',e=>{e.preventDefault();const n=$('#stN').value.trim();if(!n)return;setStation(x,{name:n,brand:n,addr:''});close()});
-  $('#stNone').addEventListener('click',()=>{setStation(x,null);close()});
+  $('#sheet').querySelectorAll('[data-i]').forEach(b=>b.addEventListener('click',()=>{setStation(x,cands[+b.dataset.i],area);close()}));
+  $('#stF').addEventListener('submit',e=>{e.preventDefault();const n=$('#stN').value.trim();if(!n)return;setStation(x,{name:n,brand:n,addr:x.stationAddr||area?.street||''},area);close()});
+  $('#stNone').addEventListener('click',()=>{setStation(x,null,area);close()});
 }
 // Fill-ups saved offline keep the position on this phone only, until the station can be looked up.
 async function resolveGeoQueue(){
   const q=ls.get(GEOQ)||{};let changed=false;
   for(const id of Object.keys(q)){const x=S.fuel.find(f=>f.id===id);if(!x||x.station){delete q[id];continue}
-    try{const c=await findStations(q[id].lat,q[id].lon);if(c[0]){x.station=c[0].name;x.stationAddr=c[0].addr;x.brand=x.brand||c[0].brand;changed=true}delete q[id]}catch(e){break}}
+    try{const pl=await placeFor(q[id].lat,q[id].lon);applyPlace(x,pl.cands[0],pl.area);changed=true;delete q[id]}catch(e){break}}
   ls.set(GEOQ,q);if(changed){save();render()}
 }
 addEventListener('online',()=>resolveGeoQueue());
@@ -870,8 +891,8 @@ $('#logBody').addEventListener('click',e=>{const tr=e.target.closest('tr[data-id
 function editEntry(id){
   const x=S.fuel.find(f=>f.id===id);if(!x)return;
   if(x.kind==='note')return noteSheet(x);
-  sheet(hd('Edit fill-up')+`<form id="eF"><div class="row"><label>Date<input type="date" id="eD" value="${x.date}"></label><label>Trip miles<input id="eM" inputmode="decimal" value="${x.miles}"></label></div><div class="row"><label>Gallons<input id="eG" inputmode="decimal" value="${x.gal}"></label><label>$ / gal<input id="eP" inputmode="decimal" value="${x.price}"></label></div><div class="row"><label>City %<input id="eC" inputmode="numeric" value="${x.city??50}"></label><label>Fuel grade<select id="eGr">${Object.entries(GRADES).map(([k,v])=>`<option value="${k}" ${(x.grade||grade(car()))===k?'selected':''}>${v[0]}</option>`).join('')}</select></label><label>Station<input id="eSt" value="${esc(x.station||x.brand||'')}"></label><label>Note<input id="eN" value="${esc(x.note)}"></label></div><label class="chk"><input type="checkbox" id="eX" ${x.partial?'checked':''}>Partial fill</label><label class="chk"><input type="checkbox" id="eMs" ${x.missed?'checked':''}>Missed the fill-up before this</label><div class="acts"><button type="button" class="btn del" id="eDel">Delete</button><button class="btn pri">Save</button></div></form>`);
-  $('#eF').addEventListener('submit',e=>{e.preventDefault();Object.assign(x,{date:$('#eD').value,miles:num($('#eM').value)||0,gal:num($('#eG').value)||0,price:num($('#eP').value)||0,city:num($('#eC').value)??50,grade:$('#eGr').value,station:$('#eSt').value.trim(),note:$('#eN').value.trim(),partial:$('#eX').checked,missed:$('#eMs').checked});save();close();render()});
+  sheet(hd('Edit fill-up')+`<form id="eF"><div class="row"><label>Date<input type="date" id="eD" value="${x.date}"></label><label>Trip miles<input id="eM" inputmode="decimal" value="${x.miles}"></label></div><div class="row"><label>Gallons<input id="eG" inputmode="decimal" value="${x.gal}"></label><label>$ / gal<input id="eP" inputmode="decimal" value="${x.price}"></label></div><div class="row"><label>City %<input id="eC" inputmode="numeric" value="${x.city??50}"></label><label>Fuel grade<select id="eGr">${Object.entries(GRADES).map(([k,v])=>`<option value="${k}" ${(x.grade||grade(car()))===k?'selected':''}>${v[0]}</option>`).join('')}</select></label><label>Station<input id="eSt" value="${esc(x.station||x.brand||'')}"></label><label>Street<input id="eSa" value="${esc(x.stationAddr||'')}"></label><div class="row"><label>City<input id="eCi" value="${esc(x.areaCity||'')}"></label><label>State / ZIP<input id="eSz" value="${esc([x.areaState,x.areaZip].filter(Boolean).join(' '))}" placeholder="TX 78006"></label></div><label>Note<input id="eN" value="${esc(x.note)}"></label></div><label class="chk"><input type="checkbox" id="eX" ${x.partial?'checked':''}>Partial fill</label><label class="chk"><input type="checkbox" id="eMs" ${x.missed?'checked':''}>Missed the fill-up before this</label><div class="acts"><button type="button" class="btn del" id="eDel">Delete</button><button class="btn pri">Save</button></div></form>`);
+  $('#eF').addEventListener('submit',e=>{e.preventDefault();Object.assign(x,{date:$('#eD').value,miles:num($('#eM').value)||0,gal:num($('#eG').value)||0,price:num($('#eP').value)||0,city:num($('#eC').value)??50,grade:$('#eGr').value,station:$('#eSt').value.trim(),stationAddr:$('#eSa').value.trim(),areaCity:$('#eCi').value.trim(),areaState:($('#eSz').value.trim().match(/[A-Za-z]{2}/)||[''])[0].toUpperCase(),areaZip:($('#eSz').value.match(/\d{5}/)||[''])[0],note:$('#eN').value.trim(),partial:$('#eX').checked,missed:$('#eMs').checked});save();close();render()});
   $('#eDel').addEventListener('click',()=>{const i=S.fuel.indexOf(x);S.fuel.splice(i,1);save();close();render();toast('Fill-up deleted',()=>{S.fuel.splice(i,0,x);save();render()})});
 }
 function noteSheet(x){
