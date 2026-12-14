@@ -418,7 +418,7 @@ function stats(c){
   for(const x of m)if(!best||x.mpg>best.mpg)best={mpg:x.mpg,date:x.date};
   const last=m[m.length-1]||null;
   const first=c.fuelly?c.since:(f[0]?.date||today());
-  const months=Math.max(1,(pd(today())-pd(first))/(864e5*30.44));
+  const months=Math.max(1,(pd(c.status==='retired'&&f.length?f[f.length-1].date:today())-pd(first))/(864e5*30.44));
   const cityW=f.length?f.reduce((a,x)=>a+(x.city??50),0)/f.length:(c.city??50);
   return {f,m,miles,gal,spent,count,avg:mg?mm/mg:null,best,last,avgPrice:gal?spent/gal:null,perFill:count?spent/count:null,perMile:miles?spent/miles:null,perMonth:count/months,odo:miles+(c.odoAdj||0),city:cityW};
 }
