@@ -183,7 +183,7 @@ h2{font-size:24px;margin:0 0 10px}
 .xl{display:flex;gap:2px;font-size:12px;color:var(--mute)}.xl span{flex:1;text-align:center;white-space:nowrap;overflow:hidden}
 svg.line{width:100%;height:200px;display:block}
 .tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);padding:6px 10px;border-radius:8px;font-size:13px;display:none;z-index:9}
-.split i{display:block}.split{display:flex;height:14px;border-radius:7px;overflow:hidden;gap:2px;margin:8px 0 4px}
+.figs .split{padding:0;border-top:0}.split i{display:block}.split{display:flex;height:14px;border-radius:7px;overflow:hidden;gap:2px;margin:8px 0 4px}
 </style>
 <style>
 body.combo nav{display:none}body.ret nav{grid-template-columns:repeat(3,1fr)}body.ret nav [data-v=fill]{display:none}body.combo{padding-bottom:24px}
@@ -216,13 +216,14 @@ body.combo nav{display:none}body.ret nav{grid-template-columns:repeat(3,1fr)}bod
   <div class="chead"><h2 id="comboTitle">Combined</h2><div class="seg" id="periodSeg"><button data-p="12">Last 12 mo</button><button data-p="ytd">This year</button><button data-p="all">All time</button></div></div>
   <div class="cars" id="comboCars"></div>
   <div class="kpis" id="comboKpis"></div>
-  <div class="card chart"><h2>Miles per month</h2><p class="sm" id="cMilesTxt" style="margin:-6px 0 4px"></p><svg class="line" id="cMilesSvg" role="img" aria-label="Combined miles per month by car"></svg><div class="legend" id="cLegend1"></div></div>
-  <div class="card chart"><h2>Fuel spend per month</h2><p class="sm" id="cSpendTxt" style="margin:-6px 0 4px"></p><svg class="line" id="cSpendSvg" role="img" aria-label="Combined fuel spend per month by car"></svg><div class="legend" id="cLegend2"></div></div>
-  <div class="card chart"><h2>Gas price by city</h2><div class="seg" id="cCityGr" style="margin:-2px 0 8px"></div><p class="sm" id="cCityTxt" style="margin:0 0 4px"></p><svg class="line" id="cCitySvg" role="img" aria-label="Average price per gallon by city, by month"></svg><div class="legend" id="cCityLeg"></div></div>
-  <div class="card chart"><h2>Gas price by grade</h2><p class="sm" id="cPriceTxt" style="margin:-6px 0 4px"></p><svg class="line" id="cPriceSvg" role="img" aria-label="Average price per gallon by fuel grade"></svg><div class="legend" id="cLegend3"></div></div>
-  <div class="card chart"><h2>Cost of ownership</h2><div id="cCostBox"></div></div>
-  <div class="card chart"><h2>Gas stations</h2><p class="sm mute" style="margin:-6px 0 4px">Most visited by these cars in this period.</p><div class="stlist" id="cStList"></div></div>
   <div class="card chart"><h2>By car</h2><div id="comboShare"></div></div>
+  <div class="card chart"><h2>Miles per month</h2><p class="sm" id="cMilesTxt" style="margin:-6px 0 4px"></p><svg class="line" id="cMilesSvg" role="img" aria-label="Combined miles per month by car"></svg><div class="legend" id="cLegend1"></div></div>
+  <div class="card chart"><h2>MPG over time</h2><p class="sm" id="cMpgTxt" style="margin:-6px 0 4px;font-weight:600"></p><svg class="line" id="cMpgSvg" role="img" aria-label="Average MPG by month for each car, with trend lines"></svg><div class="legend" id="cMpgLeg"></div></div>
+  <div class="card chart"><h2>Fuel spend per month</h2><p class="sm" id="cSpendTxt" style="margin:-6px 0 4px"></p><svg class="line" id="cSpendSvg" role="img" aria-label="Combined fuel spend per month by car"></svg><div class="legend" id="cLegend2"></div></div>
+  <div class="card chart"><h2>Cost of ownership</h2><div id="cCostBox"></div></div>
+  <div class="card chart"><h2>Gas price by grade</h2><p class="sm" id="cPriceTxt" style="margin:-6px 0 4px"></p><svg class="line" id="cPriceSvg" role="img" aria-label="Average price per gallon by fuel grade"></svg><div class="legend" id="cLegend3"></div></div>
+  <div class="card chart"><h2>Gas price by city</h2><div class="seg" id="cCityGr" style="margin:-2px 0 8px"></div><p class="sm" id="cCityTxt" style="margin:0 0 4px"></p><svg class="line" id="cCitySvg" role="img" aria-label="Average price per gallon by city, by month"></svg><div class="legend" id="cCityLeg"></div></div>
+  <div class="card chart"><h2>Gas stations</h2><p class="sm mute" style="margin:-6px 0 4px">Most visited by these cars in this period.</p><div class="stlist" id="cStList"></div></div>
   <p class="sm mute" style="text-align:center">Combined view shows stats only. Tap a car above to log fill-ups or service.</p>
 </div></section>
 
@@ -231,14 +232,13 @@ body.combo nav{display:none}body.ret nav{grid-template-columns:repeat(3,1fr)}bod
   <div class="chead" style="margin-bottom:12px"><div class="seg" id="periodSeg2"><button data-p="12">Last 12 mo</button><button data-p="ytd">This year</button><button data-p="all">All time</button></div><span class="sm mute" id="periodNote"></span></div>
   <div class="hero2" id="statTiles"></div>
   <div class="card" style="margin-top:12px"><div class="figs" id="statFigs"></div></div>
-  <div class="card chart"><h2 id="mTitle">Monthly average MPG</h2><div class="bars" id="mBars"></div><div class="xl" id="mX"></div><p class="sm mute" id="mNote"></p></div>
-  <div class="card chart"><h2>Recent fill-ups</h2><p class="sm" id="trendTxt" style="margin:-6px 0 4px;font-weight:600"></p><svg class="line" id="lineSvg" role="img" aria-label="MPG of recent fill-ups"></svg></div>
+  <div class="card chart"><h2>MPG over time</h2><p class="sm" id="sMpgTxt" style="margin:-6px 0 4px;font-weight:600"></p><svg class="line" id="sMpgSvg" role="img" aria-label="Average MPG by month with trend"></svg><div class="legend" id="sMpgLeg"></div></div>
+  <div class="card chart"><h2>Cost of ownership</h2><div id="costBox"></div></div>
   <div class="card chart"><h2 id="milesTitle">Miles per month</h2><p class="sm" id="milesTxt" style="margin:-6px 0 4px"></p><svg class="line" id="milesSvg" role="img" aria-label="Miles driven per month, last 12 months"></svg></div>
   <div class="card chart"><h2>MPG by fuel brand</h2><p class="sm mute" style="margin:-6px 0 4px">Each full tank counts toward the brand you filled up with the time before, since that's the fuel it burned.</p><div class="stlist" id="brandList"></div></div>
-  <div class="card chart"><h2>Cost of ownership</h2><div id="costBox"></div></div>
-  <div class="card chart"><h2>Gas stations</h2><p class="sm mute" style="margin:-6px 0 4px">Most visited in this period.</p><div class="stlist" id="stList"></div></div>
   <div class="card chart"><h2>Gas price by city</h2><div class="seg" id="sCityGr" style="margin:-2px 0 8px"></div><p class="sm" id="sCityTxt" style="margin:0 0 4px"></p><svg class="line" id="sCitySvg" role="img" aria-label="Average price per gallon by city, by month"></svg><div class="legend" id="sCityLeg"></div></div>
   <div class="card chart"><h2>Gas price per gallon</h2><p class="sm" id="priceTxt" style="margin:-6px 0 4px"></p><svg class="line" id="priceSvg" role="img" aria-label="Average price per gallon by month"></svg></div>
+  <div class="card chart"><h2>Gas stations</h2><p class="sm mute" style="margin:-6px 0 4px">Most visited in this period.</p><div class="stlist" id="stList"></div></div>
 </div></section>
 
 <style>
@@ -683,7 +683,7 @@ function renderCost(el,k){
   el.innerHTML=`<div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><span class="big" style="font-size:36px;font-weight:700">${money(k.total)}</span><span class="sm mute">total in this period</span></div>
   <div class="costbar">${parts.filter(p=>p[1]>0).map(p=>`<i style="width:${(p[1]/k.total*100).toFixed(1)}%;background:${p[2]}" data-tip="${p[0]}: ${money(p[1])}"></i>`).join('')}</div>
   <div class="legend">${parts.map(p=>`<span><i style="background:${p[2]}"></i> ${p[0]} ${money(p[1])}</span>`).join('')}</div>
-  <div class="costgrid"><div><b>${k.miles?'$'+(k.total/k.miles).toFixed(3):'—'}</b><span class="sm mute">per mile, all-in</span></div><div><b>${k.miles?'$'+(k.fuel/k.miles).toFixed(3):'—'}</b><span class="sm mute">per mile, fuel only</span></div><div><b>${money(k.total/k.months)}</b><span class="sm mute">per month</span></div></div>
+  <div class="costgrid"><div><b>${k.miles?'$'+(k.total/k.miles).toFixed(3):'—'}</b><span class="sm mute">per mile, all-in</span></div><div><b>${k.miles?'$'+(k.fuel/k.miles).toFixed(3):'—'}</b><span class="sm mute">per mile, fuel only</span></div><div><b>${money(k.total/k.months*12)}</b><span class="sm mute">a year at this pace</span></div></div>
   <p class="sm mute" style="margin:8px 0 0">Service counts what’s logged with a cost. “Other” is notes with a cost (car washes, tolls, parts). Purchase price, insurance and registration aren’t included.</p>`;
 }
 function renderStats(c,stAll){
@@ -697,48 +697,52 @@ function renderStats(c,stAll){
   ].map(t=>`<div class="tile ${t[0]}"><span class="big">${t[1]}</span><span class="sm mute">${t[2]}</span><span class="sm mute">${t[3]}</span></div>`).join('');
   const cw=Math.round(st.city);
   $('#statFigs').innerHTML=[
-    [n0(st.miles),per==='all'?'Total miles tracked':'Miles driven'],[n0(st.count),'Fill-ups · '+st.perMonth.toFixed(1)+' a month'],
-    [money(st.spent),per==='all'?'Total spent on fuel':'Spent on fuel'],['$'+(st.avgPrice||0).toFixed(3),'Avg price per gallon'],
-    [money(st.perFill||0),'Avg per fill-up'],['$'+(st.perMile||0).toFixed(3),'Fuel cost per mile']
+    [n0(st.miles),(per==='all'?'Total miles tracked':'Miles driven')+(st.miles&&per!=='all'?' · '+n0(st.miles/Math.max(1,st.count/st.perMonth)*12)+' a year':'')],[n0(st.count),'Fill-ups · '+st.perMonth.toFixed(1)+' a month']
   ].map(x=>`<div><b>${x[0]}</b><span class="sm mute">${x[1]}</span></div>`).join('')+
   `<div style="grid-column:1/-1"><span class="sm mute">City vs highway</span><div class="split"><i style="width:${cw}%;background:var(--blue2)"></i><i style="flex:1;background:var(--mute);opacity:.5"></i></div><span class="sm">${cw}% city · ${100-cw}% highway</span></div>`;
-  // monthly
-  const yr=per==='all',by={};for(const x of st.m){const k=yr?x.date.slice(0,4):x.date.slice(0,7);(by[k]=by[k]||{m:0,g:0});by[k].m+=x.mm;by[k].g+=x.mg}
-  const ks=Object.keys(by).sort();
-  const vals=ks.map(k=>by[k].m/by[k].g);
-  const top=Math.max(30,...vals)*1.08;
-  $('#mBars').innerHTML=ks.map((k,i)=>{const h=(vals[i]/top*100).toFixed(1)+'%';return `<div class="b" tabindex="0" style="--h:${h}" data-tip="${yr?k:MN[+k.slice(5)-1]+' '+k.slice(0,4)}: ${vals[i].toFixed(1)} mpg"><span>${vals[i].toFixed(1)}</span><i style="height:${h}"></i></div>`}).join('');
-  const mn=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-  $('#mX').innerHTML=ks.map(k=>`<span>${yr?"'"+k.slice(2):mn[+k.slice(5)-1].slice(0,3)}</span>`).join('');
-  $('#mNote').textContent='';$('#mTitle').textContent=yr?'Average MPG by year':'Monthly average MPG';
-  drawLine(stAll);drawMiles(stAll,per);drawPrice(stAll,per);stationList(st.f,$('#stList'));brandList(st,$('#brandList'));drawCityPrices([c],'s');
+  drawMpg([c],per,'s');drawMiles(stAll,per);drawPrice(stAll,per);stationList(st.f,$('#stList'));brandList(st,$('#brandList'));drawCityPrices([c],'s');
 }
-let lineData=[];
-function drawLine(st){
-  const svg=$('#lineSvg');if(!svg||view!=='stats')return;
-  const pts=st.m.slice(-12);lineData=pts;
-  const W=svg.clientWidth||600,H=200,l=34,r=10,t=12,b=26;
-  if(pts.length<2){svg.innerHTML='';return}
-  const ys=pts.map(p=>p.mpg),lo=Math.floor(Math.min(...ys)-1),hi=Math.ceil(Math.max(...ys)+1);
-  const X=i=>l+(W-l-r)*i/(pts.length-1),Y=v=>t+(H-t-b)*(1-(v-lo)/(hi-lo));
-  let g='';
-  for(let v=lo;v<=hi;v++){if((hi-lo)>6&&v%2)continue;g+=`<line x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${l-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${v}</text>`}
-  const d=pts.map((p,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(p.mpg).toFixed(1)).join(' ');
-  const lab=pts.map((p,i)=>(i%Math.ceil(pts.length/6)===0)?`<text x="${X(i)}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--mute)">${fd(p.date).slice(0,-3)}</text>`:'').join('');
-  const dots=pts.map((p,i)=>`<circle cx="${X(i)}" cy="${Y(p.mpg)}" r="5" fill="var(--blue2)" stroke="var(--card)" stroke-width="2"/><rect x="${X(i)-14}" y="${t}" width="28" height="${H-t-b}" fill="transparent" data-tip="${fd(p.date)}: ${p.mpg.toFixed(2)} mpg · ${p.miles} mi"/>`).join('');
-  // Trend: least-squares line through the points. Green if MPG is improving, red if it's getting worse.
-  const n=pts.length,mx=(n-1)/2,my=ys.reduce((a,v)=>a+v,0)/n;
-  const slope=ys.reduce((a,v,i)=>a+(i-mx)*(v-my),0)/ys.reduce((a,v,i)=>a+(i-mx)**2,0);
-  const tc=slope>=0?'var(--ok)':'var(--bad)',ty=i=>my+slope*(i-mx);
-  const trend=`<line x1="${X(0)}" y1="${Y(ty(0))}" x2="${X(n-1)}" y2="${Y(ty(n-1))}" stroke="${tc}" stroke-width="2.5" stroke-dasharray="7 5" stroke-linecap="round"/>`;
-  const tt=$('#trendTxt');tt.style.color=tc;
-  tt.textContent=(slope>=0?'▲ Improving':'▼ Getting worse')+` · ${slope>=0?'+':''}${(slope*(n-1)).toFixed(1)} mpg over the last ${n} fill-ups`;
-  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
-  svg.innerHTML=g+trend+`<path d="${d}" fill="none" stroke="var(--blue2)" stroke-width="2.5"/>`+dots+lab;
-}
-const ro=new ResizeObserver(()=>{if(view!=='stats')return;const st=stats(car());drawLine(st);drawMiles(st,curPer());drawPrice(st,curPer())});
-['#lineSvg','#milesSvg','#priceSvg'].forEach(q=>ro.observe($(q)));
+const ro=new ResizeObserver(()=>{if(view!=='stats')return;const st=stats(car());drawMpg([car()],curPer(),'s');drawMiles(st,curPer());drawPrice(st,curPer())});
+['#sMpgSvg','#milesSvg','#priceSvg'].forEach(q=>ro.observe($(q)));
 
+// ---- MPG over time: monthly average for each car, with a least-squares trend ----
+// One car: the trend is green when MPG is improving and red when it's getting worse, with the EPA rating as a
+// reference. Several cars: each car's line and dashed trend in its own color, with a summary per car above.
+function drawMpg(cars,per,pre){
+  const svg=$('#'+pre+'MpgSvg');if(!svg)return;
+  const ser=cars.map(c=>{const by={};for(const x of stats(c).m){const k=x.date.slice(0,7);(by[k]=by[k]||{m:0,g:0});by[k].m+=x.mm;by[k].g+=x.mg}return {c,by}});
+  const firstData=ser.flatMap(o=>Object.keys(o.by)).sort()[0];
+  let ks=per==='ytd'?lastMonths(pd(today()).getMonth()+1):per==='all'?(firstData?(()=>{const L=lastMonths(400);return L.slice(L.indexOf(firstData))})():[]):lastMonths(12);
+  ks=ks.filter(k=>k>=(firstData||'9'));
+  const lines=ser.map(o=>{const pts=ks.map((k,i)=>o.by[k]?{i,v:o.by[k].m/o.by[k].g,k}:null).filter(Boolean);
+    let fit=null;if(pts.length>=3){const mx=pts.reduce((a,p)=>a+p.i,0)/pts.length,my=pts.reduce((a,p)=>a+p.v,0)/pts.length,den=pts.reduce((a,p)=>a+(p.i-mx)**2,0)||1,sl=pts.reduce((a,p)=>a+(p.i-mx)*(p.v-my),0)/den;fit={sl,f:i=>my+sl*(i-mx),i0:pts[0].i,i1:pts.at(-1).i}}
+    return {c:o.c,pts,fit}}).filter(L=>L.pts.length);
+  const txt=$('#'+pre+'MpgTxt'),leg=$('#'+pre+'MpgLeg');
+  if(!lines.length||ks.length<2){svg.innerHTML='';txt.textContent='Not enough full tanks in this period yet.';txt.style.color='';leg.innerHTML='';return}
+  const one=cars.length===1,epa=one?+cars[0].epa||0:0;
+  const all=lines.flatMap(L=>L.pts.map(p=>p.v)).concat(epa?[epa]:[]),W=svg.clientWidth||600,H=210,l=34,r=12,t=12,b=26;
+  const step=niceStep(Math.max(...all)-Math.min(...all)||2,4),lo=Math.floor((Math.min(...all)-step*.4)/step)*step,hi=Math.ceil((Math.max(...all)+step*.4)/step)*step;
+  const X=i=>l+(W-l-r)*i/(ks.length-1),Y=v=>t+(H-t-b)*(1-(v-lo)/(hi-lo));
+  let g='';for(let v=lo;v<=hi+1e-9;v+=step)g+=`<line x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${l-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${+v.toFixed(1)}</text>`;
+  if(epa)g+=`<line x1="${l}" x2="${W-r}" y1="${Y(epa)}" y2="${Y(epa)}" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="2 4"/><text x="${W-r}" y="${Y(epa)-5<t+12?Y(epa)+15:Y(epa)-5}" text-anchor="end" font-size="12" fill="var(--mute)">EPA ${epa}</text>`;
+  const yrs=ks.length>24,every=Math.ceil(ks.length/(W<460?5:8));
+  const lab=ks.map((k,i)=>(yrs?(k.endsWith('-01')&&(+k.slice(0,4))%Math.max(1,Math.ceil(ks.length/12/(W<460?5:8)))===0):i%every===0)?`<text x="${X(i)}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--mute)">${yrs?k.slice(0,4):MN[+k.slice(5)-1]+(i===0||k.endsWith('-01')?' '+k.slice(2,4):'')}</text>`:'').join('');
+  const dense=ks.length>18;
+  const body=lines.map(L=>{const col=one?'var(--blue2)':L.c.color,tc=one?(L.fit&&L.fit.sl<0?'var(--bad)':'var(--ok)'):L.c.color;
+    const path=`<path d="${L.pts.map((p,j)=>(j?'L':'M')+X(p.i).toFixed(1)+' '+Y(p.v).toFixed(1)).join(' ')}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>`;
+    const dots=dense?'':L.pts.map(p=>`<circle cx="${X(p.i)}" cy="${Y(p.v)}" r="4" fill="${col}" stroke="var(--card)" stroke-width="2"/>`).join('');
+    const tr=L.fit?`<line x1="${X(L.fit.i0)}" y1="${Y(L.fit.f(L.fit.i0))}" x2="${X(L.fit.i1)}" y2="${Y(L.fit.f(L.fit.i1))}" stroke="${tc}" stroke-width="2.5" stroke-dasharray="7 5" stroke-linecap="round"/>`:'';
+    return path+dots+tr}).join('');
+  const cw=(W-l-r)/(ks.length-1||1),hits=ks.map((k,i)=>{const v=lines.filter(L=>L.c&&ser.find(o=>o.c===L.c).by[k]);if(!v.length)return '';
+    return `<rect x="${X(i)-cw/2}" y="${t}" width="${cw}" height="${H-t-b}" fill="transparent" data-tip="${MN[+k.slice(5)-1]} ${k.slice(0,4)}: ${esc(v.map(L=>(one?'':L.c.name+' ')+(ser.find(o=>o.c===L.c).by[k].m/ser.find(o=>o.c===L.c).by[k].g).toFixed(1)+' mpg').join(' · '))}"/>`}).join('');
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g+body+hits+lab;
+  const span=ks.length>24?'per year':`over ${ks.length} months`,chg=L=>L.fit?L.fit.sl*(ks.length>24?12:ks.length-1):null;
+  if(one){const L=lines[0],d=chg(L);txt.style.color=d==null?'':d>=0?'var(--ok)':'var(--bad)';
+    txt.textContent=d==null?'Trend appears after 3 months with full tanks.':`${d>=0?'▲ Improving':'▼ Getting worse'} · ${d>=0?'+':'−'}${Math.abs(d).toFixed(1)} mpg ${span}`;
+    leg.innerHTML=epa?`<span>– – trend</span><span>· · · EPA combined ${epa}</span>`:'<span>– – trend</span>'}
+  else{txt.style.color='';txt.innerHTML=lines.map(L=>{const d=chg(L);return `${esc(L.c.name)} ${d==null?'<span class="mute">—</span>':`<span style="color:${d>=0?'var(--ok)':'var(--bad)'}">${d>=0?'▲ +':'▼ −'}${Math.abs(d).toFixed(1)}</span>`}`}).join(' · ')+` <span class="mute" style="font-weight:500">mpg ${span}</span>`;
+    leg.innerHTML=lines.map(L=>`<span><i style="background:${esc(L.c.color)}"></i> ${esc(L.c.name)}</span>`).join('')+'<span>– – trend</span>'}
+}
 // ---- Shared chart helpers ----
 const MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const ym=d=>d.getFullYear()+'-'+pad(d.getMonth()+1);
@@ -1228,7 +1232,8 @@ function renderCombo(){
     const mm=f.filter(x=>x.mpg!=null),mpg=mm.length?mm.reduce((a,x)=>a+x.mm,0)/mm.reduce((a,x)=>a+x.mg,0):null;
     return {c,st,mb,miles,gal,spent,mpg,n:f.length,mmT:mm.reduce((a,x)=>a+x.mm,0),mgT:mm.reduce((a,x)=>a+x.mg,0)}});
   const T=rows.reduce((a,r)=>({miles:a.miles+r.miles,gal:a.gal+r.gal,spent:a.spent+r.spent,n:a.n+r.n,mm:a.mm+r.mmT,mg:a.mg+r.mgT}),{miles:0,gal:0,spent:0,n:0,mm:0,mg:0});
-  $('#comboKpis').innerHTML=[[n0(T.miles),'Miles driven'],[money(T.spent),'Spent on fuel'],[T.mg?(T.mm/T.mg).toFixed(1):'—','Combined MPG'],[T.miles?'$'+(T.spent/T.miles).toFixed(3):'—','Fuel cost per mile'],[n0(T.gal),'Gallons'],[n0(T.n),'Fill-ups'],[T.gal?'$'+(T.spent/T.gal).toFixed(3):'—','Avg price per gallon'],[money(T.spent/Math.max(1,per==='all'?Math.max(1,(pd(today())-pd(cars.map(c=>c.since||today()).sort()[0]))/(864e5*30.44)):per==='ytd'?pd(today()).getMonth()+1:12)),'Fuel spend a month']].map(k=>`<div class="kpi"><b>${k[0]}</b><span class="sm mute">${k[1]}</span></div>`).join('');
+  const K=costOf(cars,per);
+  $('#comboKpis').innerHTML=[[n0(T.miles),'Miles driven'],[n0(T.miles/K.months),'Miles a month'],[money(K.total),'Fuel + service'],[T.miles?'$'+(K.total/T.miles).toFixed(3):'—','Cost per mile, all-in']].map(k=>`<div class="kpi"><b>${k[0]}</b><span class="sm mute">${k[1]}</span></div>`).join('');
   // monthly charts: 12 months, this year, or up to 36 months for all time
   let ks=per==='ytd'?lastMonths(pd(today()).getMonth()+1):lastMonths(per==='all'?36:12);
   const first=cars.map(c=>(c.since||today()).slice(0,7)).sort()[0];ks=ks.filter(k=>k>=first);
@@ -1243,7 +1248,7 @@ function renderCombo(){
     const b=stacked($('#cSpendSvg'),ks,sp,f$,cur),avg2=b.full.reduce((x,o)=>x+o.v,0)/(b.full.length||1);
     $('#cSpendTxt').innerHTML=`Average <b>${money(avg2)}</b> a month together · trend <b style="color:${b.chg>0?'var(--bad)':'var(--ok)'}">${b.chg>0?'▲ up':'▼ down'} ${money(Math.abs(b.chg))}</b>`;
   }
-  drawGradePrices(cars);drawCityPrices(cars,'c');renderCost($('#cCostBox'),costOf(cars,per));stationList(rows.flatMap(r=>r.st.f.filter(x=>inP(x.date))),$('#cStList'));
+  drawGradePrices(cars);drawCityPrices(cars,'c');drawMpg(cars,per,'c');renderCost($('#cCostBox'),costOf(cars,per));stationList(rows.flatMap(r=>r.st.f.filter(x=>inP(x.date))),$('#cStList'));
   $('#comboShare').innerHTML=rows.map(r=>{const pct=T.miles?r.miles/T.miles*100:0;return `<div class="share"><span class="nm"><i class="dot" style="background:${esc(r.c.color)}"></i>${esc(r.c.name)}</span><span><b>${n0(r.miles)} mi</b></span><div class="bar"><i style="width:${pct.toFixed(1)}%;background:${esc(r.c.color)}"></i></div><span class="meta">${pct.toFixed(0)}% of miles · ${money(r.spent)} · ${r.mpg?r.mpg.toFixed(1)+' mpg':'—'} · ${n0(r.gal)} gal · ${r.n} fill-ups</span></div>`}).join('');
 }
 // Monthly average price paid per gallon, one line per fuel grade, last 36 months.
@@ -1300,7 +1305,7 @@ function drawCityPrices(cars,pre){
   else $('#'+pre+'CityTxt').innerHTML=`${GRADES[gk][0]} · <span class="mute">a comparison appears once you've filled up in two cities in the same month</span>`;
 }
 ['c','s'].forEach(pre=>$('#'+pre+'CityGr').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(b){ls.set(CITYG,b.dataset.g);render()}}));
-const ro2=new ResizeObserver(()=>{if(view==='combo')renderCombo()});['#cMilesSvg','#cSpendSvg','#cPriceSvg'].forEach(q=>ro2.observe($(q)));
+const ro2=new ResizeObserver(()=>{if(view==='combo')renderCombo()});['#cMilesSvg','#cSpendSvg','#cPriceSvg','#cMpgSvg'].forEach(q=>ro2.observe($(q)));
 if(ls.get(COMBO_ON)&&ls.get(COMBO_SEL)){combo=ls.get(COMBO_SEL);view='combo';document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-combo'))}
 // Save a copy of the app on the device so it opens with no signal (only on the real site, not in previews).
 if('serviceWorker' in navigator&&location.protocol==='https:'&&/github\.io$/.test(location.hostname)){try{navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{})}catch(e){}}
