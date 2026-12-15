@@ -799,7 +799,7 @@ function drawMpg(cars,per,pre){
   let g='';for(let v=lo;v<=hi+1e-9;v+=step)g+=`<line x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${l-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${+v.toFixed(1)}</text>`;
   if(epa)g+=`<line x1="${l}" x2="${W-r}" y1="${Y(epa)}" y2="${Y(epa)}" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="2 4"/><text x="${W-r}" y="${Y(epa)-5<t+12?Y(epa)+15:Y(epa)-5}" text-anchor="end" font-size="12" fill="var(--mute)">EPA ${n1(epa)}</text>`;
   const yrs=ks.length>24,every=Math.ceil(ks.length/(W<460?5:8));
-  const lab=ks.map((k,i)=>(yrs?(k.endsWith('-01')&&(+k.slice(0,4))%Math.max(1,Math.ceil(ks.length/12/(W<460?5:8)))===0):i%every===0)?`<text x="${X(i)}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--mute)">${yrs?k.slice(0,4):MN[+k.slice(5)-1]+(i===0||k.endsWith('-01')?' '+k.slice(2,4):'')}</text>`:'').join('');
+  const lab=yrs?yearLabels(ks,X,H):ks.map((k,i)=>i%every===0?`<text x="${X(i)}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--mute)">${MN[+k.slice(5)-1]+(i===0||k.endsWith('-01')?' '+k.slice(2,4):'')}</text>`:'').join('');
   const dense=ks.length>18;
   const body=lines.map(L=>{const col=one?'var(--blue2)':dispCol(L.c),tc=one?(L.fit&&L.fit.sl<0?'var(--bad)':'var(--ok)'):dispCol(L.c);
     const path=`<path d="${L.rl.map((p,j)=>(j?'L':'M')+X(p.i).toFixed(1)+' '+Y(p.v).toFixed(1)).join(' ')}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round"/>`;
@@ -819,8 +819,12 @@ function drawMpg(cars,per,pre){
 // ---- Shared chart helpers ----
 function perMonths(per,hasData){const L=per==='all'?lastMonths(400):lastMonths(perN(per));const i=L.findIndex(hasData);return i<0?[]:L.slice(i)}
 // x-axis labels: months for short spans, years for long ones
-function monthLabels(ks,X,W,H){const yrs=ks.length>30,ev=Math.ceil(ks.length/(W<460?(yrs?5*12:4):(yrs?8*12:7)));
-  return ks.map((k,i)=>{if(yrs){if(!k.endsWith('-01')||(+k.slice(0,4))%Math.max(1,Math.round(ev/12)))return '';return `<text x="${X(i)}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--mute)">${k.slice(0,4)}</text>`}
+// Long spans label each January as '19, '20…, skipping years when they'd be closer than ~34px apart.
+function yearLabels(ks,X,H){const per=Math.abs(X(Math.min(12,ks.length-1))-X(0))*(12/Math.max(1,Math.min(12,ks.length-1))),step=Math.max(1,Math.ceil(34/Math.max(1,per)));
+  return ks.map((k,i)=>k.endsWith('-01')&&(+k.slice(0,4))%step===0?`<text x="${X(i)}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--mute)">'${k.slice(2,4)}</text>`:'').join('')}
+function monthLabels(ks,X,W,H){const yrs=ks.length>30,ev=Math.ceil(ks.length/(W<460?4:7));
+  if(yrs)return yearLabels(ks,X,H);
+  return ks.map((k,i)=>{
     return i%ev===0?`<text x="${X(i)}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--mute)">${MN[+k.slice(5)-1]} ${k.slice(2,4)}</text>`:''}).join('')}
 const MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const ym=d=>d.getFullYear()+'-'+pad(d.getMonth()+1);
@@ -849,7 +853,7 @@ function drawMiles(st,per='12'){
   const X=i=>l+iw*(i+.5)/ks.length,Y=v=>t+ih*(1-v/hi),bw=Math.max(6,iw/ks.length*.62);
   let g='';for(let v=0;v<=hi;v+=step)g+=`<line x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${l-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${v>=1000?(v/1000)+'k':v}</text>`;
   const bars=ks.map((k,i)=>{const h=ih*vals[i]/hi,part=k===cur||partialY(k);return `<path d="M${X(i)-bw/2},${Y(0)} v${-Math.max(0,h-4)} q0,-4 4,-4 h${bw-8} q4,0 4,4 v${Math.max(0,h-4)} z" fill="var(--blue2)" opacity="${part?.4:1}"/><rect x="${X(i)-iw/ks.length/2}" y="${t}" width="${iw/ks.length}" height="${ih}" fill="transparent" data-tip="${yr?k:MN[+k.slice(5)-1]+' '+k.slice(0,4)}: ${n0(vals[i])} mi${part?' (so far)':''}"/>`}).join('');
-  const small=W<460,lab=ks.map((k,i)=>`<text x="${X(i)}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--mute)">${yr?(small?"'"+k.slice(2):k):small?MN[+k.slice(5)-1][0]:MN[+k.slice(5)-1]}</text>`).join('');
+  const small=W<460,lab=ks.map((k,i)=>`<text x="${X(i)}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--mute)">${yr?"'"+k.slice(2):small?MN[+k.slice(5)-1][0]:MN[+k.slice(5)-1]}</text>`).join('');
   // Trend over the complete months only; the current month is still filling in.
   const full=ks.map((k,i)=>({k,v:vals[i],i})).filter(o=>o.k!==cur&&!partialY(o.k)),fit=linfit(full.map(o=>o.v));
   const trend=full.length>2?`<line x1="${X(full[0].i)}" y1="${Y(fit.f(0))}" x2="${X(full[full.length-1].i)}" y2="${Y(fit.f(full.length-1))}" stroke="var(--ink)" stroke-width="2.5" stroke-dasharray="7 5" stroke-linecap="round" opacity=".7"/>`:'';
@@ -1337,7 +1341,7 @@ function stacked(svg,ks,series,fmt,curK){
     if(tot[i]>0&&iw/ks.length>=16)tops+=`<text stroke="var(--card)" stroke-width="3" paint-order="stroke" x="${X(i)}" y="${Y(tot[i])-4}" text-anchor="middle" font-size="${iw/ks.length<26?10:11}" font-weight="600" fill="var(--ink)" letter-spacing="-.2">${fmt(tot[i],'top')}</text>`;
     bars+=`<rect x="${X(i)-iw/ks.length/2}" y="${t}" width="${iw/ks.length}" height="${ih}" fill="transparent" data-tip="${k.length===4?k:MN[+k.slice(5)-1]+' '+k.slice(0,4)}: ${fmt(tot[i])}${part?' (so far)':''} · ${series.map((s,j)=>s.name+' '+fmt(s.v[i]||0)).join(' · ')}"/>`});
   const small=W<460,every=Math.ceil(ks.length/(small?6:12));
-  const lab=ks.map((k,i)=>i%every===0?`<text x="${X(i)}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--mute)">${k.length===4?(small&&ks.length>6?"'"+k.slice(2):k):ks.length>14?MN[+k.slice(5)-1]+' '+k.slice(2,4):(small?MN[+k.slice(5)-1][0]:MN[+k.slice(5)-1])}</text>`:'').join('');
+  const lab=ks.map((k,i)=>i%every===0?`<text x="${X(i)}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--mute)">${k.length===4?"'"+k.slice(2):ks.length>14?MN[+k.slice(5)-1]+' '+k.slice(2,4):(small?MN[+k.slice(5)-1][0]:MN[+k.slice(5)-1])}</text>`:'').join('');
   const full=ks.map((k,i)=>({k,v:tot[i],i})).filter(o=>o.k!==curK),fit=linfit(full.map(o=>o.v));
   const trend=full.length>2?`<line x1="${X(full[0].i)}" y1="${Y(fit.f(0))}" x2="${X(full[full.length-1].i)}" y2="${Y(fit.f(full.length-1))}" stroke="var(--ink)" stroke-width="2.5" stroke-dasharray="7 5" stroke-linecap="round" opacity=".7"/>`:'';
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g+bars+trend+tops+lab;
@@ -1393,7 +1397,8 @@ function drawGradePrices(cars,per){
   const X=i=>l+(W-l-r)*i/Math.max(1,ks.length-1),Y=v=>t+(H-t-b)*(1-(v-lo)/(hi-lo));
   let g='';for(let v=lo;v<=hi+1e-9;v+=step)g+=`<line x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${l-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">$${v.toFixed(2)}</text>`;
   const lab=monthLabels(ks,X,W,H);
-  const paths=lines.map(L=>`<path d="${L.pts.map((p,j)=>(j?'L':'M')+X(p.i).toFixed(1)+' '+Y(p.v).toFixed(1)).join(' ')}" fill="none" stroke="${GRADES[L.g][1]}" stroke-width="2.5" stroke-linejoin="round"/>`+(L.pts.length?`<circle cx="${X(L.pts.at(-1).i)}" cy="${Y(L.pts.at(-1).v)}" r="5" fill="${GRADES[L.g][1]}" stroke="var(--card)" stroke-width="2"/>`:'')).join('');
+  // A gap of more than 3 months with no fill-ups of that grade breaks the line instead of drawing across it.
+  const paths=lines.map(L=>`<path d="${L.pts.map((p,j)=>(j&&p.i-L.pts[j-1].i<=3?'L':'M')+X(p.i).toFixed(1)+' '+Y(p.v).toFixed(1)).join(' ')}" fill="none" stroke="${GRADES[L.g][1]}" stroke-width="2.5" stroke-linejoin="round"/>`+(L.pts.length?`<circle cx="${X(L.pts.at(-1).i)}" cy="${Y(L.pts.at(-1).v)}" r="5" fill="${GRADES[L.g][1]}" stroke="var(--card)" stroke-width="2"/>`:'')).join('');
   const hits=ks.map((k,i)=>`<rect x="${X(i)-(W-l-r)/ks.length/2}" y="${t}" width="${(W-l-r)/ks.length}" height="${H-t-b}" fill="transparent" data-tip="${MN[+k.slice(5)-1]} ${k.slice(0,4)}: ${lines.filter(L=>by[L.g][k]).map(L=>GRADES[L.g][0]+' $'+(by[L.g][k].c/by[L.g][k].g).toFixed(3)).join(' · ')}"/>`).join('');
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g+paths+hits+lab;
   $('#cLegend3').innerHTML=lines.map(L=>`<span><i style="background:${GRADES[L.g][1]}"></i> ${GRADES[L.g][0]} (${cars.filter(c=>stats(c).f.some(x=>(GRADES[x.grade]?x.grade:grade(c))===L.g)).map(c=>esc(shortLabel(c))).join(', ')})</span>`).join('');
