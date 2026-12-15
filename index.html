@@ -233,6 +233,7 @@ body.combo nav{display:none}body.ret nav{grid-template-columns:repeat(3,1fr)}bod
   <div class="card chart"><h2 id="mTitle">Monthly average MPG</h2><div class="bars" id="mBars"></div><div class="xl" id="mX"></div><p class="sm mute" id="mNote"></p></div>
   <div class="card chart"><h2>Recent fill-ups</h2><p class="sm" id="trendTxt" style="margin:-6px 0 4px;font-weight:600"></p><svg class="line" id="lineSvg" role="img" aria-label="MPG of recent fill-ups"></svg></div>
   <div class="card chart"><h2 id="milesTitle">Miles per month</h2><p class="sm" id="milesTxt" style="margin:-6px 0 4px"></p><svg class="line" id="milesSvg" role="img" aria-label="Miles driven per month, last 12 months"></svg></div>
+  <div class="card chart"><h2>MPG by fuel brand</h2><p class="sm mute" style="margin:-6px 0 4px">Each full tank counts toward the brand you filled up with the time before, since that's the fuel it burned.</p><div class="stlist" id="brandList"></div></div>
   <div class="card chart"><h2>Cost of ownership</h2><div id="costBox"></div></div>
   <div class="card chart"><h2>Gas stations</h2><p class="sm mute" style="margin:-6px 0 4px">Most visited in this period, with the average price you paid there.</p><div class="stlist" id="stList"></div></div>
   <div class="card chart"><h2>Gas price per gallon</h2><p class="sm" id="priceTxt" style="margin:-6px 0 4px"></p><svg class="line" id="priceSvg" role="img" aria-label="Average price per gallon by month"></svg></div>
@@ -450,13 +451,16 @@ addEventListener('online',flush);addEventListener('focus',()=>{if(syncState==='o
 const car=()=>S.cars.find(c=>c.id===S.cur)||S.cars[0];
 
 // ---- Calculations ----
+const lc=v=>String(v||'').trim().toLowerCase();
 function fills(c){
   const f=S.fuel.filter(x=>x.car===c.id&&x.kind==='fuel').sort((a,b)=>a.date.localeCompare(b.date)||a.t-b.t);
-  let am=0,ag=0;
+  let am=0,ag=0,inTank=null; // inTank: brand of the fuel in the tank, or '*' when brands were mixed
   for(const x of f){
-    if(x.missed){x.mpg=null;am=0;ag=0;continue}
-    if(x.partial){am+=x.miles;ag+=x.gal;x.mpg=null;continue}
+    const br=lc(x.brand);
+    if(x.missed){x.mpg=null;x.burn=null;am=0;ag=0;inTank=br||null;continue}
+    if(x.partial){am+=x.miles;ag+=x.gal;x.mpg=null;x.burn=null;if(inTank!==br)inTank='*';continue}
     x.mm=x.miles+am;x.mg=x.gal+ag;x.mpg=x.mm/x.mg;am=0;ag=0;
+    x.burn=inTank&&inTank!=='*'?inTank:null;inTank=br||null;
   }
   return f;
 }
@@ -608,6 +612,19 @@ function stationList(fills,el){
   const list=Object.values(by).sort((a,b)=>b.n-a.n).slice(0,8),un=fills.filter(x=>!(x.station||x.brand||x.stationAddr)).length;
   el.innerHTML=list.length?list.map(o=>`<div><span><b style="font-family:inherit;font-size:16px">${esc(o.name)}</b>${o.addr?`<br><span class="sm mute">${esc(o.addr)}</span>`:''}</span><b>$${(o.c/o.g).toFixed(3)}</b><span class="sm mute">${o.n} fill-up${o.n>1?'s':''} · last ${fd(o.last)}</span><span class="sm mute" style="text-align:right">avg / gal</span></div>`).join('')+(un?`<p class="sm mute" style="margin:8px 0 0">${un} fill-up${un>1?'s':''} without a station.</p>`:''):'<p class="sm mute">No stations recorded in this period yet.</p>';
 }
+// MPG for each fuel brand in the period, compared with the car's average over the same tanks.
+function brandList(st,el){
+  const by={},nm={};for(const x of st.m){if(!x.burn)continue;const o=by[x.burn]=by[x.burn]||{mm:0,mg:0,n:0};o.mm+=x.mm;o.mg+=x.mg;o.n++}
+  for(const x of st.f)if(x.brand&&!nm[lc(x.brand)])nm[lc(x.brand)]=x.brand.trim();
+  for(const x of S.fuel)if(x.brand&&!nm[lc(x.brand)])nm[lc(x.brand)]=x.brand.trim();
+  const T=Object.values(by).reduce((a,o)=>({mm:a.mm+o.mm,mg:a.mg+o.mg}),{mm:0,mg:0}),avg=T.mg?T.mm/T.mg:null;
+  const price={};for(const x of st.f){const k=lc(x.brand);if(!k)continue;const p=price[k]=price[k]||{g:0,c:0};p.g+=x.gal;p.c+=x.gal*x.price}
+  const list=Object.entries(by).map(([k,o])=>({k,name:nm[k]||k,mpg:o.mm/o.mg,n:o.n})).sort((a,b)=>b.n-a.n);
+  if(!list.length){el.innerHTML='<p class="sm mute">No fuel brands recorded for this period yet.</p>';return}
+  el.innerHTML=list.map(o=>{const d=avg&&list.length>1?(o.mpg/avg-1)*100:null,few=o.n<3;
+    return `<div><span><b style="font-family:inherit;font-size:16px">${esc(o.name)}</b><br><span class="sm mute">${o.n} tank${o.n>1?'s':''}${few?' · too few to judge':''}${price[o.k]?` · $${(price[o.k].c/price[o.k].g).toFixed(3)}/gal`:''}</span></span><b>${o.mpg.toFixed(1)} <span class="sm mute" style="font-family:inherit;font-weight:500">mpg</span></b><span></span><span class="sm" style="text-align:right;color:${d==null||few||Math.abs(d)<1?'var(--mute)':d>0?'var(--ok)':'var(--bad)'}">${d==null?'':(d>=0?'+':'−')+Math.abs(d).toFixed(1)+'% vs avg'}</span></div>`}).join('')
+    +(list.length>1?'<p class="sm mute" style="margin:8px 0 0">Weather, trips and city driving move MPG more than brand does, so differences under a few percent are noise until there are many tanks.</p>':'');
+}
 // ---- Car photo (kept privately in the sheet's Photos tab, cached on the phone) ----
 const PHK='maslingarage.photo.';
 const photoData=c=>{const p=ls.get(PHK+c.id);return c.photo&&p&&p.v===c.photo?p.data:null};
@@ -693,7 +710,7 @@ function renderStats(c,stAll){
   const mn=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   $('#mX').innerHTML=ks.map(k=>`<span>${yr?"'"+k.slice(2):mn[+k.slice(5)-1].slice(0,3)}</span>`).join('');
   $('#mNote').textContent='';$('#mTitle').textContent=yr?'Average MPG by year':'Monthly average MPG';
-  drawLine(stAll);drawMiles(stAll,per);drawPrice(stAll,per);stationList(st.f,$('#stList'));
+  drawLine(stAll);drawMiles(stAll,per);drawPrice(stAll,per);stationList(st.f,$('#stList'));brandList(st,$('#brandList'));
 }
 let lineData=[];
 function drawLine(st){
@@ -859,14 +876,13 @@ async function placeFor(lat,lon){
 }
 // Fuel brand learned from earlier fill-ups at the same station (e.g. Bigs sells Valero). A brand typed for a
 // fill-up wins over the map. Same name + street first; then the name alone, if every earlier fill-up agrees.
-const lc=v=>String(v||'').trim().toLowerCase();
 function learnedBrand(name,addr,skip){
   if(!name)return '';const hit=S.fuel.filter(f=>f!==skip&&f.brand&&lc(f.station)===lc(name)&&lc(f.brand)!==lc(name)).sort((a,b)=>(b.date+(b.t||'')).localeCompare(a.date+(a.t||'')));
   const here=hit.find(f=>lc(f.stationAddr)===lc(addr));if(here)return here.brand;
   const set=new Set(hit.map(f=>lc(f.brand)));return set.size===1?hit[0].brand:'';
 }
-// "Bigs · Valero" when the store and the fuel brand differ; otherwise just the one name.
-const stLabel=(name,brand)=>{name=name||'';brand=brand||'';return name&&brand&&lc(name)!==lc(brand)?name+' · '+brand:(name||brand)};
+// Fuel brand when known (Valero), otherwise the store name (Big's).
+const stLabel=(name,brand)=>String(brand||name||'').trim();
 function applyPlace(x,c,area){
   x.station=c?.name||'';x.stationAddr=c?.addr||area?.street||'';x.brand=c?((c.typed&&c.brand)||learnedBrand(c.name,x.stationAddr,x)||c.brand||(c.typed?c.name:'')):'';
   if(area){x.areaCity=area.city;x.areaState=area.state;x.areaZip=area.zip}
@@ -887,7 +903,7 @@ function stationForFill(x,head,undo){
 }
 function setStation(x,c,area){applyPlace(x,c,area);save();render()}
 function stationPicker(x,cands,area){
-  sheet(hd('Gas station')+`<div class="slist">${cands.map((c,i)=>`<button type="button" data-i="${i}" class="${x.station===c.name&&x.stationAddr===c.addr?'on':''}"><span><b>${esc(stLabel(c.name,learnedBrand(c.name,c.addr,x)||c.brand))}</b><br><span class="sm mute">${esc(c.addr||'')}</span></span><span class="sm mute">${c.dist<1000?Math.round(c.dist*3.281)+' ft':(c.dist/1609).toFixed(1)+' mi'}</span></button>`).join('')}</div>
+  sheet(hd('Gas station')+`<div class="slist">${cands.map((c,i)=>`<button type="button" data-i="${i}" class="${x.station===c.name&&x.stationAddr===c.addr?'on':''}">${(()=>{const br=learnedBrand(c.name,c.addr,x)||c.brand;return `<span><b>${esc(stLabel(c.name,br))}</b><br><span class="sm mute">${esc([br&&lc(br)!==lc(c.name)?c.name:'',c.addr].filter(Boolean).join(' · '))}</span></span>`})()}<span class="sm mute">${c.dist<1000?Math.round(c.dist*3.281)+' ft':(c.dist/1609).toFixed(1)+' mi'}</span></button>`).join('')}</div>
   <form id="stF"><label>Or type the station<input id="stN" placeholder="Buc-ee’s, H-E-B, Shell…"></label><label>Fuel brand${x.station?` at ${esc(x.station)}`:''}<input id="stB" value="${esc(x.brand&&lc(x.brand)!==lc(x.station)?x.brand:'')}" placeholder="Valero, Shell, Exxon…"></label><p class="sm mute" style="margin:-4px 0 8px">The fuel brand is remembered for this station next time.</p><div class="acts"><button type="button" class="btn" id="stNone">No station</button><button class="btn pri">Save</button></div></form>`);
 
   const brandIn=()=>$('#stB').value.trim();
