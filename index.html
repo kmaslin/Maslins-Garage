@@ -116,7 +116,7 @@ header h1 img{height:44px;width:auto;display:block}
 .save:disabled{opacity:.35}
 .more{flex:none}.more summary{color:var(--mute);font-size:13px;padding:2px;cursor:pointer}
 .opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding-top:6px}
-.opts input,.opts select{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px;min-height:44px}
+.opts label{min-width:0}.opts input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;text-align:left}.opts input[type=date]::-webkit-date-and-time-value{text-align:left}.opts label:has(#iNote){grid-column:1/-1}.opts input,.opts select{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px;min-height:44px}
 .chk{display:flex;align-items:center;gap:8px;font-size:15px;min-height:44px}
 .chk input{width:22px;height:22px;min-height:0}
 .due{display:grid;gap:0;margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
@@ -551,8 +551,7 @@ function renderFill(c,st){
   const mode=c.mode||'odo';
   $('#milesLbl').textContent=mode==='trip'?'Trip miles':'Odometer';
   $('#modeBtn').textContent=mode==='trip'?'use odo':'use trip';
-  $('#odoPre').style.display=mode==='trip'?'none':'';
-  $('#iMiles').placeholder=mode==='trip'?'0':String(Math.round(st.odo)).slice(-3);
+  $('#iMiles').placeholder=mode==='trip'?'0':'– – –';odoPre();
   $('#iMiles').inputMode=mode==='trip'?'decimal':'numeric';
   if(!fillGrade||fillGradeCar!==c.id){fillGrade=grade(c);fillGradeCar=c.id}
 
@@ -883,6 +882,14 @@ function renderSvc(c,st){
 }
 
 // Odometer: accept the last few digits and infer the rest from the current reading
+// The digits in front of the odometer box: the part of the reading the app fills in for you
+// (e.g. "80," when you type the last 3 digits of 80,412). Hidden in trip mode or when a full reading is typed.
+function odoPre(){const c=car(),el=$('#odoPre');if(!c||!el)return;const mode=c.mode||'odo',odo=stats(c).odo,raw=$('#iMiles').value.replace(/\D/g,'');
+  if(mode==='trip'||odo<1000){el.style.display='none';return}
+  const o=raw?inferOdo(raw,odo):null;if(o&&!o.short){el.style.display='none';return}
+  const full=o?String(o.full):String(Math.floor(odo)),n=raw?raw.length:3,lead=full.slice(0,full.length-n);
+  let f=Number(full).toLocaleString('en-US'),k=n;while(k>0&&f){if(/\d/.test(f.at(-1)))k--;f=f.slice(0,-1)}
+  el.textContent=f;el.style.display=''}
 function inferOdo(raw,odo){
   const d=String(raw||'').replace(/\D/g,'');if(!d)return null;
   const v=+d,D=String(Math.floor(odo)).length;
@@ -998,7 +1005,7 @@ function cashFormat(el,places,e){
 for(const k in PF){const el=$(PF[k]);el.inputMode='numeric';
   el.addEventListener('input',e=>{cashFormat(el,PLACES[k],e);pump(k)});
   el.addEventListener('focus',()=>{el.dataset.raw='';el.dataset.prev=el.value.replace(/\D/g,'').replace(/^0+/,'')});}
-$('#iMiles').addEventListener('input',live);
+$('#iMiles').addEventListener('input',()=>{odoPre();live()});
 document.addEventListener('focusin',e=>{if(e.target.closest&&e.target.closest('.win'))e.target.select?.()});
 ['#iPartial','#iMissed'].forEach(s=>$(s).addEventListener('change',live));
 $('#iCity').addEventListener('change',e=>e.target.dataset.touched=1);
