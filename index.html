@@ -802,14 +802,14 @@ function drawMpg(cars,per,pre){
     const tr=L.fit?`<line x1="${X(L.fit.i0)}" y1="${Y(L.fit.f(L.fit.i0))}" x2="${X(L.fit.i1)}" y2="${Y(L.fit.f(L.fit.i1))}" stroke="${tc}" stroke-width="2.5" stroke-dasharray="7 5" stroke-linecap="round"/>`:'';
     return path+dots+tr}).join('');
   const cw=(W-l-r)/(ks.length-1||1),hits=ks.map((k,i)=>{const v=lines.filter(L=>L.c&&ser.find(o=>o.c===L.c).by[k]);if(!v.length)return '';
-    return `<rect x="${X(i)-cw/2}" y="${t}" width="${cw}" height="${H-t-b}" fill="transparent" data-tip="${MN[+k.slice(5)-1]} ${k.slice(0,4)}: ${esc(v.map(L=>(one?'':L.c.name+' ')+(ser.find(o=>o.c===L.c).by[k].m/ser.find(o=>o.c===L.c).by[k].g).toFixed(1)+' mpg').join(' · '))}"/>`}).join('');
+    return `<rect x="${X(i)-cw/2}" y="${t}" width="${cw}" height="${H-t-b}" fill="transparent" data-tip="${MN[+k.slice(5)-1]} ${k.slice(0,4)}: ${esc(v.map(L=>(one?'':shortLabel(L.c)+' ')+(ser.find(o=>o.c===L.c).by[k].m/ser.find(o=>o.c===L.c).by[k].g).toFixed(1)+' mpg').join(' · '))}"/>`}).join('');
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g+body+hits+lab;
   const span=ks.length>24?'per year':`over ${ks.length} months`,chg=L=>L.fit?L.fit.sl*(ks.length>24?12:ks.length-1):null;
   if(one){const L=lines[0],d=chg(L);txt.style.color=d==null?'':d>=0?'var(--ok)':'var(--bad)';
     txt.textContent=d==null?'Trend appears after 3 months with full tanks.':`${d>=0?'▲ Improving':'▼ Getting worse'} · ${d>=0?'+':'−'}${Math.abs(d).toFixed(1)} mpg ${span}`;
     leg.innerHTML=`<span>— 3-month average</span><span>● single months</span><span>– – trend</span>`+(epa?`<span>· · · EPA ${n1(epa)}${cars[0].epaCity&&cars[0].epaHwy?` at ${Math.round(periodStats(cars[0],stats(cars[0]),per).city)}% city`:''}</span>`:'')}
-  else{txt.style.color='';txt.innerHTML=lines.map(L=>{const d=chg(L);return `${esc(L.c.name)} ${d==null?'<span class="mute">—</span>':`<span style="color:${d>=0?'var(--ok)':'var(--bad)'}">${d>=0?'▲ +':'▼ −'}${Math.abs(d).toFixed(1)}</span>`}`}).join(' · ')+` <span class="mute" style="font-weight:500">mpg ${span}</span>`;
-    leg.innerHTML=lines.map(L=>`<span><i style="background:${esc(dispCol(L.c))}"></i> ${esc(L.c.name)}</span>`).join('')+'<span>— 3-month average · – – trend</span>'}
+  else{txt.style.color='';txt.innerHTML=lines.map(L=>{const d=chg(L);return `${esc(shortLabel(L.c))} ${d==null?'<span class="mute">—</span>':`<span style="color:${d>=0?'var(--ok)':'var(--bad)'}">${d>=0?'▲ +':'▼ −'}${Math.abs(d).toFixed(1)}</span>`}`}).join(' · ')+` <span class="mute" style="font-weight:500">mpg ${span}</span>`;
+    leg.innerHTML=lines.map(L=>`<span><i style="background:${esc(dispCol(L.c))}"></i> ${esc(shortLabel(L.c))}</span>`).join('')+'<span>— 3-month average · – – trend</span>'}
 }
 // ---- Shared chart helpers ----
 function perMonths(per,hasData){const L=per==='all'?lastMonths(400):lastMonths(perN(per));const i=L.findIndex(hasData);return i<0?[]:L.slice(i)}
@@ -1305,7 +1305,7 @@ const retired=c=>c&&c.status==='retired';
 const comboCars=()=>S.cars.filter(c=>(combo||[]).includes(c.id));
 function comboPicker(){
   const sel=new Set(ls.get(COMBO_SEL)||S.cars.map(c=>c.id));
-  sheet(hd('Combine cars')+`<form id="kF" class="pick"><h3>Pick any cars<span><button type="button" data-all="1">All</button><button type="button" data-all="0">None</button></span></h3>${[['Owned vehicles',S.cars.filter(c=>!retired(c))],['Retired vehicles',S.cars.filter(retired)]].filter(g=>g[1].length).map(([t,cs])=>`<p class="sm mute" style="margin:12px 0 0;font-weight:600">${t}</p>`+cs.map(c=>`<label class="row2"><input type="checkbox" value="${esc(c.id)}" ${sel.has(c.id)?'checked':''}><span class="dot" style="background:${esc(c.color)}"></span>${esc(c.name)} <span class="sm mute">${c.year} ${esc(c.make)} ${esc(c.model)} · ${GRADES[grade(c)][0]}</span></label>`).join('')).join('')}<div class="acts"><button class="btn pri">Show combined stats</button></div><p class="sm" id="kMsg"></p></form>`);
+  sheet(hd('Combine cars')+`<form id="kF" class="pick"><h3>Pick any cars<span><button type="button" data-all="1">All</button><button type="button" data-all="0">None</button></span></h3>${[['Owned vehicles',S.cars.filter(c=>!retired(c))],['Retired vehicles',S.cars.filter(retired)]].filter(g=>g[1].length).map(([t,cs])=>`<p class="sm mute" style="margin:12px 0 0;font-weight:600">${t}</p>`+cs.map(c=>`<label class="row2"><input type="checkbox" value="${esc(c.id)}" ${sel.has(c.id)?'checked':''}><span class="dot" style="background:${esc(c.color)}"></span>${esc(shortLabel(c))} <span class="mute">${esc(c.name)}</span> <span class="sm mute">${c.year} ${esc(c.make)} ${esc(c.model)} · ${GRADES[grade(c)][0]}</span></label>`).join('')).join('')}<div class="acts"><button class="btn pri">Show combined stats</button></div><p class="sm" id="kMsg"></p></form>`);
   $('#kF').addEventListener('click',e=>{const h=e.target.closest('[data-all]');if(h)$('#kF').querySelectorAll('input').forEach(i=>i.checked=h.dataset.all==='1')});
   $('#kF').addEventListener('submit',e=>{e.preventDefault();const ids=[...$('#kF').querySelectorAll('input:checked')].map(i=>i.value);if(ids.length<1){$('#kMsg').textContent='Pick at least one car.';return}
     combo=ids;ls.set(COMBO_SEL,ids);ls.set(COMBO_ON,true);close();go('combo')});
@@ -1343,8 +1343,8 @@ function renderCombo(){
   const cars=comboCars();if(!cars.length){combo=null;go('fill');return}
   const per=curPer();for(const b of $('#periodSeg').children)b.classList.toggle('on',b.dataset.p===per);
   const cur=ym(pd(today())),y=today().slice(0,4);
-  $('#comboTitle').textContent=cars.length<=3?cars.map(c=>c.name).join(' + '):`${cars.length} cars combined`;
-  $('#comboCars').innerHTML=cars.map(c=>`<span><i style="background:${esc(dispCol(c))}"></i>${esc(c.name)}</span>`).join('');
+  $('#comboTitle').textContent=cars.length<=3?cars.map(shortLabel).join(' + '):`${cars.length} cars combined`;
+  $('#comboCars').innerHTML=cars.map(c=>`<span><i style="background:${esc(dispCol(c))}"></i>${esc(shortLabel(c))}</span>`).join('');
   const inP=d=>inPer(d,per);
   const rowsAll=cars.map(c=>{const st=stats(c),f=st.f.filter(x=>inP(x.date)),mb=milesByMonth(st);
     const miles=milesBetween(st,perStart(per),today()),gal=f.reduce((a,x)=>a+x.gal,0),spent=f.reduce((a,x)=>a+x.gal*x.price,0);
@@ -1361,9 +1361,9 @@ function renderCombo(){
   const first=rows.flatMap(r=>[r.c.since||'',r.st.f[0]?.date||'']).filter(Boolean).sort()[0]||today();
   let ks=yrs?Array.from({length:+y-+first.slice(0,4)+1},(_,i)=>String(+first.slice(0,4)+i)):lastMonths(perN(per)).filter(k=>k>=first.slice(0,7));
   const agg=o=>{const by={};for(const k in o)by[k.slice(0,kl)]=(by[k.slice(0,kl)]||0)+o[k];return by};
-  const sm=rows.map(r=>{const by=agg(r.mb);return {name:r.c.name,color:dispCol(r.c),v:ks.map(k=>by[k]||0)}});
-  const sp=rows.map(r=>{const by={};for(const x of r.st.f)by[x.date.slice(0,kl)]=(by[x.date.slice(0,kl)]||0)+x.gal*x.price;return {name:r.c.name,color:dispCol(r.c),v:ks.map(k=>by[k]||0)}});
-  const leg=rows.map(r=>`<span><i style="background:${esc(dispCol(r.c))}"></i> ${esc(r.c.name)}</span>`).join('')+`<span>– – trend (full ${yrs?'years':'months'})</span>`;
+  const sm=rows.map(r=>{const by=agg(r.mb);return {name:shortLabel(r.c),color:dispCol(r.c),v:ks.map(k=>by[k]||0)}});
+  const sp=rows.map(r=>{const by={};for(const x of r.st.f)by[x.date.slice(0,kl)]=(by[x.date.slice(0,kl)]||0)+x.gal*x.price;return {name:shortLabel(r.c),color:dispCol(r.c),v:ks.map(k=>by[k]||0)}});
+  const leg=rows.map(r=>`<span><i style="background:${esc(dispCol(r.c))}"></i> ${esc(shortLabel(r.c))}</span>`).join('')+`<span>– – trend (full ${yrs?'years':'months'})</span>`;
   $('#cLegend1').innerHTML=leg;$('#cLegend2').innerHTML=leg;
   const fm=(v,ax)=>ax==='top'?(v>=1000?(v/1000).toFixed(1)+'k':n0(v)):ax&&v>=1000?(v/1000)+'k':n0(v)+(ax?'':' mi'),f$=(v,ax)=>ax==='top'?'$'+n0(v):ax?'$'+n0(v):money(v);
   $('#cMilesSvg').closest('.card').querySelector('h2').textContent=yrs?'Miles per year':'Miles per month';$('#cSpendSvg').closest('.card').querySelector('h2').textContent=yrs?'Fuel spend per year':'Fuel spend per month';
@@ -1374,7 +1374,7 @@ function renderCombo(){
     $('#cSpendTxt').innerHTML=`Average <b>${money(avg2)}</b> a ${yrs?'year':'month'} together · trend <b style="color:${b.chg>0?'var(--bad)':'var(--ok)'}">${b.chg>0?'▲ up':'▼ down'} ${money(Math.abs(b.chg))}</b>`;
   }
   const act=rows.map(r=>r.c);drawGradePrices(act,per);drawCityPrices(act,'c',per);drawMpg(act,per,'c');renderCost($('#cCostBox'),K,true);stationList(rows.flatMap(r=>r.st.f.filter(x=>inP(x.date))),$('#cStList'));
-  $('#comboShare').innerHTML=rows.map(r=>{const pct=T.miles?r.miles/T.miles*100:0;return `<div class="share"><span class="nm"><i class="dot" style="background:${esc(dispCol(r.c))}"></i>${esc(r.c.name)}</span><span><b>${n0(r.miles)} mi</b></span><div class="bar"><i style="width:${pct.toFixed(1)}%;background:${esc(dispCol(r.c))}"></i></div><span class="meta">${pct.toFixed(0)}% of miles · ${money(r.spent)} · ${r.mpg?r.mpg.toFixed(1)+' mpg':'—'} · ${n0(r.gal)} gal · ${r.n} fill-ups</span></div>`}).join('')+(idle.length?`<p class="sm mute" style="margin:8px 0 0">${idle.map(r=>esc(r.c.name)).join(', ')} not shown: no driving in this period.</p>`:'');
+  $('#comboShare').innerHTML=rows.map(r=>{const pct=T.miles?r.miles/T.miles*100:0;return `<div class="share"><span class="nm"><i class="dot" style="background:${esc(dispCol(r.c))}"></i>${esc(shortLabel(r.c))}</span><span><b>${n0(r.miles)} mi</b></span><div class="bar"><i style="width:${pct.toFixed(1)}%;background:${esc(dispCol(r.c))}"></i></div><span class="meta">${pct.toFixed(0)}% of miles · ${money(r.spent)} · ${r.mpg?r.mpg.toFixed(1)+' mpg':'—'} · ${n0(r.gal)} gal · ${r.n} fill-ups</span></div>`}).join('')+(idle.length?`<p class="sm mute" style="margin:8px 0 0">${idle.map(r=>esc(shortLabel(r.c))).join(', ')} not shown: no driving in this period.</p>`:'');
 }
 // Monthly average price paid per gallon, one line per fuel grade, last 36 months.
 function drawGradePrices(cars,per){
@@ -1391,7 +1391,7 @@ function drawGradePrices(cars,per){
   const paths=lines.map(L=>`<path d="${L.pts.map((p,j)=>(j?'L':'M')+X(p.i).toFixed(1)+' '+Y(p.v).toFixed(1)).join(' ')}" fill="none" stroke="${GRADES[L.g][1]}" stroke-width="2.5" stroke-linejoin="round"/>`+(L.pts.length?`<circle cx="${X(L.pts.at(-1).i)}" cy="${Y(L.pts.at(-1).v)}" r="5" fill="${GRADES[L.g][1]}" stroke="var(--card)" stroke-width="2"/>`:'')).join('');
   const hits=ks.map((k,i)=>`<rect x="${X(i)-(W-l-r)/ks.length/2}" y="${t}" width="${(W-l-r)/ks.length}" height="${H-t-b}" fill="transparent" data-tip="${MN[+k.slice(5)-1]} ${k.slice(0,4)}: ${lines.filter(L=>by[L.g][k]).map(L=>GRADES[L.g][0]+' $'+(by[L.g][k].c/by[L.g][k].g).toFixed(3)).join(' · ')}"/>`).join('');
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g+paths+hits+lab;
-  $('#cLegend3').innerHTML=lines.map(L=>`<span><i style="background:${GRADES[L.g][1]}"></i> ${GRADES[L.g][0]} (${cars.filter(c=>stats(c).f.some(x=>(GRADES[x.grade]?x.grade:grade(c))===L.g)).map(c=>esc(c.name)).join(', ')})</span>`).join('');
+  $('#cLegend3').innerHTML=lines.map(L=>`<span><i style="background:${GRADES[L.g][1]}"></i> ${GRADES[L.g][0]} (${cars.filter(c=>stats(c).f.some(x=>(GRADES[x.grade]?x.grade:grade(c))===L.g)).map(c=>esc(shortLabel(c))).join(', ')})</span>`).join('');
   // Price gap between the two grades over the months where both were bought.
   const pr=by.premium,rg=by.regular,both=pr&&rg?ks.filter(k=>pr[k]&&rg[k]):[];
   const gap=both.length?both.reduce((a,k)=>a+pr[k].c/pr[k].g-rg[k].c/rg[k].g,0)/both.length:null;
