@@ -183,7 +183,7 @@ h2{font-size:24px;margin:0 0 10px}
 .xl{display:flex;gap:2px;font-size:12px;color:var(--mute)}.xl span{flex:1;text-align:center;white-space:nowrap;overflow:hidden}
 svg.line{width:100%;height:200px;display:block}
 .tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);padding:6px 10px;border-radius:8px;font-size:13px;display:none;z-index:9}
-.figs .split{padding:0;border-top:0}.ytbl{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}.ytbl th{font-size:12px;color:var(--mute);font-weight:600;text-align:right;padding:4px 4px 6px}.ytbl td{text-align:right;padding:8px 2px;border-top:1px solid var(--line);white-space:nowrap}.ytbl th:first-child,.ytbl td:first-child{text-align:left}.split i{display:block}.split{display:flex;height:14px;border-radius:7px;overflow:hidden;gap:2px;margin:8px 0 4px}
+.figs .split{padding:0;border-top:0}.sheet .photoBtn,.photoBtn{margin-top:6px;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:600;color:var(--ink);font-family:inherit}.photoBtn[hidden]{display:none}.ytbl{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}.ytbl th{font-size:12px;color:var(--mute);font-weight:600;text-align:right;padding:4px 4px 6px}.ytbl td{text-align:right;padding:8px 2px;border-top:1px solid var(--line);white-space:nowrap}.ytbl th:first-child,.ytbl td:first-child{text-align:left}.split i{display:block}.split{display:flex;height:14px;border-radius:7px;overflow:hidden;gap:2px;margin:8px 0 4px}
 </style>
 <style>
 body.combo nav{display:none}body.ret nav{grid-template-columns:repeat(3,1fr)}body.ret nav [data-v=fill]{display:none}body.combo{padding-bottom:24px}
@@ -670,7 +670,7 @@ document.addEventListener('click',e=>{if(e.target.closest('#editCar'))editCar(ca
 function editCar(c){
   const st=stats(c);let newPhoto=null,removePhoto=false;
   sheet(hd('Edit '+esc(c.name))+`<form id="ecF"><label>Photo</label><div class="photoPrev" id="ecPrev" style="${photoData(c)?`background-image:url('${photoData(c)}')`:''}">${photoData(c)?'':'No photo'}</div>
-  <div class="row"><label class="btn" style="text-align:center;margin-top:6px">Choose photo<input type="file" id="ecFile" accept="image/*" style="display:none"></label><button type="button" class="btn" id="ecRm" style="margin-top:6px">Remove photo</button></div>
+  <div class="row"><label class="btn photoBtn">${photoData(c)?'Change photo':'Choose photo'}<input type="file" id="ecFile" accept="image/*" style="display:none"></label><button type="button" class="btn photoBtn" id="ecRm" ${photoData(c)?'':'hidden'}>Remove photo</button></div>
   <label>Nickname<input id="ecN" value="${esc(c.name)}" required></label>
   <div class="row"><label>Year<input id="ecY" inputmode="numeric" value="${esc(c.year||'')}"></label><label>Make<input id="ecMk" value="${esc(c.make||'')}"></label></div>
   <label>Model<input id="ecMd" value="${esc(c.model||'')}"></label>
@@ -679,8 +679,8 @@ function editCar(c){
   <div class="row"><label>EPA combined mpg<input id="ecE" inputmode="decimal" value="${esc(c.epa||'')}" placeholder="e.g. 26"></label><label>Status<select id="ecS"><option value="owned">Owned</option><option value="retired" ${retired(c)?'selected':''}>Retired</option></select></label></div>
   <label>Current odometer<input id="ecO" inputmode="numeric" value="${Math.round(st.odo)}"></label>
   <div class="acts"><button type="button" class="btn" id="ecX">Cancel</button><button class="btn pri">Save</button></div><p class="sm" id="ecMsg"></p></form>`);
-  $('#ecFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{newPhoto=await shrinkImage(f);removePhoto=false;$('#ecPrev').style.backgroundImage=`url('${newPhoto}')`;$('#ecPrev').textContent=''}catch(x){$('#ecMsg').textContent='Couldn’t read that image.'}});
-  $('#ecRm').addEventListener('click',()=>{newPhoto=null;removePhoto=true;$('#ecPrev').style.backgroundImage='';$('#ecPrev').textContent='No photo'});
+  $('#ecFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{newPhoto=await shrinkImage(f);removePhoto=false;$('#ecPrev').style.backgroundImage=`url('${newPhoto}')`;$('#ecPrev').textContent='';$('#ecRm').hidden=false}catch(x){$('#ecMsg').textContent='Couldn’t read that image.'}});
+  $('#ecRm').addEventListener('click',()=>{newPhoto=null;removePhoto=true;$('#ecPrev').style.backgroundImage='';$('#ecPrev').textContent='No photo';$('#ecRm').hidden=true});
   $('#ecX').addEventListener('click',close);
   $('#ecF').addEventListener('submit',async e=>{e.preventDefault();
     if(newPhoto){$('#ecMsg').textContent='Uploading photo…';const v=Date.now().toString(36);
