@@ -235,7 +235,7 @@ body.combo nav{display:none}body.ret nav{grid-template-columns:repeat(3,1fr)}bod
   <div class="card chart"><h2 id="milesTitle">Miles per month</h2><p class="sm" id="milesTxt" style="margin:-6px 0 4px"></p><svg class="line" id="milesSvg" role="img" aria-label="Miles driven per month, last 12 months"></svg></div>
   <div class="card chart"><h2>MPG by fuel brand</h2><p class="sm mute" style="margin:-6px 0 4px">Each full tank counts toward the brand you filled up with the time before, since that's the fuel it burned.</p><div class="stlist" id="brandList"></div></div>
   <div class="card chart"><h2>Cost of ownership</h2><div id="costBox"></div></div>
-  <div class="card chart"><h2>Gas stations</h2><p class="sm mute" style="margin:-6px 0 4px">Most visited in this period, with the average price you paid there.</p><div class="stlist" id="stList"></div></div>
+  <div class="card chart"><h2>Gas stations</h2><p class="sm mute" style="margin:-6px 0 4px">Most visited in this period.</p><div class="stlist" id="stList"></div></div>
   <div class="card chart"><h2>Gas price per gallon</h2><p class="sm" id="priceTxt" style="margin:-6px 0 4px"></p><svg class="line" id="priceSvg" role="img" aria-label="Average price per gallon by month"></svg></div>
 </div></section>
 
@@ -610,7 +610,7 @@ function stationList(fills,el){
   const by={};for(const x of fills){const k=(x.station||x.brand||(x.stationAddr?'Unnamed station':'')).trim();if(!k)continue;const key=k+'|'+(x.stationAddr||'')+'|'+(x.areaCity||'');
     const o=by[key]=by[key]||{name:x.station?stLabel(x.station,learnedBrand(x.station,x.stationAddr)||x.brand):k,addr:[x.stationAddr,areaTxt(x)].filter(Boolean).join(', '),n:0,g:0,c:0,last:''};o.n++;o.g+=x.gal;o.c+=x.gal*x.price;if(x.date>o.last)o.last=x.date}
   const list=Object.values(by).sort((a,b)=>b.n-a.n).slice(0,8),un=fills.filter(x=>!(x.station||x.brand||x.stationAddr)).length;
-  el.innerHTML=list.length?list.map(o=>`<div><span><b style="font-family:inherit;font-size:16px">${esc(o.name)}</b>${o.addr?`<br><span class="sm mute">${esc(o.addr)}</span>`:''}</span><b>$${(o.c/o.g).toFixed(3)}</b><span class="sm mute">${o.n} fill-up${o.n>1?'s':''} · last ${fd(o.last)}</span><span class="sm mute" style="text-align:right">avg / gal</span></div>`).join('')+(un?`<p class="sm mute" style="margin:8px 0 0">${un} fill-up${un>1?'s':''} without a station.</p>`:''):'<p class="sm mute">No stations recorded in this period yet.</p>';
+  el.innerHTML=list.length?list.map(o=>`<div><span><b style="font-family:inherit;font-size:16px">${esc(o.name)}</b>${o.addr?`<br><span class="sm mute">${esc(o.addr)}</span>`:''}</span><b>${o.n}</b><span class="sm mute">last ${fd(o.last)}</span><span class="sm mute" style="text-align:right">fill-up${o.n>1?'s':''}</span></div>`).join('')+(un?`<p class="sm mute" style="margin:8px 0 0">${un} fill-up${un>1?'s':''} without a station.</p>`:''):'<p class="sm mute">No stations recorded in this period yet.</p>';
 }
 // MPG for each fuel brand in the period, compared with the car's average over the same tanks.
 function brandList(st,el){
@@ -618,11 +618,10 @@ function brandList(st,el){
   for(const x of st.f)if(x.brand&&!nm[lc(x.brand)])nm[lc(x.brand)]=x.brand.trim();
   for(const x of S.fuel)if(x.brand&&!nm[lc(x.brand)])nm[lc(x.brand)]=x.brand.trim();
   const T=Object.values(by).reduce((a,o)=>({mm:a.mm+o.mm,mg:a.mg+o.mg}),{mm:0,mg:0}),avg=T.mg?T.mm/T.mg:null;
-  const price={};for(const x of st.f){const k=lc(x.brand);if(!k)continue;const p=price[k]=price[k]||{g:0,c:0};p.g+=x.gal;p.c+=x.gal*x.price}
   const list=Object.entries(by).map(([k,o])=>({k,name:nm[k]||k,mpg:o.mm/o.mg,n:o.n})).sort((a,b)=>b.n-a.n);
   if(!list.length){el.innerHTML='<p class="sm mute">No fuel brands recorded for this period yet.</p>';return}
   el.innerHTML=list.map(o=>{const d=avg&&list.length>1?(o.mpg/avg-1)*100:null,few=o.n<3;
-    return `<div><span><b style="font-family:inherit;font-size:16px">${esc(o.name)}</b><br><span class="sm mute">${o.n} tank${o.n>1?'s':''}${few?' · too few to judge':''}${price[o.k]?` · $${(price[o.k].c/price[o.k].g).toFixed(3)}/gal`:''}</span></span><b>${o.mpg.toFixed(1)} <span class="sm mute" style="font-family:inherit;font-weight:500">mpg</span></b><span></span><span class="sm" style="text-align:right;color:${d==null||few||Math.abs(d)<1?'var(--mute)':d>0?'var(--ok)':'var(--bad)'}">${d==null?'':(d>=0?'+':'−')+Math.abs(d).toFixed(1)+'% vs avg'}</span></div>`}).join('')
+    return `<div><span><b style="font-family:inherit;font-size:16px">${esc(o.name)}</b><br><span class="sm mute">${o.n} tank${o.n>1?'s':''}${few?' · too few to judge':''}</span></span><b>${o.mpg.toFixed(1)} <span class="sm mute" style="font-family:inherit;font-weight:500">mpg</span></b><span></span><span class="sm" style="text-align:right;color:${d==null||few||Math.abs(d)<1?'var(--mute)':d>0?'var(--ok)':'var(--bad)'}">${d==null?'':(d>=0?'+':'−')+Math.abs(d).toFixed(1)+'% vs avg'}</span></div>`}).join('')
     +(list.length>1?'<p class="sm mute" style="margin:8px 0 0">Weather, trips and city driving move MPG more than brand does, so differences under a few percent are noise until there are many tanks.</p>':'');
 }
 // ---- Car photo (kept privately in the sheet's Photos tab, cached on the phone) ----
