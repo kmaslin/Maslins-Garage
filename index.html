@@ -1108,7 +1108,8 @@ $('#chips').addEventListener('click',e=>{const ch=e.target.closest('[data-chip]'
 async function lookupEPA(c,auto){
   if(auto)toast('Car added. Looking up EPA ratings…');
   let r;try{r=await api({action:'epa',pw:ls.get(PWKEY)||'',year:c.year,make:c.make,model:c.model})}catch(e){r={ok:false,error:'offline'}}
-  if(!r.ok||!Array.isArray(r.list)){toast(r.error==='offline'?'Couldn’t look up EPA ratings while offline. Use the pencil on the car to try again.':'EPA lookup needs the updated Apps Script. You can type the ratings with the pencil on the car.');return}
+  if(r.error==='offline'&&navigator.onLine)r.error='script';
+  if(!r.ok||!Array.isArray(r.list)){toast(r.error==='offline'?'Couldn’t look up EPA ratings while offline. Use the pencil on the car to try again.':(String(r.error).startsWith('epa')||r.error==='script'?'EPA lookup didn’t work: the Apps Script needs permission to reach fueleconomy.gov (run “authorize” once in the script editor).':'EPA lookup needs the updated Apps Script.')+' You can type the ratings with the pencil on the car.');return}
   if(!r.list.length){toast(`No EPA match for ${c.year} ${c.make} ${c.model}. You can type the ratings with the pencil on the car.`);return}
   const set=o=>{c.epa=o.comb;c.epaCity=o.city;c.epaHwy=o.hwy;save();render()};
   const same=r.list.every(o=>o.city===r.list[0].city&&o.hwy===r.list[0].hwy&&o.comb===r.list[0].comb);

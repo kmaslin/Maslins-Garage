@@ -198,6 +198,10 @@ function epa_(year, make, model) {
   return { ok: true, make: mkHit, list: list };
 }
 
+/** Run once from the editor (Run ▶ with "authorize" selected) and choose Allow, so the script may reach
+ *  fueleconomy.gov. The log shows a test lookup for a 2016 Volkswagen GTI. */
+function authorize() { Logger.log(JSON.stringify(epa_(2016, 'Volkswagen', 'GTI'))); }
+
 function doPost(e) {
   var body = {};
   try { body = JSON.parse(e.postData.contents || '{}'); } catch (err) { return json_({ ok: false, error: 'bad json' }); }
@@ -205,7 +209,7 @@ function doPost(e) {
   if (body.action === 'checkpw') return json_({ ok: true });
   if (body.action === 'state') return json_(state_());
   if (body.action === 'getphoto') return json_(getPhoto_(String(body.car || '')));
-  if (body.action === 'epa') return json_(epa_(body.year, body.make, body.model));
+  if (body.action === 'epa') { try { return json_(epa_(body.year, body.make, body.model)); } catch (err) { return json_({ ok: false, error: 'epa: ' + String(err.message || err) }); } }
 
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
