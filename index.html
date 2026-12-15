@@ -195,7 +195,7 @@ body.combo nav{display:none}body.ret nav{grid-template-columns:repeat(3,1fr)}bod
 .chip.combo{border-style:dashed}.chip.combo.on{background:#3f4656;border-color:#3f4656;border-style:solid;color:#fff}
 .seg{display:inline-flex;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:3px}
 .seg button{border:0;background:none;padding:6px 10px;border-radius:8px;font-size:14px;color:var(--mute);min-height:36px}
-.seg button.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.seg button{white-space:nowrap}.seg button.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.15)}
 .chead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .chead h2{margin:0;flex:1 1 100%}
 .cars{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
@@ -218,7 +218,7 @@ body.combo nav{display:none}body.ret nav{grid-template-columns:repeat(3,1fr)}bod
 .pick label.row2 input{width:22px;height:22px;min-height:0}
 </style>
 <section class="view" id="v-combo"><div class="wrap">
-  <div class="chead"><h2 id="comboTitle">Combined</h2><div class="seg" id="periodSeg"><button data-p="6">6 mo</button><button data-p="12">12 mo</button><button data-p="ytd">This year</button><button data-p="all">All time</button></div></div>
+  <div class="chead"><h2 id="comboTitle">Combined</h2><div class="seg" id="periodSeg"><button data-p="12">12 mo</button><button data-p="ytd">YTD</button><button data-p="3y">3 yr</button><button data-p="5y">5 yr</button><button data-p="10y">10 yr</button><button data-p="all">All</button></div></div>
   <div class="cars" id="comboCars"></div>
   <div class="kpis" id="comboKpis"></div>
   <div class="card chart"><h2>By car</h2><div id="comboShare"></div></div>
@@ -234,7 +234,7 @@ body.combo nav{display:none}body.ret nav{grid-template-columns:repeat(3,1fr)}bod
 
 <section class="view" id="v-stats"><div class="wrap">
   <div class="carcard" id="carCard"></div>
-  <div class="chead" style="margin-bottom:12px"><div class="seg" id="periodSeg2"><button data-p="6">6 mo</button><button data-p="12">12 mo</button><button data-p="ytd">This year</button><button data-p="all">All time</button></div><span class="sm mute" id="periodNote"></span></div>
+  <div class="chead" style="margin-bottom:12px"><div class="seg" id="periodSeg2"><button data-p="12">12 mo</button><button data-p="ytd">YTD</button><button data-p="3y">3 yr</button><button data-p="5y">5 yr</button><button data-p="10y">10 yr</button><button data-p="all">All</button></div><span class="sm mute" id="periodNote"></span></div>
   <div class="hero2" id="statTiles"></div>
   <div class="card" style="margin-top:12px"><div class="figs" id="statFigs"></div></div>
   <div class="card chart"><h2>MPG over time</h2><p class="sm" id="sMpgTxt" style="margin:-6px 0 4px;font-weight:600"></p><svg class="line" id="sMpgSvg" role="img" aria-label="Average MPG by month with trend"></svg><div class="legend" id="sMpgLeg"></div></div>
@@ -618,16 +618,19 @@ function live(){
 }
 
 // Period helpers shared by the single-car and combined pages.
-const curPer=()=>{const p=ls.get(PERIOD);return ['6','ytd','all'].includes(p)?p:'12'};
-const perN=per=>per==='6'?6:per==='ytd'?pd(today()).getMonth()+1:12;
+const curPer=()=>{const p=ls.get(PERIOD);return ['ytd','3y','5y','10y','all'].includes(p)?p:'12'};
+const YRS={'3y':3,'5y':5,'10y':10};
+const perN=per=>YRS[per]?YRS[per]*12:per==='ytd'?pd(today()).getMonth()+1:12;
+// 5 and 10 years (and All time) chart one bar per year; shorter periods chart months.
+const perYearly=per=>per==='all'||per==='5y'||per==='10y';
 function perKeys(per){return lastMonths(perN(per))}
 const isoD=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const shiftY=(iso,n)=>{const d=pd(iso);d.setFullYear(d.getFullYear()+n);return isoD(d)};
 // Start of a period: 6 or 12 months back from today (rolling), Jan 1 for This year, or the beginning for All time.
-function perStart(per){if(per==='all')return '0000-00-00';if(per==='ytd')return today().slice(0,4)+'-01-01';const d=pd(today());d.setMonth(d.getMonth()-(per==='6'?6:12));d.setDate(d.getDate()+1);return isoD(d)}
+function perStart(per){if(per==='all')return '0000-00-00';if(per==='ytd')return today().slice(0,4)+'-01-01';const d=pd(today());d.setMonth(d.getMonth()-perN(per));d.setDate(d.getDate()+1);return isoD(d)}
 const inPer=(d,per)=>per==='all'||d>=perStart(per);
 // The same stretch of time one year earlier, for "vs last year" comparisons.
-const prevWin=per=>per==='all'?null:{from:shiftY(perStart(per),-1),to:shiftY(today(),-1)};
+const prevWin=per=>(per==='all'||YRS[per])?null:{from:shiftY(perStart(per),-1),to:shiftY(today(),-1)};
 // The car's numbers limited to the chosen period. Fill-ups are counted by date; MPG uses full tanks in the period.
 function periodStats(c,st,per){
   const f=st.f.filter(x=>inPer(x.date,per)),m=f.filter(x=>x.mpg!=null);
@@ -838,11 +841,11 @@ function niceStep(range,target){const raw=range/target,p=10**Math.floor(Math.log
 function drawMiles(st,per='12'){
   const svg=$('#milesSvg');if(!svg)return;
   const byM=milesByMonth(st);
-  const yr=per==='all',first=(car().since||st.f[0]?.date||today()).slice(0,7);
+  const yr=perYearly(per),first=(car().since||st.f[0]?.date||today()).slice(0,7);
   const last=retired(car())&&st.f.length?st.f[st.f.length-1].date.slice(0,7):ym(pd(today()));
   const cur=yr?today().slice(0,4):ym(pd(today()));
   if(yr){const byY={};for(const k in byM)byY[k.slice(0,4)]=(byY[k.slice(0,4)]||0)+byM[k];for(const k in byM)delete byM[k];Object.assign(byM,byY)}
-  let ks=yr?Object.keys(byM).sort():perKeys(per).filter(k=>k>=first&&k<=last);
+  let ks=yr?Object.keys(byM).sort().filter(k=>per==='all'||k>=perStart(per).slice(0,4)):perKeys(per).filter(k=>k>=first&&k<=last);
   // Partial years (the purchase year, or the year a retired car was sold) are left out of the trend and average.
   const partialY=k=>yr&&((k===first.slice(0,4)&&first.slice(5)!=='01')||(retired(car())&&k===last.slice(0,4)&&last.slice(5)!=='12'));
   const vals=ks.map(k=>byM[k]||0);
@@ -1352,7 +1355,7 @@ function renderCombo(){
   const cars=comboCars();if(!cars.length){combo=null;go('fill');return}
   const per=curPer();for(const b of $('#periodSeg').children)b.classList.toggle('on',b.dataset.p===per);
   const cur=ym(pd(today())),y=today().slice(0,4);
-  $('#comboTitle').textContent=cars.length<=3?cars.map(shortLabel).join(' + '):`${cars.length} cars combined`;
+  $('#comboTitle').innerHTML=cars.length<=3?cars.map(c=>`<span style="white-space:nowrap">${esc(shortLabel(c))}</span>`).join(' + '):`${cars.length} cars combined`;
   $('#comboCars').innerHTML=cars.map(c=>`<span><i style="background:${esc(dispCol(c))}"></i>${esc(shortLabel(c))}</span>`).join('');
   const inP=d=>inPer(d,per);
   const rowsAll=cars.map(c=>{const st=stats(c),f=st.f.filter(x=>inP(x.date)),mb=milesByMonth(st);
@@ -1366,9 +1369,9 @@ function renderCombo(){
   $('#comboKpis').innerHTML=[[n0(T.miles),'Miles driven',ok?vsLY(T.miles,KL.miles,0):''],[n0(T.miles/K.months),'Miles a month',''],[money(K.total),'Fuel + service',ok?vsLY(K.total,KL.total,-1):''],[T.miles?'$'+(K.total/T.miles).toFixed(3):'—','Cost per mile, all-in',ok&&T.miles?vsLY(K.total/T.miles,KL.total/KL.miles,-1):'']].map(k=>`<div class="kpi"><b>${k[0]}</b><span class="sm mute">${k[1]}</span>${k[2]?`<span class="sm" style="display:block;margin-top:2px">${k[2]}</span>`:''}</div>`).join('');
   // monthly charts: 12 months, this year, or up to 36 months for all time
   // All time: one bar per year. Otherwise one bar per month.
-  const yrs=per==='all',kl=yrs?4:7,curK=yrs?y:cur;
+  const yrs=perYearly(per),kl=yrs?4:7,curK=yrs?y:cur;
   const first=rows.flatMap(r=>[r.c.since||'',r.st.f[0]?.date||'']).filter(Boolean).sort()[0]||today();
-  let ks=yrs?Array.from({length:+y-+first.slice(0,4)+1},(_,i)=>String(+first.slice(0,4)+i)):lastMonths(perN(per)).filter(k=>k>=first.slice(0,7));
+  let ks=yrs?Array.from({length:+y-+first.slice(0,4)+1},(_,i)=>String(+first.slice(0,4)+i)).filter(k=>per==='all'||k>=perStart(per).slice(0,4)):lastMonths(perN(per)).filter(k=>k>=first.slice(0,7));
   const agg=o=>{const by={};for(const k in o)by[k.slice(0,kl)]=(by[k.slice(0,kl)]||0)+o[k];return by};
   const sm=rows.map(r=>{const by=agg(r.mb);return {name:shortLabel(r.c),color:dispCol(r.c),v:ks.map(k=>by[k]||0)}});
   const sp=rows.map(r=>{const by={};for(const x of r.st.f)by[x.date.slice(0,kl)]=(by[x.date.slice(0,kl)]||0)+x.gal*x.price;return {name:shortLabel(r.c),color:dispCol(r.c),v:ks.map(k=>by[k]||0)}});
