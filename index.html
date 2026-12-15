@@ -37,7 +37,7 @@ header h1 img{height:44px;width:auto;display:block}
 .chips::-webkit-scrollbar{display:none}
 .chip{flex:none;display:flex;align-items:center;gap:8px;border:1.5px solid rgba(255,255,255,.22);background:rgba(255,255,255,.06);color:#fff;border-radius:999px;padding:0 14px;min-height:40px;font-weight:600;font-size:15px}
 .chip i{width:10px;height:10px;border-radius:50%;background:var(--cc)}
-.chip.on{background:var(--cc);border-color:var(--cc);color:#fff}.chip.on i{background:#fff}
+.chip.on{background:var(--cc);border-color:var(--cc);color:var(--ccFg,#fff)}.chip.on i{background:var(--ccFg,#fff)}
 .chip.add{color:#c3c8d4;font-weight:500}
 .chip.pickc{position:relative;padding-right:12px;cursor:pointer}.chip.pickc b{font-size:12px;opacity:.8}
 .chip.pickc select{appearance:none;-webkit-appearance:none;background:none;border:0;color:inherit;font:inherit;font-weight:600;padding:0;min-height:36px;max-width:11em;cursor:pointer}
@@ -53,13 +53,13 @@ header h1 img{height:44px;width:auto;display:block}
 <style>
 .view{display:none;padding-top:10px}.view.on{display:block}
 .pump{display:flex;flex-direction:column;min-height:var(--avail,560px);background:var(--card);border:1px solid var(--line);border-radius:22px;overflow:hidden;box-shadow:0 6px 24px color-mix(in srgb,var(--car) 14%,transparent)}
-.ptop{background:var(--car);color:#fff;padding:8px 14px;display:flex;align-items:center;gap:12px}
+.ptop{background:var(--car);color:var(--onCar,#fff);padding:8px 14px;display:flex;align-items:center;gap:12px}
 .ptop svg{width:24px;height:24px;flex:none;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;opacity:.9}
 .ptop>div:nth-child(2){min-width:0}.ptop b{display:block;font-size:17px;line-height:1.15}
 .ptop>div span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ptop span{font-size:13px;opacity:.85}
 .ptop .odo{margin-left:auto;text-align:right;flex:none}.ptop .odo b{font-family:"Barlow Condensed";font-size:22px}
-.ptop .odo button{background:none;border:0;color:#fff;font-size:12px;opacity:.85;text-decoration:underline;text-underline-offset:2px;padding:4px 0;min-height:28px}
+.ptop .odo button{background:none;border:0;color:inherit;font-size:12px;opacity:.85;text-decoration:underline;text-underline-offset:2px;padding:4px 0;min-height:28px}
 .pbody{flex:1;display:flex;flex-direction:column;min-height:0;padding:clamp(8px,1.4dvh,14px) 12px 12px;gap:clamp(4px,1dvh,10px)}
 .prow{display:grid;grid-template-columns:6.2em minmax(0,1fr);align-items:center;gap:10px;margin-bottom:8px}
 .prow label{font-size:14px;font-weight:600;line-height:1.15}
@@ -86,7 +86,7 @@ header h1 img{height:44px;width:auto;display:block}
 .stn.busy svg{animation:rot 1.2s linear infinite}
 .slist button{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:10px 12px;margin-top:8px;min-height:52px}
 .slist button.on{border:2px solid var(--blue2)}
-.carcard{position:relative;border-radius:20px;overflow:hidden;margin-bottom:12px;background:var(--car);color:#fff;min-height:150px;display:flex;align-items:flex-end}
+.carcard{position:relative;border-radius:20px;overflow:hidden;margin-bottom:12px;background:var(--car);color:var(--onCar,#fff);min-height:150px;display:flex;align-items:flex-end}
 .carcard .cimg{position:absolute;inset:0;background-size:cover;background-position:center}
 .carcard .cimg.none{display:flex;align-items:center;justify-content:center;opacity:.35}.carcard .cimg.none svg{width:46%;max-width:260px;fill:none;stroke:#fff;stroke-width:1.2}
 .carcard .cinfo{position:relative;width:100%;padding:28px 16px 12px;background:linear-gradient(transparent,rgba(0,0,0,.6))}
@@ -175,7 +175,7 @@ h2{font-size:24px;margin:0 0 10px}
 .tile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;text-align:center}
 .tile .big{font-size:40px;font-weight:700;line-height:1.05}
 .tile .sm{display:block}
-.tile.main{background:var(--car);color:#fff;border:0}.tile.main .mute{color:#fff;opacity:.85}
+.tile.main{background:var(--car);color:var(--onCar,#fff);border:0}.tile.main .mute{color:var(--onCar,#fff);opacity:.85}
 .figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;margin-top:12px}
 .figs div{padding:12px 4px;border-top:1px solid var(--line)}
 .figs b{display:block;font-family:"Barlow Condensed";font-size:28px;line-height:1.1}
@@ -251,7 +251,7 @@ body.combo nav{display:none}body.ret nav{grid-template-columns:repeat(3,1fr)}bod
 .tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
 .tools input{flex:1 1 180px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);min-height:44px}
 .btn{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 14px;min-height:44px;font-weight:600}
-.btn.pri{background:var(--car);color:#fff;border:0}
+.btn.pri{background:var(--car);color:var(--onCar,#fff);border:0}
 table{width:100%;border-collapse:collapse;font-size:15px}
 th{text-align:right;font-weight:600;color:var(--mute);font-size:13px;padding:8px 6px;border-bottom:1px solid var(--line)}
 td{text-align:right;padding:10px 6px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
@@ -281,7 +281,7 @@ td.note{text-align:left;color:var(--mute);font-size:13px}
 .si p{grid-column:1/-1;margin:2px 0 0;font-size:14px}
 .si .rec{color:var(--mute)}
 .si .sact{grid-row:1/3;grid-column:2;align-self:start;display:flex;gap:6px;align-items:center}.si .sedit{width:40px;height:44px;border:0;background:none;display:flex;align-items:center;justify-content:center}.si .sedit svg{width:18px;height:18px;fill:none;stroke:var(--mute);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.si .done{grid-row:1/3;grid-column:2;align-self:start;border:0;background:var(--car);color:#fff;border-radius:12px;padding:8px 14px;min-height:44px;font-weight:600}
+.si .done{grid-row:1/3;grid-column:2;align-self:start;border:0;background:var(--car);color:var(--onCar,#fff);border-radius:12px;padding:8px 14px;min-height:44px;font-weight:600}
 .banner{background:var(--card);border:1px dashed var(--line);border-radius:14px;padding:12px 14px;font-size:14px;margin-bottom:12px}
 .hist{margin-top:16px}
 </style>
@@ -529,16 +529,21 @@ const ivTxt=it=>{const mi=it.use||it.mi;return [mi?'every '+n0(mi)+' mi':'',it.m
 
 // ---- Render ----
 let view='fill';
+// Very light paint (e.g. Pure White) needs dark text on it, and a grey stand-in on charts and accents.
+function lum(h){const m=String(h||'').match(/^#?([0-9a-f]{6})$/i);if(!m)return 0;const n=parseInt(m[1],16),f=v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4};return .2126*f(n>>16&255)+.7152*f(n>>8&255)+.0722*f(n&255)}
+const isLight=h=>lum(h)>.6;
+const dispCol=c=>{const h=c?.color||'#888';return isLight(h)?'#a3aab8':h};
 function render(){
   if(!S.cars.length){$('#fillForm').style.display='none';$('#dueList').innerHTML=`<div class="card empty">${syncState==='loading'?'Loading from the Google Sheet…':syncState==='nobackend'?'This copy isn’t connected to the Google Sheet yet.':'Couldn’t reach the Google Sheet. Pull down or reopen to retry.'}</div>`;$('#chips').innerHTML='';return}
   $('#fillForm').style.display='';
   const c=car(),st=stats(c);
   const accent=combo?'#3f4656':(c.color||'#1e40af');
-  document.documentElement.style.setProperty('--car',accent);document.documentElement.style.setProperty('--blue2',accent);
+  const dsx=document.documentElement.style,lt=isLight(accent);dsx.setProperty('--car',accent);dsx.setProperty('--blue2',lt?'#a3aab8':accent);dsx.setProperty('--onCar',lt?'#121624':'#fff');
+  if(lt)dsx.setProperty('--carT','light-dark(#5d6478,#e8eaf0)');else dsx.removeProperty('--carT');
   const owned=S.cars.filter(x=>!retired(x)),gone=S.cars.filter(retired),isRet=retired(c);
   const opt=x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`;
-  $('#chips').innerHTML=`<label class="chip pickc ${!combo&&!isRet?'on':''}" style="--cc:${esc(!isRet?c.color:'#888')}"><i></i><select id="ownSel" aria-label="Owned vehicles">${isRet||combo?'<option value="" selected>Owned</option>':''}<optgroup label="Owned vehicles">${owned.map(opt).join('')}</optgroup></select><b>▾</b></label>`
-   +(gone.length?`<label class="chip pickc ${!combo&&isRet?'on':''}" style="--cc:${esc(isRet?c.color:'#888')}"><i></i><select id="retSel" aria-label="Retired vehicles">${!isRet||combo?'<option value="" selected>Retired</option>':''}<optgroup label="Retired vehicles">${gone.map(opt).join('')}</optgroup></select><b>▾</b></label>`:'')
+  $('#chips').innerHTML=`<label class="chip pickc ${!combo&&!isRet?'on':''}" style="--cc:${esc(!isRet?c.color:'#888')};--ccFg:${!isRet&&isLight(c.color)?'#121624':'#fff'}"><i></i><select id="ownSel" aria-label="Owned vehicles">${isRet||combo?'<option value="" selected>Owned</option>':''}<optgroup label="Owned vehicles">${owned.map(opt).join('')}</optgroup></select><b>▾</b></label>`
+   +(gone.length?`<label class="chip pickc ${!combo&&isRet?'on':''}" style="--cc:${esc(isRet?c.color:'#888')};--ccFg:${isRet&&isLight(c.color)?'#121624':'#fff'}"><i></i><select id="retSel" aria-label="Retired vehicles">${!isRet||combo?'<option value="" selected>Retired</option>':''}<optgroup label="Retired vehicles">${gone.map(opt).join('')}</optgroup></select><b>▾</b></label>`:'')
    +`<button class="chip combo ${combo?'on':''}" id="comboBtn" aria-pressed="${!!combo}">${combo?`Combined · ${comboCars().length}`:'Combine'}</button><button class="chip add" id="carBtn">+ Garage</button>`;
   if(!combo){const sel=isRet?$('#retSel'):$('#ownSel');if(sel)sel.value=c.id}
   $('#pName').textContent=c.name;$('#pModel').textContent=`${c.year||''} ${c.make||''} ${c.model||''}`.trim();
@@ -776,7 +781,7 @@ function drawMpg(cars,per,pre){
   const yrs=ks.length>24,every=Math.ceil(ks.length/(W<460?5:8));
   const lab=ks.map((k,i)=>(yrs?(k.endsWith('-01')&&(+k.slice(0,4))%Math.max(1,Math.ceil(ks.length/12/(W<460?5:8)))===0):i%every===0)?`<text x="${X(i)}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--mute)">${yrs?k.slice(0,4):MN[+k.slice(5)-1]+(i===0||k.endsWith('-01')?' '+k.slice(2,4):'')}</text>`:'').join('');
   const dense=ks.length>18;
-  const body=lines.map(L=>{const col=one?'var(--blue2)':L.c.color,tc=one?(L.fit&&L.fit.sl<0?'var(--bad)':'var(--ok)'):L.c.color;
+  const body=lines.map(L=>{const col=one?'var(--blue2)':dispCol(L.c),tc=one?(L.fit&&L.fit.sl<0?'var(--bad)':'var(--ok)'):dispCol(L.c);
     const path=`<path d="${L.rl.map((p,j)=>(j?'L':'M')+X(p.i).toFixed(1)+' '+Y(p.v).toFixed(1)).join(' ')}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round"/>`;
     const dots=one?L.pts.map(p=>`<circle cx="${X(p.i)}" cy="${Y(p.v)}" r="${dense?2:3.5}" fill="${col}" opacity=".35"/>`).join(''):'';
     const tr=L.fit?`<line x1="${X(L.fit.i0)}" y1="${Y(L.fit.f(L.fit.i0))}" x2="${X(L.fit.i1)}" y2="${Y(L.fit.f(L.fit.i1))}" stroke="${tc}" stroke-width="2.5" stroke-dasharray="7 5" stroke-linecap="round"/>`:'';
@@ -789,7 +794,7 @@ function drawMpg(cars,per,pre){
     txt.textContent=d==null?'Trend appears after 3 months with full tanks.':`${d>=0?'▲ Improving':'▼ Getting worse'} · ${d>=0?'+':'−'}${Math.abs(d).toFixed(1)} mpg ${span}`;
     leg.innerHTML=`<span>— 3-month average</span><span>● single months</span><span>– – trend</span>`+(epa?`<span>· · · EPA ${n1(epa)}${cars[0].epaCity&&cars[0].epaHwy?` at ${Math.round(periodStats(cars[0],stats(cars[0]),per).city)}% city`:''}</span>`:'')}
   else{txt.style.color='';txt.innerHTML=lines.map(L=>{const d=chg(L);return `${esc(L.c.name)} ${d==null?'<span class="mute">—</span>':`<span style="color:${d>=0?'var(--ok)':'var(--bad)'}">${d>=0?'▲ +':'▼ −'}${Math.abs(d).toFixed(1)}</span>`}`}).join(' · ')+` <span class="mute" style="font-weight:500">mpg ${span}</span>`;
-    leg.innerHTML=lines.map(L=>`<span><i style="background:${esc(L.c.color)}"></i> ${esc(L.c.name)}</span>`).join('')+'<span>— 3-month average · – – trend</span>'}
+    leg.innerHTML=lines.map(L=>`<span><i style="background:${esc(dispCol(L.c))}"></i> ${esc(L.c.name)}</span>`).join('')+'<span>— 3-month average · – – trend</span>'}
 }
 // ---- Shared chart helpers ----
 function perMonths(per,hasData){const L=per==='all'?lastMonths(400):lastMonths(perN(per));const i=L.findIndex(hasData);return i<0?[]:L.slice(i)}
@@ -1092,12 +1097,12 @@ $('#chips').addEventListener('click',e=>{const ch=e.target.closest('[data-chip]'
 function garage(){
   const row=c=>`<div style="display:flex;gap:8px;align-items:center"><button class="carrow ${c.id===S.cur?'on':''}" data-car="${c.id}"><span class="dot" style="background:${esc(c.color||'#888')};width:14px;height:14px"></span><span style="flex:1"><b>${esc(c.name)}</b><br><span class="sm mute">${c.year} ${esc(c.make)} ${esc(c.model)}</span></span></button><button class="btn" data-ret="${c.id}" style="margin-top:8px;flex:none">${retired(c)?'Un-retire':'Retire'}</button></div>`;
   sheet(hd('Garage')+[['Owned vehicles',S.cars.filter(c=>!retired(c))],['Retired vehicles',S.cars.filter(retired)]].filter(g=>g[1].length).map(([t,cs])=>`<p class="sm mute" style="margin:12px 0 0;font-weight:600">${t}</p>`+cs.map(row).join('')).join('')+
-  `<h2 style="margin-top:20px;font-size:20px">Add a car</h2><form id="carForm"><label>Nickname<input id="cN" required placeholder="e.g. The Pilot"></label><div class="row"><label>Year<input id="cY" inputmode="numeric" required></label><label>Make<input id="cMk" required></label></div><div class="row"><label>Fuel grade<select id="cF">${Object.entries(GRADES).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('')}</select></label><label>Model<input id="cMd" required></label><label>Current odometer<input id="cO" inputmode="numeric" required></label></div><div class="row"><label>Theme color<input id="cC" type="color" value="#9b1c31" style="padding:4px;height:44px"></label><label>Status<select id="cS"><option value="owned">Owned</option><option value="retired">Retired</option></select></label></div><div class="acts"><button class="btn pri">Add car</button></div></form>`);
+  `<h2 style="margin-top:20px;font-size:20px">Add a car</h2><form id="carForm"><label>Nickname<input id="cN" required placeholder="e.g. The Pilot"></label><div class="row"><label>Year<input id="cY" inputmode="numeric" required></label><label>Make<input id="cMk" required></label></div><div class="row"><label>Fuel grade<select id="cF">${Object.entries(GRADES).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('')}</select></label><label>Model<input id="cMd" required></label></div><div class="row"><label>EPA city<input id="cEc" inputmode="decimal" placeholder="optional"></label><label>EPA highway<input id="cEh" inputmode="decimal" placeholder="optional"></label></div><div class="row"><label>EPA combined<input id="cE" inputmode="decimal" placeholder="optional"></label><label>Current odometer<input id="cO" inputmode="numeric" placeholder="optional"></label></div><div class="row"><label>Theme color<input id="cC" type="color" value="#9b1c31" style="padding:4px;height:44px"></label><label>Status<select id="cS"><option value="owned">Owned</option><option value="retired">Retired</option></select></label></div><div class="acts"><button class="btn pri">Add car</button></div></form>`);
   $('#sheet').querySelectorAll('[data-car]').forEach(b=>b.addEventListener('click',()=>{close();switchCar(b.dataset.car)}));
   $('#sheet').querySelectorAll('[data-ret]').forEach(b=>b.addEventListener('click',()=>{const c=S.cars.find(x=>x.id===b.dataset.ret);c.status=retired(c)?'owned':'retired';save();close();render();garage()}));
   $('#carForm').addEventListener('submit',e=>{e.preventDefault();const id=uid();const cols=['#9b1c31','#0f766e','#7c3aed','#b45309','#334155'];
-    S.cars.push({id,fuel:$('#cF').value,status:$('#cS').value,name:$('#cN').value.trim(),year:+$('#cY').value,make:$('#cMk').value.trim(),model:$('#cMd').value.trim(),color:$('#cC').value||cols[S.cars.length%cols.length],since:today(),mode:'odo',cost:'ppg',odoSet:true,odoAdj:+num($('#cO').value)||0,city:50,factory:false,schedule:GENERIC.map(x=>({...x}))});
-    S.cur=id;save();close();render();toast('Car added. Ask Claude to load its factory schedule.')});
+    S.cars.push({id,fuel:$('#cF').value,status:$('#cS').value,name:$('#cN').value.trim(),year:+$('#cY').value,make:$('#cMk').value.trim(),model:$('#cMd').value.trim(),color:$('#cC').value||cols[S.cars.length%cols.length],since:today(),mode:'odo',cost:'ppg',odoSet:true,odoAdj:+num($('#cO').value)||0,epa:num($('#cE').value),epaCity:num($('#cEc').value),epaHwy:num($('#cEh').value),city:50,factory:false,schedule:GENERIC.map(x=>({...x}))});
+    S.cur=id;save();close();render();toast(retired(S.cars.at(-1))?'Car added. Import its Fuelly history from Log → Import / export.':'Car added. Ask Claude to load its factory schedule.')});
 }
 
 // Odometer
@@ -1137,7 +1142,7 @@ function importCSV(text){
     for(const r of rows.slice(1)){const d=normDate(r[iD]||''),o=Math.round(num(r[iO])||0);if(!d||ex.has(d+'|'+o)){skip++;continue}ex.add(d+'|'+o);S.svc.push(...svcRecs(c.id,d,o,num(r[iP]),r[iS]||'',iN>=0?(r[iN]||'').trim():''));add++}
     save();render();return `Imported ${add} service records into ${c.name}, skipped ${skip}.`;
   }
-  const iD=col('fuelup_date','date'),iO=h.indexOf('odometer'),iM=h.indexOf('miles')>=0?h.indexOf('miles'):col('miles'),iG=col('gallons','gal'),iP=col('price'),iC=col('city'),iN=col('notes','note'),iPa=col('partial'),iMi=col('missed'),iCar=col('car_name','vehicle','car');
+  const iD=col('fuelup_date','date'),iO=h.indexOf('odometer'),iM=h.indexOf('miles')>=0?h.indexOf('miles'):col('miles'),iG=col('gallons','gal'),iP=col('price'),iC=col('city'),iN=col('notes','note'),iPa=col('partial'),iMi=col('missed'),iCar=col('car_name','vehicle','car'),iB=h.indexOf('brand');
   if(iD<0||iM<0||iG<0)return 'Couldn’t find date, miles and gallons columns. Headers seen: '+h.join(', ');
   const c=car();const ex=new Set(S.fuel.filter(f=>f.car===c.id&&f.kind==='fuel').map(f=>f.date+'|'+f.gal.toFixed(2)));
   const yes=v=>/^(1|true|yes|y)$/i.test(String(v||'').trim());
@@ -1147,8 +1152,8 @@ function importCSV(text){
     const d=normDate(r[iD]||''),m=num(r[iM]),g=num(r[iG]);
     if(!d||!(g>0)){skip++;continue}
     const k=d+'|'+g.toFixed(2);if(ex.has(k)){skip++;continue}ex.add(k);
-    const od=iO>=0?num(r[iO]):null;
-    S.fuel.push({id:uid(),car:c.id,kind:'fuel',date:d,odo:od,miles:m||0,gal:g,price:num(r[iP])||0,city:iC>=0?(num(r[iC])??50):50,partial:iPa>=0&&yes(r[iPa]),missed:(iMi>=0&&yes(r[iMi]))||!m,note:iN>=0?(r[iN]||'').trim():'',t:0});add++;
+    const od=iO>=0?num(r[iO]):null;let gal=g,pr=num(r[iP])||0;if(pr>6&&gal<6&&gal>1)[gal,pr]=[pr,gal]; // swapped boxes
+    S.fuel.push({id:uid(),car:c.id,kind:'fuel',date:d,odo:od,miles:m||0,gal,price:pr,city:iC>=0?(num(r[iC])??50):50,partial:iPa>=0&&yes(r[iPa]),missed:(iMi>=0&&yes(r[iMi]))||!m,note:iN>=0?(r[iN]||'').trim():'',brand:iB>=0?(r[iB]||'').trim():'',grade:grade(c),t:0});add++;
   }
   if(add){c.fuelly=null;const cf=S.fuel.filter(f=>f.car===c.id&&f.kind==='fuel');const first=cf.map(f=>f.date).sort()[0];if(first)c.since=first;
     const mo=Math.max(0,...cf.map(f=>f.odo||0));if(mo){c.odoAdj=mo-cf.reduce((a,f)=>a+f.miles,0);c.odoSet=true}}
@@ -1293,7 +1298,7 @@ function renderCombo(){
   const per=curPer();for(const b of $('#periodSeg').children)b.classList.toggle('on',b.dataset.p===per);
   const cur=ym(pd(today())),y=today().slice(0,4);
   $('#comboTitle').textContent=cars.length<=3?cars.map(c=>c.name).join(' + '):`${cars.length} cars combined`;
-  $('#comboCars').innerHTML=cars.map(c=>`<span><i style="background:${esc(c.color)}"></i>${esc(c.name)}</span>`).join('');
+  $('#comboCars').innerHTML=cars.map(c=>`<span><i style="background:${esc(dispCol(c))}"></i>${esc(c.name)}</span>`).join('');
   const inP=d=>inPer(d,per);
   const rowsAll=cars.map(c=>{const st=stats(c),f=st.f.filter(x=>inP(x.date)),mb=milesByMonth(st);
     const miles=milesBetween(st,perStart(per),today()),gal=f.reduce((a,x)=>a+x.gal,0),spent=f.reduce((a,x)=>a+x.gal*x.price,0);
@@ -1310,9 +1315,9 @@ function renderCombo(){
   const first=rows.flatMap(r=>[r.c.since||'',r.st.f[0]?.date||'']).filter(Boolean).sort()[0]||today();
   let ks=yrs?Array.from({length:+y-+first.slice(0,4)+1},(_,i)=>String(+first.slice(0,4)+i)):lastMonths(perN(per)).filter(k=>k>=first.slice(0,7));
   const agg=o=>{const by={};for(const k in o)by[k.slice(0,kl)]=(by[k.slice(0,kl)]||0)+o[k];return by};
-  const sm=rows.map(r=>{const by=agg(r.mb);return {name:r.c.name,color:r.c.color,v:ks.map(k=>by[k]||0)}});
-  const sp=rows.map(r=>{const by={};for(const x of r.st.f)by[x.date.slice(0,kl)]=(by[x.date.slice(0,kl)]||0)+x.gal*x.price;return {name:r.c.name,color:r.c.color,v:ks.map(k=>by[k]||0)}});
-  const leg=rows.map(r=>`<span><i style="background:${esc(r.c.color)}"></i> ${esc(r.c.name)}</span>`).join('')+`<span>– – trend (full ${yrs?'years':'months'})</span>`;
+  const sm=rows.map(r=>{const by=agg(r.mb);return {name:r.c.name,color:dispCol(r.c),v:ks.map(k=>by[k]||0)}});
+  const sp=rows.map(r=>{const by={};for(const x of r.st.f)by[x.date.slice(0,kl)]=(by[x.date.slice(0,kl)]||0)+x.gal*x.price;return {name:r.c.name,color:dispCol(r.c),v:ks.map(k=>by[k]||0)}});
+  const leg=rows.map(r=>`<span><i style="background:${esc(dispCol(r.c))}"></i> ${esc(r.c.name)}</span>`).join('')+`<span>– – trend (full ${yrs?'years':'months'})</span>`;
   $('#cLegend1').innerHTML=leg;$('#cLegend2').innerHTML=leg;
   const fm=(v,ax)=>ax==='top'?(v>=1000?(v/1000).toFixed(1)+'k':n0(v)):ax&&v>=1000?(v/1000)+'k':n0(v)+(ax?'':' mi'),f$=(v,ax)=>ax==='top'?'$'+n0(v):ax?'$'+n0(v):money(v);
   $('#cMilesSvg').closest('.card').querySelector('h2').textContent=yrs?'Miles per year':'Miles per month';$('#cSpendSvg').closest('.card').querySelector('h2').textContent=yrs?'Fuel spend per year':'Fuel spend per month';
@@ -1323,7 +1328,7 @@ function renderCombo(){
     $('#cSpendTxt').innerHTML=`Average <b>${money(avg2)}</b> a ${yrs?'year':'month'} together · trend <b style="color:${b.chg>0?'var(--bad)':'var(--ok)'}">${b.chg>0?'▲ up':'▼ down'} ${money(Math.abs(b.chg))}</b>`;
   }
   const act=rows.map(r=>r.c);drawGradePrices(act,per);drawCityPrices(act,'c',per);drawMpg(act,per,'c');renderCost($('#cCostBox'),K,true);stationList(rows.flatMap(r=>r.st.f.filter(x=>inP(x.date))),$('#cStList'));
-  $('#comboShare').innerHTML=rows.map(r=>{const pct=T.miles?r.miles/T.miles*100:0;return `<div class="share"><span class="nm"><i class="dot" style="background:${esc(r.c.color)}"></i>${esc(r.c.name)}</span><span><b>${n0(r.miles)} mi</b></span><div class="bar"><i style="width:${pct.toFixed(1)}%;background:${esc(r.c.color)}"></i></div><span class="meta">${pct.toFixed(0)}% of miles · ${money(r.spent)} · ${r.mpg?r.mpg.toFixed(1)+' mpg':'—'} · ${n0(r.gal)} gal · ${r.n} fill-ups</span></div>`}).join('')+(idle.length?`<p class="sm mute" style="margin:8px 0 0">${idle.map(r=>esc(r.c.name)).join(', ')} not shown: no driving in this period.</p>`:'');
+  $('#comboShare').innerHTML=rows.map(r=>{const pct=T.miles?r.miles/T.miles*100:0;return `<div class="share"><span class="nm"><i class="dot" style="background:${esc(dispCol(r.c))}"></i>${esc(r.c.name)}</span><span><b>${n0(r.miles)} mi</b></span><div class="bar"><i style="width:${pct.toFixed(1)}%;background:${esc(dispCol(r.c))}"></i></div><span class="meta">${pct.toFixed(0)}% of miles · ${money(r.spent)} · ${r.mpg?r.mpg.toFixed(1)+' mpg':'—'} · ${n0(r.gal)} gal · ${r.n} fill-ups</span></div>`}).join('')+(idle.length?`<p class="sm mute" style="margin:8px 0 0">${idle.map(r=>esc(r.c.name)).join(', ')} not shown: no driving in this period.</p>`:'');
 }
 // Monthly average price paid per gallon, one line per fuel grade, last 36 months.
 function drawGradePrices(cars,per){
