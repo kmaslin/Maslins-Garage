@@ -74,7 +74,7 @@ header h1 img{height:44px;width:auto;display:block}
 .win input{flex:1;width:100%;height:100%;border:0;background:none;outline:0;text-align:right;font-family:"Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;font-size:max(24px,min(52cqh,30cqw));line-height:1;font-weight:600;padding:6px 0;letter-spacing:.5px}
 .win.sm input{font-size:30px}
 .win.auto{background:var(--tint2)}.win.auto input{color:var(--carT)}
-.win .tag{position:absolute;top:4px;right:8px;font-size:10px;font-weight:700;color:var(--carT);visibility:hidden}
+.win .tag{position:absolute;top:5px;right:10px;font-size:11px;font-weight:600;letter-spacing:.02em;color:var(--carT);visibility:hidden}
 .win.auto .tag{visibility:visible}
 @container (max-height:62px){.win .tag{display:none}}
 .sep{border-top:2px dashed var(--line);margin:12px 0}
@@ -142,9 +142,9 @@ h2{font-size:24px;margin:0 0 10px}
       <div class="pbody">
         <div class="grades" id="gradeSeg" role="radiogroup" aria-label="Fuel grade"></div>
         <div class="pgrid">
-          <div class="pf"><label for="iTotal">Total $</label><div class="win" id="wT"><em>$</em><input id="iTotal" inputmode="decimal" enterkeyhint="next" placeholder="0.00"><span class="tag">AUTO</span></div></div>
-          <div class="pf"><label for="iGal">Gallons</label><div class="win" id="wG"><input id="iGal" inputmode="numeric" enterkeyhint="next" placeholder="0.000"></div></div>
-          <div class="pf"><label for="iPrice">Price / gal</label><div class="win" id="wP"><em>$</em><input id="iPrice" inputmode="decimal" enterkeyhint="next" placeholder="0.000"><span class="tag">AUTO</span></div></div>
+          <div class="pf"><label for="iTotal">Total $</label><div class="win" id="wT"><em>$</em><input id="iTotal" inputmode="decimal" enterkeyhint="next" placeholder="0.00"><span class="tag">calculated</span></div></div>
+          <div class="pf"><label for="iGal">Gallons</label><div class="win" id="wG"><input id="iGal" inputmode="numeric" enterkeyhint="next" placeholder="0.000"><span class="tag">calculated</span></div></div>
+          <div class="pf"><label for="iPrice">Price / gal</label><div class="win" id="wP"><em>$</em><input id="iPrice" inputmode="decimal" enterkeyhint="next" placeholder="0.000"><span class="tag">calculated</span></div></div>
           <div class="pf"><label for="iMiles"><span id="milesLbl">Odometer</span> <button type="button" class="modeBtn" id="modeBtn"></button></label><div class="win odo"><em id="odoPre">…</em><input id="iMiles" inputmode="numeric" enterkeyhint="done"></div></div>
         </div>
         <div class="hint" id="odoHint"></div>
