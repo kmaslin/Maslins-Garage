@@ -543,7 +543,10 @@ function render(){
   const accent=combo?'#3f4656':(c.color||'#1e40af');
   const dsx=document.documentElement.style,lt=isLight(accent);dsx.setProperty('--car',accent);dsx.setProperty('--blue2',lt?'#a3aab8':accent);dsx.setProperty('--onCar',lt?'#121624':'#fff');
   if(lt)dsx.setProperty('--carT','light-dark(#5d6478,#e8eaf0)');else dsx.removeProperty('--carT');
-  const owned=S.cars.filter(x=>!retired(x)),gone=S.cars.filter(retired),isRet=retired(c);
+  // Most recent fill-up first (cars with none yet go last, in the order they were added).
+  const lastF={};for(const f of S.fuel)if(f.kind==='fuel'&&(!lastF[f.car]||f.date>lastF[f.car]))lastF[f.car]=f.date;
+  const byRecent=(a,b)=>(lastF[b.id]||'').localeCompare(lastF[a.id]||'');
+  const owned=S.cars.filter(x=>!retired(x)).sort(byRecent),gone=S.cars.filter(retired).sort(byRecent),isRet=retired(c);
   const opt=x=>`<option value="${esc(x.id)}">${esc(shortLabel(x))}</option>`;
   $('#chips').innerHTML=`<label class="chip pickc ${!combo&&!isRet?'on':''}" style="--cc:${esc(!isRet?c.color:'#888')};--ccFg:${!isRet&&isLight(c.color)?'#121624':'#fff'}"><i></i><select id="ownSel" aria-label="Owned vehicles">${isRet||combo?'<option value="" selected>Owned</option>':''}<optgroup label="Owned vehicles">${owned.map(opt).join('')}</optgroup></select><b>▾</b></label>`
    +(gone.length?`<label class="chip pickc ${!combo&&isRet?'on':''}" style="--cc:${esc(isRet?c.color:'#888')};--ccFg:${isRet&&isLight(c.color)?'#121624':'#fff'}"><i></i><select id="retSel" aria-label="Retired vehicles">${!isRet||combo?'<option value="" selected>Retired</option>':''}<optgroup label="Retired vehicles">${gone.map(opt).join('')}</optgroup></select><b>▾</b></label>`:'')
