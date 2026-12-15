@@ -557,7 +557,7 @@ function renderFill(c,st){
 
   $('#gradeSeg').innerHTML=Object.entries(GRADES).map(([k,v])=>`<button type="button" role="radio" aria-checked="${k===fillGrade}" class="${k===fillGrade?'on':''}" data-g="${k}" style="--gc:${v[1]}"><i></i>${k==='midgrade'?'Mid':v[0]}</button>`).join('');
   const lastF=st.f[st.f.length-1];
-  if(!edits.length&&!$('#iPrice').value&&!$('#iTotal').value&&!$('#iGal').value&&lastF){$('#iPrice').value=lastF.price.toFixed(3);src='p';edits=['p']}
+  if(!edits.length&&!$('#iPrice').value&&!$('#iTotal').value&&!$('#iGal').value&&lastF){$('#iPrice').value=lastF.price.toFixed(3);edits=['p']}
   if(!$('#iDate').value)$('#iDate').value=today();
   $('#fillDate').textContent=$('#iDate').value===today()?'Today':fd($('#iDate').value);
   const sel=$('#iCity');if(!sel.options.length)sel.innerHTML=[0,10,20,30,40,50,60,70,80,90,100].map(v=>`<option value="${v}">${v}% city</option>`).join('');
@@ -900,7 +900,7 @@ function inferOdo(raw,odo){
 // ---- Fill-up actions ----
 // Pump fields. Gallons is always what you type. Total and price fill each other in from gallons:
 // whichever of the two you typed last is kept, and the other is worked out.
-let src='p',edits=[],fillGrade=null,fillGradeCar=null;
+let edits=[],fillGrade=null,fillGradeCar=null;
 // ---- Gas station from the phone's location ----
 // The phone's position is only used on the device to find nearby stations (OpenStreetMap). Only the chosen
 // station's name and address are saved with the fill-up; coordinates are never sent to the sheet.
@@ -981,12 +981,17 @@ async function resolveGeoQueue(){
 addEventListener('online',()=>resolveGeoQueue());
 $('#gradeSeg').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(!b)return;fillGrade=b.dataset.g;for(const x of $('#gradeSeg').children){x.classList.toggle('on',x===b);x.setAttribute('aria-checked',x===b)}});
 const PF={t:'#iTotal',g:'#iGal',p:'#iPrice'},PW={t:'#wT',g:'#wG',p:'#wP'},PLACES={t:2,g:3,p:3};
+// Any two of Total $, Gallons and Price/gal fill in the third. The two you typed most recently win;
+// the third is calculated (shown in the lighter "auto" style). Last time's price starts as a typed value.
 function pump(changed){
-  if(changed==='t'||changed==='p'){src=changed;edits=[changed]}
-  const other=src==='t'?'p':'t',g=num($(PF.g).value),v=num($(PF[src]).value);
-  $(PW[src]).classList.remove('auto');$(PW.g).classList.remove('auto');
-  if(g>0&&v>0){$(PF[other]).value=src==='t'?(v/g).toFixed(3):(g*v).toFixed(2);$(PW[other]).classList.add('auto')}
-  else if($(PW[other]).classList.contains('auto')){$(PF[other]).value='';$(PW[other]).classList.remove('auto')}
+  const has=k=>num($(PF[k]).value)>0;
+  edits=edits.filter(k=>k!==changed);if(has(changed))edits.push(changed);
+  edits=edits.filter(has).slice(-2);
+  const calc=['t','g','p'].find(k=>!edits.includes(k));
+  for(const k of edits)$(PW[k]).classList.remove('auto');
+  if(edits.length===2){const t=num($(PF.t).value),g=num($(PF.g).value),p=num($(PF.p).value);
+    const v=calc==='t'?g*p:calc==='g'?t/p:t/g;$(PF[calc]).value=v.toFixed(PLACES[calc]);$(PW[calc]).classList.add('auto')}
+  else for(const k of ['t','g','p'])if(!edits.includes(k)&&$(PW[k]).classList.contains('auto')){$(PF[k]).value='';$(PW[k]).classList.remove('auto')}
   live();
 }
 // Register-style entry: digits fill from the right and the decimal point is placed for you
@@ -1047,7 +1052,7 @@ function saveFill(){
   const gsel=fillGrade||grade(c);if(c.fuel!==gsel)c.fuel=gsel;
   const x={id:uid(),car:c.id,kind:'fuel',grade:gsel,station:'',stationAddr:'',brand:'',odo:o?o.full:null,date:$('#iDate').value||today(),miles:+m.toFixed(1),gal:+g.toFixed(3),price:+p.toFixed(3),city:+$('#iCity').value,partial:$('#iPartial').checked,missed:$('#iMissed').checked,note:$('#iNote').value.trim(),t:Date.now()};
   S.fuel.push(x);save();
-  ['#iMiles','#iGal','#iTotal','#iPrice','#iNote'].forEach(s=>{$(s).value=''});edits=[];src='p';for(const k in PW)$(PW[k]).classList.remove('auto');delete $('#iCity').dataset.touched;$('#iPartial').checked=$('#iMissed').checked=false;$('#iDate').value=today();
+  ['#iMiles','#iGal','#iTotal','#iPrice','#iNote'].forEach(s=>{$(s).value=''});edits=[];for(const k in PW)$(PW[k]).classList.remove('auto');delete $('#iCity').dataset.touched;$('#iPartial').checked=$('#iMissed').checked=false;$('#iDate').value=today();
   document.activeElement?.blur();render();
   const mp=fills(c).find(f=>f.id===x.id)?.mpg;
   const head=`Saved · ${mp!=null?mp.toFixed(1)+' mpg':'partial fill'} · ${money(x.gal*x.price)}`,undo=()=>{S.fuel=S.fuel.filter(f=>f.id!==x.id);save();render()};
@@ -1076,7 +1081,7 @@ $('#odoHint').addEventListener('click',e=>{if(e.target.tagName==='B'&&!car().odo
 const hd=t=>`<h2>${t}<button class="x" aria-label="Close">×</button></h2>`;
 
 // Garage
-function switchCar(id){combo=null;S.cur=id;ls.set(CACHE,S);if(view==='combo')view=retired(car())?'stats':'fill';if(retired(car())&&view==='fill')view='stats';document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+view));document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));['#iMiles','#iGal','#iTotal','#iPrice'].forEach(s=>$(s).value='');edits=[];src='p';for(const k in PW)$(PW[k]).classList.remove('auto');render()}
+function switchCar(id){combo=null;S.cur=id;ls.set(CACHE,S);if(view==='combo')view=retired(car())?'stats':'fill';if(retired(car())&&view==='fill')view='stats';document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+view));document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));['#iMiles','#iGal','#iTotal','#iPrice'].forEach(s=>$(s).value='');edits=[];for(const k in PW)$(PW[k]).classList.remove('auto');render()}
 $('#chips').addEventListener('change',e=>{const v=e.target.value;if(!v)return;if(combo){combo=null;ls.set(COMBO_ON,false)}switchCar(v)});
 $('#chips').addEventListener('click',e=>{const ch=e.target.closest('[data-chip]');if(ch){if(combo){combo=null;ls.set(COMBO_ON,false);go('fill')}return switchCar(ch.dataset.chip)}if(e.target.closest('#carBtn'))garage();if(e.target.closest('#comboBtn'))comboPicker()});
 function garage(){
