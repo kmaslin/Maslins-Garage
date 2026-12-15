@@ -116,7 +116,12 @@ header h1 img{height:44px;width:auto;display:block}
 .save:disabled{opacity:.35}
 .more{flex:none}.more summary{color:var(--mute);font-size:13px;padding:2px;cursor:pointer}
 .opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding-top:6px}
-.opts label{min-width:0}.opts input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;text-align:left}.opts input[type=date]::-webkit-date-and-time-value{text-align:left}.opts label:has(#iNote){grid-column:1/-1}.opts input,.opts select{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px;min-height:44px}
+.opts label{min-width:0}.opts input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;text-align:left}.opts input[type=date]::-webkit-date-and-time-value{text-align:left}.opts label:has(#iNote){grid-column:1/-1}.opts input,.opts select{width:100%;padding:0 12px;border:1px solid var(--line);border-radius:10px;background-color:var(--bg);color:var(--ink);font:inherit;font-size:16px;height:46px;line-height:44px;margin:4px 0 0}
+/* Date and City %: identical boxes on iPhone (Safari draws both controls its own way unless told not to) */
+.opts input[type=date],.opts select{-webkit-appearance:none;appearance:none;display:block;width:100%;max-width:100%}
+.opts input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0;line-height:44px}
+.opts select{padding-right:34px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%239aa3bd' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
+.opts label{display:block}
 .chk{display:flex;align-items:center;gap:8px;font-size:15px;min-height:44px}
 .chk input{width:22px;height:22px;min-height:0}
 .due{display:grid;gap:0;margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
