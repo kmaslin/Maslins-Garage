@@ -1190,7 +1190,11 @@ function importCSV(text){
 }
 function toCSV(){const c=car();const rows=[['date','miles','gallons','price','mpg','city_percentage','partial','missed','notes']];for(const x of fills(c))rows.push([x.date,x.miles,x.gal,x.price,x.mpg?.toFixed(2)??'',x.city,x.partial?1:0,x.missed?1:0,x.note]);return rows.map(r=>r.map(v=>/[",\n]/.test(String(v))?'"'+String(v).replace(/"/g,'""')+'"':v).join(',')).join('\n')}
 $('#ioBtn').addEventListener('click',()=>{
-  sheet(hd('Import / export')+`<p class="sm">Import a Fuelly fuel-ups or services export (CSV) into <b>${esc(car().name)}</b>. Duplicates are skipped, so importing twice is safe.</p><label>CSV file<input type="file" id="fI" accept=".csv,text/csv,text/plain"></label><label>…or paste the CSV<textarea id="fT" rows="4"></textarea></label><div class="acts"><button class="btn" id="fGo">Import pasted text</button><button class="btn" id="fCp">Copy as CSV</button></div><p class="sm" id="fMsg"></p><div class="acts" style="margin-top:4px"><button class="btn" id="fDone">Close</button></div>`);
+  sheet(hd('Import / export')+`<p class="sm">Import a Fuelly fuel-ups or services export (CSV) into <b>${esc(car().name)}</b>. Duplicates are skipped, so importing twice is safe.</p><label>CSV file<input type="file" id="fI" accept=".csv,text/csv,text/plain"></label><label>…or paste the CSV<textarea id="fT" rows="4"></textarea></label><div class="acts"><button class="btn" id="fGo">Import pasted text</button><button class="btn" id="fCp">Copy as CSV</button></div><p class="sm" id="fMsg"></p><div class="acts" style="margin-top:4px"><button class="btn" id="fDone">Close</button></div>
+  <details class="danger" style="margin-top:18px;border-top:1px solid var(--line);padding-top:10px"><summary class="sm" style="color:var(--bad);font-weight:600;cursor:pointer">Delete ${esc(car().name)}’s log</summary>
+  <p class="sm">Removes all ${S.fuel.filter(f=>f.car===car().id&&f.kind==='fuel').length} fill-ups${S.fuel.some(f=>f.car===car().id&&f.kind==='note')?' and notes':''} for <b>${esc(car().name)}</b> from the app and the sheet, for example after importing the wrong file. Services and the car itself stay. The weekly sheet backup keeps a copy.</p>
+  <label>Type DELETE to confirm<input id="fDel" autocomplete="off" autocapitalize="characters" placeholder="DELETE"></label>
+  <div class="acts"><button class="btn" id="fDelGo" disabled style="color:var(--bad)">Delete log</button></div></details>`);
   // Choosing a file imports it right away; the result replaces the form, with Done to close.
   const result=msg=>{const ok=/^Imported [1-9]/.test(msg);if(!ok){$('#fMsg').textContent=msg;return}
     $('#sheet').querySelector('#fI').closest('label').parentElement.querySelectorAll('label,.acts:not(:last-child),p.sm:first-of-type').forEach(el=>el.style.display='none');
@@ -1198,6 +1202,12 @@ $('#ioBtn').addEventListener('click',()=>{
   $('#fI').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;$('#fMsg').textContent='Importing…';result(importCSV(await f.text()))});
   $('#fGo').addEventListener('click',()=>{const t=$('#fT').value;if(t.trim())result(importCSV(t))});
   $('#fDone').addEventListener('click',close);
+  $('#fDel').addEventListener('input',e=>{$('#fDelGo').disabled=e.target.value.trim()!=='DELETE'});
+  $('#fDelGo').addEventListener('click',()=>{if($('#fDel').value.trim()!=='DELETE')return;const c=car();
+    const n=S.fuel.filter(f=>f.car===c.id).length;S.fuel=S.fuel.filter(f=>f.car!==c.id);
+    c.fuelly=null;c.odoAdj=0;c.odoSet=false;c.since=today();save();render();
+    $('#fMsg').innerHTML=`<b style="font-size:17px;display:block;margin:6px 0 4px">Log deleted</b>Removed ${n} entries from ${esc(c.name)}. You can import its correct history now.`;
+    $('#sheet').querySelector('details.danger').remove()});
   $('#fCp').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(toCSV());$('#fMsg').textContent='Copied.'}catch(e){$('#fT').value=toCSV();$('#fT').select();$('#fMsg').textContent='Copy blocked here. The CSV is in the box above.'}});
 });
 
