@@ -443,7 +443,9 @@ async function load(){
       // One-time (per device): Golf R fill-ups from Oct 1, 2022 on were 80% city driving.
       if(!ls.get('maslingarage.mig.city80b')){let n=0;for(const x of S.fuel)if(x.car==='bluesteel'&&x.kind==='fuel'&&x.date>='2022-10-01'&&+x.city!==80){x.city=80;n++}
         const gr=S.cars.find(c=>c.id==='bluesteel');if(gr&&+gr.city!==80){gr.city=80;n++}ls.set('maslingarage.mig.city80b',1);if(n)save()}
-      const EPA0={bluesteel:[26,23,30],nessie:[20,18,23],cx9:[23,20,26]};let add=false;for(const c of S.cars){const e=EPA0[c.id];if(!e)continue;if(!c.epa){c.epa=e[0];add=true}if(!c.epaCity&&!c.epaHwy){c.epaCity=e[1];c.epaHwy=e[2];add=true}}if(add)save()}
+      // One-time: the CX-9 was front-wheel drive (EPA 22 city / 28 highway / 24 combined).
+      if(!ls.get('maslingarage.mig.cx9fwd')){const m=S.cars.find(c=>c.id==='cx9');if(m){m.epa=24;m.epaCity=22;m.epaHwy=28;save()}ls.set('maslingarage.mig.cx9fwd',1)}
+      const EPA0={bluesteel:[26,23,30],nessie:[20,18,23],cx9:[24,22,28]};let add=false;for(const c of S.cars){const e=EPA0[c.id];if(!e)continue;if(!c.epa){c.epa=e[0];add=true}if(!c.epaCity&&!c.epaHwy){c.epaCity=e[1];c.epaHwy=e[2];add=true}}if(add)save()}
     else if(d.error==='bad password'){showLogin(true);return}
   }catch(e){syncState='offline'}
   pill();render();if(syncState==='ok')resolveGeoQueue();
