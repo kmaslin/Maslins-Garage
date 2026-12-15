@@ -700,7 +700,7 @@ function renderStats(c,stAll){
     [n0(st.miles),(per==='all'?'Total miles tracked':'Miles driven')+(st.miles&&per!=='all'?' · '+n0(st.miles/Math.max(1,st.count/st.perMonth)*12)+' a year':'')],[n0(st.count),'Fill-ups · '+st.perMonth.toFixed(1)+' a month']
   ].map(x=>`<div><b>${x[0]}</b><span class="sm mute">${x[1]}</span></div>`).join('')+
   `<div style="grid-column:1/-1"><span class="sm mute">City vs highway</span><div class="split"><i style="width:${cw}%;background:var(--blue2)"></i><i style="flex:1;background:var(--mute);opacity:.5"></i></div><span class="sm">${cw}% city · ${100-cw}% highway</span></div>`;
-  drawMpg([c],per,'s');drawMiles(stAll,per);drawPrice(stAll,per);stationList(st.f,$('#stList'));brandList(st,$('#brandList'));drawCityPrices([c],'s');
+  drawMpg([c],per,'s');drawMiles(stAll,per);drawPrice(stAll,per);stationList(st.f,$('#stList'));brandList(st,$('#brandList'));drawCityPrices([c],'s',per);
 }
 const ro=new ResizeObserver(()=>{if(view!=='stats')return;const st=stats(car());drawMpg([car()],curPer(),'s');drawMiles(st,curPer());drawPrice(st,curPer())});
 ['#sMpgSvg','#milesSvg','#priceSvg'].forEach(q=>ro.observe($(q)));
@@ -744,6 +744,11 @@ function drawMpg(cars,per,pre){
     leg.innerHTML=lines.map(L=>`<span><i style="background:${esc(L.c.color)}"></i> ${esc(L.c.name)}</span>`).join('')+'<span>– – trend</span>'}
 }
 // ---- Shared chart helpers ----
+function perMonths(per,hasData){const L=per==='all'?lastMonths(400):per==='ytd'?lastMonths(pd(today()).getMonth()+1):lastMonths(12);const i=L.findIndex(hasData);return i<0?[]:L.slice(i)}
+// x-axis labels: months for short spans, years for long ones
+function monthLabels(ks,X,W,H){const yrs=ks.length>30,ev=Math.ceil(ks.length/(W<460?(yrs?5*12:4):(yrs?8*12:7)));
+  return ks.map((k,i)=>{if(yrs){if(!k.endsWith('-01')||(+k.slice(0,4))%Math.max(1,Math.round(ev/12)))return '';return `<text x="${X(i)}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--mute)">${k.slice(0,4)}</text>`}
+    return i%ev===0?`<text x="${X(i)}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--mute)">${MN[+k.slice(5)-1]} ${k.slice(2,4)}</text>`:''}).join('')}
 const MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const ym=d=>d.getFullYear()+'-'+pad(d.getMonth()+1);
 function lastMonths(n){const d=pd(today());d.setDate(1);const out=[];for(let i=n-1;i>=0;i--){const x=new Date(d);x.setMonth(d.getMonth()-i);out.push(ym(x))}return out}
@@ -795,7 +800,7 @@ function drawPrice(st,per='all36'){
   const step=niceStep(Math.max(...ys)-Math.min(...ys)||1,4),lo=Math.floor((Math.min(...ys)-step*.3)/step)*step,hi=Math.ceil((Math.max(...ys)+step*.3)/step)*step;
   const X=i=>l+(W-l-r)*i/(ks.length-1),Y=v=>t+(H-t-b)*(1-(v-lo)/(hi-lo));
   let g='';for(let v=lo;v<=hi+1e-9;v+=step)g+=`<line x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${l-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">$${v.toFixed(2)}</text>`;
-  const every=Math.ceil(ks.length/(W<460?4:7)),lab=ks.map((k,i)=>i%every===0?`<text x="${X(i)}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--mute)">${MN[+k.slice(5)-1]} ${k.slice(2,4)}</text>`:'').join('');
+  const lab=monthLabels(ks,X,W,H);
   const d=ys.map((v,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1)).join(' ');
   const area=d+` L${X(ys.length-1)} ${Y(lo)} L${X(0)} ${Y(lo)} Z`;
   const fit=linfit(ys),up=fit.sl>0,tc=up?'var(--bad)':'var(--ok)';
@@ -1248,14 +1253,14 @@ function renderCombo(){
     const b=stacked($('#cSpendSvg'),ks,sp,f$,cur),avg2=b.full.reduce((x,o)=>x+o.v,0)/(b.full.length||1);
     $('#cSpendTxt').innerHTML=`Average <b>${money(avg2)}</b> a month together · trend <b style="color:${b.chg>0?'var(--bad)':'var(--ok)'}">${b.chg>0?'▲ up':'▼ down'} ${money(Math.abs(b.chg))}</b>`;
   }
-  drawGradePrices(cars);drawCityPrices(cars,'c');drawMpg(cars,per,'c');renderCost($('#cCostBox'),costOf(cars,per));stationList(rows.flatMap(r=>r.st.f.filter(x=>inP(x.date))),$('#cStList'));
+  drawGradePrices(cars,per);drawCityPrices(cars,'c',per);drawMpg(cars,per,'c');renderCost($('#cCostBox'),costOf(cars,per));stationList(rows.flatMap(r=>r.st.f.filter(x=>inP(x.date))),$('#cStList'));
   $('#comboShare').innerHTML=rows.map(r=>{const pct=T.miles?r.miles/T.miles*100:0;return `<div class="share"><span class="nm"><i class="dot" style="background:${esc(r.c.color)}"></i>${esc(r.c.name)}</span><span><b>${n0(r.miles)} mi</b></span><div class="bar"><i style="width:${pct.toFixed(1)}%;background:${esc(r.c.color)}"></i></div><span class="meta">${pct.toFixed(0)}% of miles · ${money(r.spent)} · ${r.mpg?r.mpg.toFixed(1)+' mpg':'—'} · ${n0(r.gal)} gal · ${r.n} fill-ups</span></div>`}).join('');
 }
 // Monthly average price paid per gallon, one line per fuel grade, last 36 months.
-function drawGradePrices(cars){
+function drawGradePrices(cars,per){
   const svg=$('#cPriceSvg'),by={};
   for(const c of cars){for(const x of stats(c).f){if(!(x.price>0&&x.gal>0))continue;const gk=GRADES[x.grade]?x.grade:grade(c);const k=x.date.slice(0,7);((by[gk]=by[gk]||{})[k]=by[gk][k]||{g:0,c:0});by[gk][k].g+=x.gal;by[gk][k].c+=x.gal*x.price}}
-  const ks=lastMonths(36).filter(k=>Object.values(by).some(m=>m[k]));
+  const ks=perMonths(per,k=>Object.values(by).some(m=>m[k]));
   const lines=Object.keys(GRADES).filter(g=>by[g]).map(g=>({g,pts:ks.map((k,i)=>by[g][k]?{i,v:by[g][k].c/by[g][k].g}:null).filter(Boolean)}));
   if(ks.length<2){svg.innerHTML='';$('#cPriceTxt').textContent='Not enough fill-ups yet.';$('#cLegend3').innerHTML='';return}
   const all=lines.flatMap(l=>l.pts.map(p=>p.v)),W=svg.clientWidth||600,H=200,l=48,r=10,t=14,b=26;
@@ -1275,9 +1280,9 @@ function drawGradePrices(cars){
 // Monthly average price per gallon for each city (up to 5 most-filled), one fuel grade at a time
 // so premium and regular aren't mixed. Cities come from the location lookup after Save.
 const CITYC=['#2563eb','#e11d48','#0d9488','#ca8a04','#7c3aed'],CITYG='maslingarage.cityGrade';
-function drawCityPrices(cars,pre){
+function drawCityPrices(cars,pre,per='all'){
   const svg=$('#'+pre+'CitySvg');if(!svg)return;
-  const rows=cars.flatMap(c=>stats(c).f.filter(x=>x.price>0&&x.gal>0&&x.areaCity).map(x=>({x,gk:GRADES[x.grade]?x.grade:grade(c)})));
+  const rows=cars.flatMap(c=>stats(c).f.filter(x=>x.price>0&&x.gal>0&&x.areaCity&&inPer(x.date,per)).map(x=>({x,gk:GRADES[x.grade]?x.grade:grade(c)})));
   const gs=Object.keys(GRADES).filter(g=>rows.some(r=>r.gk===g));
   let gk=ls.get(CITYG);if(!gs.includes(gk))gk=gs.sort((a,b)=>rows.filter(r=>r.gk===b).length-rows.filter(r=>r.gk===a).length)[0];
   $('#'+pre+'CityGr').innerHTML=gs.length>1?Object.keys(GRADES).filter(g=>gs.includes(g)).map(g=>`<button data-g="${g}" class="${g===gk?'on':''}">${GRADES[g][0]}</button>`).join(''):'';
@@ -1285,7 +1290,7 @@ function drawCityPrices(cars,pre){
   const by={},cnt={};
   for(const {x,gk:g} of rows){if(g!==gk)continue;const ck=x.areaCity.trim()+(x.areaState?', '+x.areaState:''),k=x.date.slice(0,7);cnt[ck]=(cnt[ck]||0)+1;const o=(by[ck]=by[ck]||{})[k]=by[ck][k]||{g:0,c:0};o.g+=x.gal;o.c+=x.gal*x.price}
   const cities=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]).slice(0,5);
-  const L36=lastMonths(36),i0=L36.findIndex(k=>cities.some(ci=>by[ci][k])),ks=i0<0?[]:L36.slice(i0);
+  const ks=perMonths(per,k=>cities.some(ci=>by[ci][k]));
   if(!cities.length){svg.innerHTML='';svg.style.display='none';$('#'+pre+'CityLeg').innerHTML='';$('#'+pre+'CityTxt').innerHTML='<span class="mute">The city is recorded with each fill-up from now on, so this fills in as you go.</span>';return}
   svg.style.display='';
   const lines=cities.map((ci,n)=>({ci,col:CITYC[n],pts:ks.map((k,i)=>by[ci][k]?{i,v:by[ci][k].c/by[ci][k].g}:null).filter(Boolean)}));
@@ -1293,7 +1298,7 @@ function drawCityPrices(cars,pre){
   const step=niceStep(Math.max(...all)-Math.min(...all)||0.4,4),lo=Math.floor((Math.min(...all)-step*.3)/step)*step,hi=Math.ceil((Math.max(...all)+step*.3)/step)*step;
   const X=i=>ks.length<2?(l+W-r)/2:l+(W-l-r)*i/(ks.length-1),Y=v=>t+(H-t-b)*(1-(v-lo)/(hi-lo));
   let g='';for(let v=lo;v<=hi+1e-9;v+=step)g+=`<line x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${l-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">$${v.toFixed(2)}</text>`;
-  const every=Math.ceil(ks.length/(W<460?4:7)),lab=ks.map((k,i)=>i%every===0?`<text x="${X(i)}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--mute)">${MN[+k.slice(5)-1]} ${k.slice(2,4)}</text>`:'').join('');
+  const lab=monthLabels(ks,X,W,H);
   const paths=lines.map(L=>(L.pts.length>1?`<path d="${L.pts.map((p,j)=>(j?'L':'M')+X(p.i).toFixed(1)+' '+Y(p.v).toFixed(1)).join(' ')}" fill="none" stroke="${L.col}" stroke-width="2" stroke-linejoin="round"/>`:'')+L.pts.map(p=>`<circle cx="${X(p.i)}" cy="${Y(p.v)}" r="4.5" fill="${L.col}" stroke="var(--card)" stroke-width="2"/>`).join('')).join('');
   const cw=(W-l-r)/Math.max(1,ks.length),hits=ks.map((k,i)=>`<rect x="${X(i)-cw/2}" y="${t}" width="${cw}" height="${H-t-b}" fill="transparent" data-tip="${MN[+k.slice(5)-1]} ${k.slice(0,4)}: ${esc(lines.filter(L=>by[L.ci][k]).map(L=>L.ci.split(',')[0]+' $'+(by[L.ci][k].c/by[L.ci][k].g).toFixed(3)).join(' · '))}"/>`).join('');
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g+paths+hits+lab;
