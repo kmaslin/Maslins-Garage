@@ -454,7 +454,7 @@ async function load(){
       if(!ls.get('maslingarage.mig.trim')){let n=0;for(const c of S.cars)if(!c.trim){const sp=splitTrim(c.model);if(sp.trim){c.model=sp.model;c.trim=sp.trim;n++}}for(const c of S.cars)if(/^crv$/i.test(c.model||'')){c.model='CR-V';n++}ls.set('maslingarage.mig.trim',1);if(n)save()}
       // One-time: clearer theme colors for the retired cars, picked to stay distinct from the Golf R's blue,
       // the Pilot's green and the GTI's white (including for colorblind viewers) on every chart.
-      if(!ls.get('maslingarage.mig.retcol')){const C={cx9:'#7a5cff',uvvua9zk:'#e07b28',eb89c9lg:'#f2c14e'};let n=0;for(const c of S.cars)if(C[c.id]&&c.color!==C[c.id]){c.color=C[c.id];n++}ls.set('maslingarage.mig.retcol',1);if(n)save()}
+      if(!ls.get('maslingarage.mig.retcol2')){const C={cx9:'#7a5cff',uvvua9zk:'#e07b28',eb89c9lg:'#f2c14e','5kjonhng':'#0a9396',k00thajs:'#f72585',tmlv7nmr:'#4dd0e1'};let n=0;for(const c of S.cars)if(C[c.id]&&c.color!==C[c.id]){c.color=C[c.id];n++}ls.set('maslingarage.mig.retcol2',1);if(n)save()}
       const EPA0={bluesteel:[26,23,30],nessie:[20,18,23],cx9:[24,22,28]};let add=false;for(const c of S.cars){const e=EPA0[c.id];if(!e)continue;if(!c.epa){c.epa=e[0];add=true}if(!c.epaCity&&!c.epaHwy){c.epaCity=e[1];c.epaHwy=e[2];add=true}}if(add)save()}
     else if(d.error==='bad password'){showLogin(true);return}
   }catch(e){syncState='offline'}
