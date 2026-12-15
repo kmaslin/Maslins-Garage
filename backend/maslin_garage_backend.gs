@@ -4,6 +4,8 @@
  *
  * Everything needs the family password (Project Settings → Script Properties → FAMILY_PASSWORD):
  * reads are POST {action:'state', pw}; plain GET requests get nothing back.
+ * EPA ratings are looked up from fueleconomy.gov when a car is added (needs permission to reach that site
+ * the first time you deploy this version).
  * Car photos are kept privately in a "Photos" tab, split across cells (a cell holds 50,000 characters).
  *
  * Tabs: Cars, Fuel, Service, Schedule. Row 1 is the header; the first column is the key.
@@ -157,6 +159,45 @@ function getPhoto_(car) {
   return { ok: true, car: car, v: String(head[1]), data: data };
 }
 
+// ---------- EPA lookup (fueleconomy.gov, public US government data) ----------
+// Finds the EPA city / highway / combined ratings for a year, make and model. Model names rarely match
+// fueleconomy.gov exactly ("Golf GTI" is listed as "GTI", "Pilot TrailSport" as "Pilot TrailSport AWD"),
+// so each listed model is scored on shared words and the best few are used. Returns every engine and
+// transmission option for them; the app uses the first and lets you pick another.
+var FE = 'https://www.fueleconomy.gov/ws/rest/vehicle/';
+function feGet_(path) {
+  var r = UrlFetchApp.fetch(FE + path, { headers: { Accept: 'application/json' }, muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) return null;
+  try { return JSON.parse(r.getContentText()); } catch (e) { return null; }
+}
+function feItems_(j) { var m = j && j.menuItem; return !m ? [] : Array.isArray(m) ? m : [m]; }
+function words_(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(String); }
+function epa_(year, make, model) {
+  year = String(year || '').trim(); if (!/^\d{4}$/.test(year)) return { ok: false, error: 'year' };
+  var mk = feItems_(feGet_('menu/make?year=' + year)).map(function (x) { return String(x.value); });
+  var mkHit = mk.filter(function (x) { return x.toLowerCase() === String(make || '').trim().toLowerCase(); })[0] ||
+    mk.filter(function (x) { return x.toLowerCase().indexOf(String(make || '').trim().toLowerCase()) === 0; })[0];
+  if (!mkHit) return { ok: true, list: [] };
+  var want = words_(model), models = feItems_(feGet_('menu/model?year=' + year + '&make=' + encodeURIComponent(mkHit)))
+    .map(function (x) { return String(x.value); });
+  // Words that appear in many model names ("Golf", "Pilot") count for less than distinctive ones ("GTI", "TrailSport").
+  var freq = {}; models.forEach(function (m) { words_(m).forEach(function (w) { freq[w] = (freq[w] || 0) + 1; }); });
+  var scored = models.map(function (m) {
+    var w = words_(m), s = 0;
+    w.forEach(function (x) { if (want.indexOf(x) >= 0) s += 1 / freq[x]; else s -= 0.1; });
+    if (want.join('') === w.join('')) s += 5;
+    return { m: m, s: s };
+  }).filter(function (x) { return x.s > 0; }).sort(function (a, b) { return b.s - a.s; });
+  var top = scored.filter(function (x) { return x.s >= scored[0].s - 0.05; }).slice(0, 3), list = [];
+  top.forEach(function (t) {
+    feItems_(feGet_('menu/options?year=' + year + '&make=' + encodeURIComponent(mkHit) + '&model=' + encodeURIComponent(t.m))).slice(0, 6).forEach(function (o) {
+      var v = feGet_(String(o.value));
+      if (v && +v.comb08) list.push({ text: t.m + ' · ' + o.text, city: +v.city08, hwy: +v.highway08, comb: +v.comb08, id: String(o.value) });
+    });
+  });
+  return { ok: true, make: mkHit, list: list };
+}
+
 function doPost(e) {
   var body = {};
   try { body = JSON.parse(e.postData.contents || '{}'); } catch (err) { return json_({ ok: false, error: 'bad json' }); }
@@ -164,6 +205,7 @@ function doPost(e) {
   if (body.action === 'checkpw') return json_({ ok: true });
   if (body.action === 'state') return json_(state_());
   if (body.action === 'getphoto') return json_(getPhoto_(String(body.car || '')));
+  if (body.action === 'epa') return json_(epa_(body.year, body.make, body.model));
 
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
