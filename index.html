@@ -538,7 +538,7 @@ function render(){
   if(!combo){const sel=isRet?$('#retSel'):$('#ownSel');if(sel)sel.value=c.id}
   $('#pName').textContent=c.name;$('#pModel').textContent=`${c.year||''} ${c.make||''} ${c.model||''}`.trim();
   $('#odoTxt').textContent=n0(st.odo)+' mi';
-  fitCard();document.body.classList.toggle('combo',!!combo);document.body.classList.toggle('ret',!combo&&retired(c));
+  document.body.classList.toggle('combo',!!combo);document.body.classList.toggle('ret',!combo&&retired(c));fitCard();
   if(!combo&&retired(c)&&view==='fill'){go('stats');return}
   if(combo){$('#pName').textContent='';renderCombo();return}
   renderFill(c,st);
@@ -1380,12 +1380,12 @@ if(ls.get(COMBO_ON)&&ls.get(COMBO_SEL)){combo=ls.get(COMBO_SEL);view='combo';doc
 if('serviceWorker' in navigator&&location.protocol==='https:'&&/github\.io$/.test(location.hostname)){try{navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{})}catch(e){}}
 // Size the fill-up card to the space between the header and the tab bar, so Save sits just above the tabs
 // on any phone. Only recalculated when the screen size really changes (not when the keyboard opens).
-let fitW=0,fitH=0;
+let fitW=0,fitH=0,navH=0;
 function fitCard(force){
   const w=innerWidth;let h=innerHeight;
   if(!force&&fitH&&w===fitW&&Math.abs(h-fitH)>=1&&Math.abs(h-fitH)<120&&h<fitH)h=fitH; // keyboard open: keep the layout still
   fitW=w;fitH=h;
-  const hd=document.querySelector('header').offsetHeight,nv=$('#nav').offsetHeight;
+  const hd=document.querySelector('header').offsetHeight,nv=$('#nav').offsetHeight||navH;if(nv)navH=nv; // the tab bar is hidden on the combined view; use its last height
   document.documentElement.style.setProperty('--avail',Math.max(330,h-hd-nv-18)+'px');
 }
 addEventListener('resize',()=>fitCard());addEventListener('orientationchange',()=>setTimeout(()=>fitCard(true),300));
