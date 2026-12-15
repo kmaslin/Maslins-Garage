@@ -453,7 +453,7 @@ async function load(){
       const EPA0={bluesteel:[26,23,30],nessie:[20,18,23],cx9:[24,22,28]};let add=false;for(const c of S.cars){const e=EPA0[c.id];if(!e)continue;if(!c.epa){c.epa=e[0];add=true}if(!c.epaCity&&!c.epaHwy){c.epaCity=e[1];c.epaHwy=e[2];add=true}}if(add)save()}
     else if(d.error==='bad password'){showLogin(true);return}
   }catch(e){syncState='offline'}
-  pill();render();if(syncState==='ok')resolveGeoQueue();
+  pill();render();if(syncState==='ok'){resolveGeoQueue();flushPhotos()}
 }
 function pill(){
   const el=document.getElementById('sync');if(!el)return;
@@ -671,6 +671,9 @@ async function fetchPhoto(c){
 function shrinkImage(file){return new Promise((ok,bad)=>{const img=new Image();img.onload=()=>{const w=Math.min(1100,img.width),h=Math.round(img.height*w/img.width);
   const cv=document.createElement('canvas');cv.width=w;cv.height=h;cv.getContext('2d').drawImage(img,0,0,w,h);ok(cv.toDataURL('image/jpeg',.72));URL.revokeObjectURL(img.src)};img.onerror=bad;img.src=URL.createObjectURL(file)})}
 const CAR_SVG='<svg viewBox="0 0 64 28" aria-hidden="true"><path d="M3 21h4m10 0h28m10 0h6v-6l-6-2-9-8H22l-9 8-10 2v6"/><circle cx="12" cy="21" r="4"/><circle cx="50" cy="21" r="4"/></svg>';
+const PHQ='maslingarage.photoQueue';
+async function flushPhotos(){const q=ls.get(PHQ)||{};for(const id of Object.keys(q)){const p=ls.get(PHK+id);if(!p){delete q[id];continue}
+  try{const r=await api({action:'photo',pw:ls.get(PWKEY)||'',car:id,v:p.v,data:p.data});if(r.ok)delete q[id];else break}catch(e){break}}ls.set(PHQ,q)}
 const PEN_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M14 6l4 4"/></svg>';
 function renderCarCard(c){
   const d=photoData(c);fetchPhoto(c);
@@ -694,8 +697,12 @@ function editCar(c){
   $('#ecX').addEventListener('click',close);
   $('#ecF').addEventListener('submit',async e=>{e.preventDefault();
     if(newPhoto){$('#ecMsg').textContent='Uploading photo…';const v=Date.now().toString(36);
-      try{const r=await api({action:'photo',pw:ls.get(PWKEY)||'',car:c.id,v,data:newPhoto});if(!r.ok)throw 0;c.photo=v;ls.set(PHK+c.id,{v,data:newPhoto})}
-      catch(x){$('#ecMsg').textContent='Couldn’t upload the photo. Check your connection and try again.';return}}
+      // Keep the photo on this phone either way; if the sheet can't take it yet (offline, or the Apps Script
+      // hasn't been updated to the version with photos), it's queued and uploaded on a later sync.
+      ls.set(PHK+c.id,{v,data:newPhoto});c.photo=v;let up=false,why='';
+      try{const r=await api({action:'photo',pw:ls.get(PWKEY)||'',car:c.id,v,data:newPhoto});up=!!r.ok;why=r.error||''}catch(x){why='offline'}
+      const q=ls.get(PHQ)||{};if(up)delete q[c.id];else q[c.id]=v;ls.set(PHQ,q);
+      if(!up)setTimeout(()=>toast(why==='offline'?'Photo saved on this phone. It uploads when you’re back online.':'Photo saved on this phone only. It uploads to the sheet once the updated Apps Script is deployed.'),400)}
     if(removePhoto)c.photo='';
     Object.assign(c,{name:$('#ecN').value.trim()||c.name,year:num($('#ecY').value),make:$('#ecMk').value.trim(),model:$('#ecMd').value.trim(),color:$('#ecC').value,fuel:$('#ecG').value,status:$('#ecS').value,epa:num($('#ecE').value),epaCity:num($('#ecEc').value),epaHwy:num($('#ecEh').value)});
     const o=num($('#ecO').value);if(o!=null&&Math.round(o)!==Math.round(st.odo)){c.odoAdj=o-st.miles;c.odoSet=true}
