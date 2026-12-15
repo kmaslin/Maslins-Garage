@@ -359,7 +359,7 @@ const days=(a,b)=>Math.round((b-a)/864e5);
 const CONFIG={api:'https://script.google.com/macros/s/AKfycbyMyTjA8z9T_YuYobmyYqTR6KZGIzJHj-hApdKI6k9vY1plyrrYvaAQ-QgAr4gLvDe8/exec'};
 const LASTSYNC='maslingarage.lastSync',PWKEY='maslingarage.familyPassword',CACHE='maslingarage.cache',PEND='maslingarage.pending';
 const COLS={
-  Cars:['id','name','year','make','model','color','since','mode','cost','odoAdj','odoSet','city','factory','fuel','status','epa','photo','epaCity','epaHwy'],
+  Cars:['id','name','year','make','model','color','since','mode','cost','odoAdj','odoSet','city','factory','fuel','status','epa','photo','epaCity','epaHwy','trim'],
   Fuel:['id','car','kind','date','odo','miles','gal','price','city','partial','missed','brand','note','cost','t','grade','station','stationAddr','areaCity','areaState','areaZip'],
   Service:['id','car','item','name','date','odo','cost','note','group'],
   Schedule:['key','car','id','name','mi','mo','use','soft','oem','rec','order']};
@@ -450,6 +450,8 @@ async function load(){
         const gr=S.cars.find(c=>c.id==='bluesteel');if(gr&&+gr.city!==80){gr.city=80;n++}ls.set('maslingarage.mig.city80b',1);if(n)save()}
       // One-time: the CX-9 was front-wheel drive (EPA 22 city / 28 highway / 24 combined).
       if(!ls.get('maslingarage.mig.cx9fwd')){const m=S.cars.find(c=>c.id==='cx9');if(m){m.epa=24;m.epaCity=22;m.epaHwy=28;save()}ls.set('maslingarage.mig.cx9fwd',1)}
+      // One-time: move trim names out of the model field (Pilot TrailSport → Pilot + TrailSport).
+      if(!ls.get('maslingarage.mig.trim')){let n=0;for(const c of S.cars)if(!c.trim){const sp=splitTrim(c.model);if(sp.trim){c.model=sp.model;c.trim=sp.trim;n++}}for(const c of S.cars)if(/^crv$/i.test(c.model||'')){c.model='CR-V';n++}ls.set('maslingarage.mig.trim',1);if(n)save()}
       const EPA0={bluesteel:[26,23,30],nessie:[20,18,23],cx9:[24,22,28]};let add=false;for(const c of S.cars){const e=EPA0[c.id];if(!e)continue;if(!c.epa){c.epa=e[0];add=true}if(!c.epaCity&&!c.epaHwy){c.epaCity=e[1];c.epaHwy=e[2];add=true}}if(add)save()}
     else if(d.error==='bad password'){showLogin(true);return}
   }catch(e){syncState='offline'}
@@ -534,8 +536,11 @@ function lum(h){const m=String(h||'').match(/^#?([0-9a-f]{6})$/i);if(!m)return 0
 const isLight=h=>lum(h)>.6;
 const dispCol=c=>{const h=c?.color||'#888';return isLight(h)?'#a3aab8':h};
 // Dropdown label: year and model without the trim, e.g. '19 Golf R, '26 Pilot, '19 CX-9. Falls back to the nickname.
-const TRIMS=/\s+(TrailSport|Grand Touring|Touring|Signature|Limited|Platinum|Elite|Sport|Black Edition|EX-L|EX|LX|SE|SEL|SV|SL|XLE|LE|AWD|FWD|4WD|2WD)\b.*$/i;
-const shortLabel=c=>{const m=String(c.model||'').replace(TRIMS,'').trim();return m?(c.year?`'${String(c.year).slice(-2)} `:'')+m:c.name};
+// Trim levels split off the model ("Pilot TrailSport" → Pilot + TrailSport). R, GTI, Type R etc. are models, not trims.
+const TRIMS=/\s+((?:TrailSport|Grand Touring|Touring|Signature|Limited|Platinum|Elite|Luxury|Premium|Prestige|Eddie Bauer|King Ranch|Lariat|XLT|XL|Denali|SLT|SLE|LTZ|LT|LS|High Country|Black Edition|Carbon Edition|Reserve|EX-L|EX|LX|SE|SEL|SV|SL|XLE|LE|Autobahn|Wolfsburg)\b.*)$/i;
+function splitTrim(model){const m=String(model||'').match(TRIMS);return m?{model:String(model).slice(0,m.index).trim(),trim:m[1].trim()}:{model:String(model||'').trim(),trim:''}}
+const fullName=c=>[c.year,c.make,c.model,c.trim].filter(Boolean).join(' ');
+const shortLabel=c=>{const m=String(c.model||'').trim();return m?(c.year?`'${String(c.year).slice(-2)} `:'')+m:c.name};
 function render(){
   if(!S.cars.length){$('#fillForm').style.display='none';$('#dueList').innerHTML=`<div class="card empty">${syncState==='loading'?'Loading from the Google Sheet…':syncState==='nobackend'?'This copy isn’t connected to the Google Sheet yet.':'Couldn’t reach the Google Sheet. Pull down or reopen to retry.'}</div>`;$('#chips').innerHTML='';return}
   $('#fillForm').style.display='';
@@ -552,7 +557,7 @@ function render(){
    +(gone.length?`<label class="chip pickc ${!combo&&isRet?'on':''}" style="--cc:${esc(isRet?c.color:'#888')};--ccFg:${isRet&&isLight(c.color)?'#121624':'#fff'}"><i></i><select id="retSel" aria-label="Retired vehicles">${!isRet||combo?'<option value="" selected>Retired</option>':''}<optgroup label="Retired vehicles">${gone.map(opt).join('')}</optgroup></select><b>▾</b></label>`:'')
    +`<button class="chip combo ${combo?'on':''}" id="comboBtn" aria-pressed="${!!combo}">${combo?`Combined · ${comboCars().length}`:'Combine'}</button><button class="chip add" id="carBtn">+ Garage</button>`;
   if(!combo){const sel=isRet?$('#retSel'):$('#ownSel');if(sel)sel.value=c.id}
-  $('#pName').textContent=c.name;$('#pModel').textContent=`${c.year||''} ${c.make||''} ${c.model||''}`.trim();
+  $('#pName').textContent=c.name;$('#pModel').textContent=fullName(c);
   $('#odoTxt').textContent=n0(st.odo)+' mi';
   document.body.classList.toggle('combo',!!combo);document.body.classList.toggle('ret',!combo&&retired(c));fitCard();
   if(!combo&&retired(c)&&view==='fill'){go('stats');return}
@@ -683,7 +688,7 @@ async function flushPhotos(){const q=ls.get(PHQ)||{};for(const id of Object.keys
 const PEN_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M14 6l4 4"/></svg>';
 function renderCarCard(c){
   const d=photoData(c);fetchPhoto(c);
-  $('#carCard').innerHTML=`<div class="cimg ${d?'':'none'}" ${d?`style="background-image:url('${d}')"`:''}>${d?'':CAR_SVG}</div><div class="cinfo"><b>${esc(c.name)}</b><span>${esc([c.year,c.make,c.model].filter(Boolean).join(' '))}${retired(c)?' · Retired':''} · ${GRADES[grade(c)][0]}${c.epa?` · EPA ${c.epa} mpg`:''}</span></div><button class="pen" id="editCar" aria-label="Edit ${esc(c.name)}">${PEN_SVG}</button>`;
+  $('#carCard').innerHTML=`<div class="cimg ${d?'':'none'}" ${d?`style="background-image:url('${d}')"`:''}>${d?'':CAR_SVG}</div><div class="cinfo"><b>${esc(c.name)}</b><span>${esc(fullName(c))}${retired(c)?' · Retired':''} · ${GRADES[grade(c)][0]}${c.epa?` · EPA ${c.epa} mpg`:''}</span></div><button class="pen" id="editCar" aria-label="Edit ${esc(c.name)}">${PEN_SVG}</button>`;
 }
 document.addEventListener('click',e=>{if(e.target.closest('#editCar'))editCar(car())});
 function editCar(c){
@@ -692,7 +697,7 @@ function editCar(c){
   <div class="row"><label class="btn photoBtn">${photoData(c)?'Change photo':'Choose photo'}<input type="file" id="ecFile" accept="image/*" style="display:none"></label><button type="button" class="btn photoBtn" id="ecRm" ${photoData(c)?'':'hidden'}>Remove photo</button></div>
   <label>Nickname<input id="ecN" value="${esc(c.name)}" required></label>
   <div class="row"><label>Year<input id="ecY" inputmode="numeric" value="${esc(c.year||'')}"></label><label>Make<input id="ecMk" value="${esc(c.make||'')}"></label></div>
-  <label>Model<input id="ecMd" value="${esc(c.model||'')}"></label>
+  <div class="row"><label>Model<input id="ecMd" value="${esc(c.model||'')}" placeholder="Golf R, Pilot"></label><label>Trim<input id="ecTr" value="${esc(c.trim||'')}" placeholder="TrailSport, Limited"></label></div>
   <div class="row"><label>Theme color<input id="ecC" type="color" value="${esc(c.color||'#1e40af')}" style="padding:4px;height:44px"></label><label>Fuel grade<select id="ecG">${Object.entries(GRADES).map(([k,v])=>`<option value="${k}" ${grade(c)===k?'selected':''}>${v[0]}</option>`).join('')}</select></label></div>
   <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:10px"><span class="sm mute">EPA ratings</span><button type="button" class="modeBtn" id="ecLook">Look up on fueleconomy.gov</button></div>
   <div class="row"><label>EPA city<input id="ecEc" inputmode="decimal" value="${esc(c.epaCity||'')}" placeholder="23"></label><label>EPA highway<input id="ecEh" inputmode="decimal" value="${esc(c.epaHwy||'')}" placeholder="30"></label></div>
@@ -702,7 +707,7 @@ function editCar(c){
   $('#ecFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{newPhoto=await shrinkImage(f);removePhoto=false;$('#ecPrev').style.backgroundImage=`url('${newPhoto}')`;$('#ecPrev').textContent='';$('#ecRm').hidden=false}catch(x){$('#ecMsg').textContent='Couldn’t read that image.'}});
   $('#ecRm').addEventListener('click',()=>{newPhoto=null;removePhoto=true;$('#ecPrev').style.backgroundImage='';$('#ecPrev').textContent='No photo';$('#ecRm').hidden=true});
   $('#ecX').addEventListener('click',close);
-  $('#ecLook').addEventListener('click',()=>{const t={...c,year:num($('#ecY').value)||c.year,make:$('#ecMk').value.trim()||c.make,model:$('#ecMd').value.trim()||c.model};close();lookupEPA(Object.assign(c,{year:t.year,make:t.make,model:t.model}),false)});
+  $('#ecLook').addEventListener('click',()=>{const t={...c,year:num($('#ecY').value)||c.year,make:$('#ecMk').value.trim()||c.make,model:$('#ecMd').value.trim()||c.model,trim:$('#ecTr').value.trim()};close();lookupEPA(Object.assign(c,{year:t.year,make:t.make,model:t.model,trim:t.trim}),false)});
   $('#ecF').addEventListener('submit',async e=>{e.preventDefault();
     if(newPhoto){$('#ecMsg').textContent='Uploading photo…';const v=Date.now().toString(36);
       // Keep the photo on this phone either way; if the sheet can't take it yet (offline, or the Apps Script
@@ -712,7 +717,7 @@ function editCar(c){
       const q=ls.get(PHQ)||{};if(up)delete q[c.id];else q[c.id]=v;ls.set(PHQ,q);
       if(!up)setTimeout(()=>toast(why==='offline'?'Photo saved on this phone. It uploads when you’re back online.':'Photo saved on this phone only. It uploads to the sheet once the updated Apps Script is deployed.'),400)}
     if(removePhoto)c.photo='';
-    Object.assign(c,{name:$('#ecN').value.trim()||c.name,year:num($('#ecY').value),make:$('#ecMk').value.trim(),model:$('#ecMd').value.trim(),color:$('#ecC').value,fuel:$('#ecG').value,status:$('#ecS').value,epa:num($('#ecE').value),epaCity:num($('#ecEc').value),epaHwy:num($('#ecEh').value)});
+    Object.assign(c,{name:$('#ecN').value.trim()||c.name,year:num($('#ecY').value),make:$('#ecMk').value.trim(),model:$('#ecMd').value.trim(),trim:$('#ecTr').value.trim(),color:$('#ecC').value,fuel:$('#ecG').value,status:$('#ecS').value,epa:num($('#ecE').value),epaCity:num($('#ecEc').value),epaHwy:num($('#ecEh').value)});
     const o=num($('#ecO').value);if(o!=null&&Math.round(o)!==Math.round(st.odo)){c.odoAdj=o-st.miles;c.odoSet=true}
     fillGrade=null;save();close();render();toast('Car updated');
   });
@@ -891,8 +896,8 @@ function renderLog(c,st){
 
 function renderSvc(c,st){
   $('#svcBanner').innerHTML=c.factory
-    ?`<b>${c.year} ${esc(c.make)} ${esc(c.model)}</b> · VW factory schedule, with your Fuelly service history loaded. Countdowns use my recommended interval where it’s shorter than VW’s. <span class="mute">“No record” means nothing is logged since new. If it was done, tap <b>Done</b> and enter when.</span>`
-    :`<b>${esc(c.name)}</b> is on a generic placeholder schedule. Ask Claude to load the factory schedule for the ${c.year} ${esc(c.make)} ${esc(c.model)}.`;
+    ?`<b>${esc(fullName(c))}</b> · VW factory schedule, with your Fuelly service history loaded. Countdowns use my recommended interval where it’s shorter than VW’s. <span class="mute">“No record” means nothing is logged since new. If it was done, tap <b>Done</b> and enter when.</span>`
+    :`<b>${esc(c.name)}</b> is on a generic placeholder schedule. Ask Claude to load the factory schedule for the ${esc(fullName(c))}.`;
   const order={over:0,norec:1,soon:2,unknown:3,ok:4};
   const list=c.schedule.map(it=>({it,s:svcStatus(c,it,st.odo)})).sort((a,b)=>order[a.s.state]-order[b.s.state]);
   $('#svcList').innerHTML=list.map(({it,s})=>{
@@ -1113,26 +1118,26 @@ $('#chips').addEventListener('click',e=>{const ch=e.target.closest('[data-chip]'
 // several (e.g. manual vs automatic) are offered as a list, with the first used until you pick.
 async function lookupEPA(c,auto){
   if(auto)toast('Car added. Looking up EPA ratings…');
-  let r;try{r=await api({action:'epa',pw:ls.get(PWKEY)||'',year:c.year,make:c.make,model:c.model})}catch(e){r={ok:false,error:'offline'}}
+  let r;try{r=await api({action:'epa',pw:ls.get(PWKEY)||'',year:c.year,make:c.make,model:[c.model,c.trim].filter(Boolean).join(' ')})}catch(e){r={ok:false,error:'offline'}}
   if(r.error==='offline'&&navigator.onLine)r.error='script';
   if(!r.ok||!Array.isArray(r.list)){toast(r.error==='offline'?'Couldn’t look up EPA ratings while offline. Use the pencil on the car to try again.':(String(r.error).startsWith('epa')||r.error==='script'?'EPA lookup didn’t work: the Apps Script needs permission to reach fueleconomy.gov (run “authorize” once in the script editor).':'EPA lookup needs the updated Apps Script.')+' You can type the ratings with the pencil on the car.');return}
-  if(!r.list.length){toast(r.make?`No EPA match for ${c.year} ${c.make} ${c.model}. You can type the ratings with the pencil on the car.`:`fueleconomy.gov didn’t answer (it may be down for maintenance). Try the lookup again later from the pencil on the car.`);return}
+  if(!r.list.length){toast(r.make?`No EPA match for ${fullName(c)}. You can type the ratings with the pencil on the car.`:`fueleconomy.gov didn’t answer (it may be down for maintenance). Try the lookup again later from the pencil on the car.`);return}
   const set=o=>{c.epa=o.comb;c.epaCity=o.city;c.epaHwy=o.hwy;save();render()};
   const same=r.list.every(o=>o.city===r.list[0].city&&o.hwy===r.list[0].hwy&&o.comb===r.list[0].comb);
   set(r.list[0]);
   if(same){toast(`EPA ${r.list[0].city} city / ${r.list[0].hwy} hwy / ${r.list[0].comb} combined, from fueleconomy.gov`);return}
   $('#toast')?.classList.remove('on');
-  sheet(hd('Which version?')+`<p class="sm">fueleconomy.gov lists ${r.list.length} versions of the ${esc(c.year+' '+c.make+' '+c.model)}. Tap yours.</p><div class="slist">${r.list.map((o,i)=>`<button class="carrow" data-e="${i}" style="width:100%;text-align:left"><span style="flex:1"><b>${o.city} city · ${o.hwy} hwy · ${o.comb} combined</b><br><span class="sm mute">${esc(o.text)}</span></span></button>`).join('')}</div>`);
+  sheet(hd('Which version?')+`<p class="sm">fueleconomy.gov lists ${r.list.length} versions of the ${esc(fullName(c))}. Tap yours.</p><div class="slist">${r.list.map((o,i)=>`<button class="carrow" data-e="${i}" style="width:100%;text-align:left"><span style="flex:1"><b>${o.city} city · ${o.hwy} hwy · ${o.comb} combined</b><br><span class="sm mute">${esc(o.text)}</span></span></button>`).join('')}</div>`);
   $('#sheet').querySelectorAll('[data-e]').forEach(b=>b.addEventListener('click',()=>{const o=r.list[+b.dataset.e];set(o);close();toast(`EPA set to ${o.city} / ${o.hwy} / ${o.comb}`)}));
 }
 function garage(){
-  const row=c=>`<div style="display:flex;gap:8px;align-items:center"><button class="carrow ${c.id===S.cur?'on':''}" data-car="${c.id}"><span class="dot" style="background:${esc(c.color||'#888')};width:14px;height:14px"></span><span style="flex:1"><b>${esc(c.name)}</b><br><span class="sm mute">${c.year} ${esc(c.make)} ${esc(c.model)}</span></span></button><button class="btn" data-ret="${c.id}" style="margin-top:8px;flex:none">${retired(c)?'Un-retire':'Retire'}</button></div>`;
+  const row=c=>`<div style="display:flex;gap:8px;align-items:center"><button class="carrow ${c.id===S.cur?'on':''}" data-car="${c.id}"><span class="dot" style="background:${esc(c.color||'#888')};width:14px;height:14px"></span><span style="flex:1"><b>${esc(c.name)}</b><br><span class="sm mute">${esc(fullName(c))}</span></span></button><button class="btn" data-ret="${c.id}" style="margin-top:8px;flex:none">${retired(c)?'Un-retire':'Retire'}</button></div>`;
   sheet(hd('Garage')+[['Owned vehicles',S.cars.filter(c=>!retired(c))],['Retired vehicles',S.cars.filter(retired)]].filter(g=>g[1].length).map(([t,cs])=>`<p class="sm mute" style="margin:12px 0 0;font-weight:600">${t}</p>`+cs.map(row).join('')).join('')+
-  `<h2 style="margin-top:20px;font-size:20px">Add a car</h2><form id="carForm"><label>Nickname<input id="cN" required placeholder="e.g. The Pilot"></label><div class="row"><label>Year<input id="cY" inputmode="numeric" required></label><label>Make<input id="cMk" required></label></div><div class="row"><label>Fuel grade<select id="cF">${Object.entries(GRADES).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('')}</select></label><label>Model<input id="cMd" required></label></div><div class="row"><label>EPA city<input id="cEc" inputmode="decimal" placeholder="blank = auto"></label><label>EPA highway<input id="cEh" inputmode="decimal" placeholder="blank = auto"></label></div><div class="row"><label>EPA combined<input id="cE" inputmode="decimal" placeholder="blank = auto"></label><label>Current odometer<input id="cO" inputmode="numeric" placeholder="blank = auto"></label></div><div class="row"><label>Theme color<input id="cC" type="color" value="#9b1c31" style="padding:4px;height:44px"></label><label>Status<select id="cS"><option value="owned">Owned</option><option value="retired">Retired</option></select></label></div><p class="sm mute" style="margin:8px 0 0">Leave the EPA boxes blank and they’re looked up on fueleconomy.gov. Leave the odometer blank and it’s set by your first fill-up or an imported history.</p><div class="acts"><button class="btn pri">Add car</button></div></form>`);
+  `<h2 style="margin-top:20px;font-size:20px">Add a car</h2><form id="carForm"><label>Nickname<input id="cN" required placeholder="e.g. The Pilot"></label><div class="row"><label>Year<input id="cY" inputmode="numeric" required></label><label>Make<input id="cMk" required></label></div><div class="row"><label>Fuel grade<select id="cF">${Object.entries(GRADES).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('')}</select></label><label>Model<input id="cMd" required placeholder="Golf R, Pilot"></label></div><label>Trim<input id="cTr" placeholder="optional: TrailSport, Limited, Eddie Bauer"></label><div class="row"><label>EPA city<input id="cEc" inputmode="decimal" placeholder="blank = auto"></label><label>EPA highway<input id="cEh" inputmode="decimal" placeholder="blank = auto"></label></div><div class="row"><label>EPA combined<input id="cE" inputmode="decimal" placeholder="blank = auto"></label><label>Current odometer<input id="cO" inputmode="numeric" placeholder="blank = auto"></label></div><div class="row"><label>Theme color<input id="cC" type="color" value="#9b1c31" style="padding:4px;height:44px"></label><label>Status<select id="cS"><option value="owned">Owned</option><option value="retired">Retired</option></select></label></div><p class="sm mute" style="margin:8px 0 0">Leave the EPA boxes blank and they’re looked up on fueleconomy.gov. Leave the odometer blank and it’s set by your first fill-up or an imported history.</p><div class="acts"><button class="btn pri">Add car</button></div></form>`);
   $('#sheet').querySelectorAll('[data-car]').forEach(b=>b.addEventListener('click',()=>{close();switchCar(b.dataset.car)}));
   $('#sheet').querySelectorAll('[data-ret]').forEach(b=>b.addEventListener('click',()=>{const c=S.cars.find(x=>x.id===b.dataset.ret);c.status=retired(c)?'owned':'retired';save();close();render();garage()}));
   $('#carForm').addEventListener('submit',e=>{e.preventDefault();const id=uid();const cols=['#9b1c31','#0f766e','#7c3aed','#b45309','#334155'];
-    S.cars.push({id,fuel:$('#cF').value,status:$('#cS').value,name:$('#cN').value.trim(),year:+$('#cY').value,make:$('#cMk').value.trim(),model:$('#cMd').value.trim(),color:$('#cC').value||cols[S.cars.length%cols.length],since:today(),mode:'odo',cost:'ppg',odoSet:true,odoAdj:+num($('#cO').value)||0,epa:num($('#cE').value),epaCity:num($('#cEc').value),epaHwy:num($('#cEh').value),city:50,factory:false,schedule:GENERIC.map(x=>({...x}))});
+    S.cars.push({id,fuel:$('#cF').value,status:$('#cS').value,name:$('#cN').value.trim(),year:+$('#cY').value,make:$('#cMk').value.trim(),...(()=>{const t=$('#cTr').value.trim(),sp=t?{model:$('#cMd').value.trim(),trim:t}:splitTrim($('#cMd').value);return sp})(),color:$('#cC').value||cols[S.cars.length%cols.length],since:today(),mode:'odo',cost:'ppg',odoSet:true,odoAdj:+num($('#cO').value)||0,epa:num($('#cE').value),epaCity:num($('#cEc').value),epaHwy:num($('#cEh').value),city:50,factory:false,schedule:GENERIC.map(x=>({...x}))});
     S.cur=id;save();close();render();const nc=S.cars.find(x=>x.id===id);if(!nc.epa&&!nc.epaCity&&!nc.epaHwy)lookupEPA(nc,true);else toast(retired(S.cars.at(-1))?'Car added. Import its Fuelly history from Log → Import / export.':'Car added. Ask Claude to load its factory schedule.')});
 }
 
@@ -1305,7 +1310,7 @@ const retired=c=>c&&c.status==='retired';
 const comboCars=()=>S.cars.filter(c=>(combo||[]).includes(c.id));
 function comboPicker(){
   const sel=new Set(ls.get(COMBO_SEL)||S.cars.map(c=>c.id));
-  sheet(hd('Combine cars')+`<form id="kF" class="pick"><h3>Pick any cars<span><button type="button" data-all="1">All</button><button type="button" data-all="0">None</button></span></h3>${[['Owned vehicles',S.cars.filter(c=>!retired(c))],['Retired vehicles',S.cars.filter(retired)]].filter(g=>g[1].length).map(([t,cs])=>`<p class="sm mute" style="margin:12px 0 0;font-weight:600">${t}</p>`+cs.map(c=>`<label class="row2"><input type="checkbox" value="${esc(c.id)}" ${sel.has(c.id)?'checked':''}><span class="dot" style="background:${esc(c.color)}"></span>${esc(shortLabel(c))} <span class="mute">${esc(c.name)}</span> <span class="sm mute">${c.year} ${esc(c.make)} ${esc(c.model)} · ${GRADES[grade(c)][0]}</span></label>`).join('')).join('')}<div class="acts"><button class="btn pri">Show combined stats</button></div><p class="sm" id="kMsg"></p></form>`);
+  sheet(hd('Combine cars')+`<form id="kF" class="pick"><h3>Pick any cars<span><button type="button" data-all="1">All</button><button type="button" data-all="0">None</button></span></h3>${[['Owned vehicles',S.cars.filter(c=>!retired(c))],['Retired vehicles',S.cars.filter(retired)]].filter(g=>g[1].length).map(([t,cs])=>`<p class="sm mute" style="margin:12px 0 0;font-weight:600">${t}</p>`+cs.map(c=>`<label class="row2"><input type="checkbox" value="${esc(c.id)}" ${sel.has(c.id)?'checked':''}><span class="dot" style="background:${esc(c.color)}"></span>${esc(shortLabel(c))} <span class="mute">${esc(c.name)}</span> <span class="sm mute">${esc(fullName(c))} · ${GRADES[grade(c)][0]}</span></label>`).join('')).join('')}<div class="acts"><button class="btn pri">Show combined stats</button></div><p class="sm" id="kMsg"></p></form>`);
   $('#kF').addEventListener('click',e=>{const h=e.target.closest('[data-all]');if(h)$('#kF').querySelectorAll('input').forEach(i=>i.checked=h.dataset.all==='1')});
   $('#kF').addEventListener('submit',e=>{e.preventDefault();const ids=[...$('#kF').querySelectorAll('input:checked')].map(i=>i.value);if(ids.length<1){$('#kMsg').textContent='Pick at least one car.';return}
     combo=ids;ls.set(COMBO_SEL,ids);ls.set(COMBO_ON,true);close();go('combo')});
