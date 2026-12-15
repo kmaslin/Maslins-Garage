@@ -440,6 +440,9 @@ async function load(){
     if(!d.ok&&d.error!=='bad password')d=await(await fetch(CONFIG.api,{cache:'no-store'})).json(); // older script without password-protected reads
     if(d.ok&&!pending.length){S=fromServer(d);snap=rows(S);ls.set(CACHE,S);syncState='ok';ls.set(LASTSYNC,Date.now());
       // One-time: EPA combined ratings for the original three cars (fueleconomy.gov), if not set yet.
+      // One-time (per device): Golf R fill-ups from Oct 22, 2026 on were 80% city driving.
+      if(!ls.get('maslingarage.mig.city80')){let n=0;for(const x of S.fuel)if(x.car==='bluesteel'&&x.kind==='fuel'&&x.date>='2026-10-22'&&+x.city!==80){x.city=80;n++}
+        const gr=S.cars.find(c=>c.id==='bluesteel');if(gr&&+gr.city!==80){gr.city=80;n++}ls.set('maslingarage.mig.city80',1);if(n)save()}
       const EPA0={bluesteel:[26,23,30],nessie:[20,18,23],cx9:[23,20,26]};let add=false;for(const c of S.cars){const e=EPA0[c.id];if(!e)continue;if(!c.epa){c.epa=e[0];add=true}if(!c.epaCity&&!c.epaHwy){c.epaCity=e[1];c.epaHwy=e[2];add=true}}if(add)save()}
     else if(d.error==='bad password'){showLogin(true);return}
   }catch(e){syncState='offline'}
