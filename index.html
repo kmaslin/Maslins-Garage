@@ -533,6 +533,9 @@ let view='fill';
 function lum(h){const m=String(h||'').match(/^#?([0-9a-f]{6})$/i);if(!m)return 0;const n=parseInt(m[1],16),f=v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4};return .2126*f(n>>16&255)+.7152*f(n>>8&255)+.0722*f(n&255)}
 const isLight=h=>lum(h)>.6;
 const dispCol=c=>{const h=c?.color||'#888';return isLight(h)?'#a3aab8':h};
+// Dropdown label: year and model without the trim, e.g. '19 Golf R, '26 Pilot, '19 CX-9. Falls back to the nickname.
+const TRIMS=/\s+(TrailSport|Grand Touring|Touring|Signature|Limited|Platinum|Elite|Sport|Black Edition|EX-L|EX|LX|SE|SEL|SV|SL|XLE|LE|AWD|FWD|4WD|2WD)\b.*$/i;
+const shortLabel=c=>{const m=String(c.model||'').replace(TRIMS,'').trim();return m?(c.year?`'${String(c.year).slice(-2)} `:'')+m:c.name};
 function render(){
   if(!S.cars.length){$('#fillForm').style.display='none';$('#dueList').innerHTML=`<div class="card empty">${syncState==='loading'?'Loading from the Google Sheet…':syncState==='nobackend'?'This copy isn’t connected to the Google Sheet yet.':'Couldn’t reach the Google Sheet. Pull down or reopen to retry.'}</div>`;$('#chips').innerHTML='';return}
   $('#fillForm').style.display='';
@@ -541,7 +544,7 @@ function render(){
   const dsx=document.documentElement.style,lt=isLight(accent);dsx.setProperty('--car',accent);dsx.setProperty('--blue2',lt?'#a3aab8':accent);dsx.setProperty('--onCar',lt?'#121624':'#fff');
   if(lt)dsx.setProperty('--carT','light-dark(#5d6478,#e8eaf0)');else dsx.removeProperty('--carT');
   const owned=S.cars.filter(x=>!retired(x)),gone=S.cars.filter(retired),isRet=retired(c);
-  const opt=x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`;
+  const opt=x=>`<option value="${esc(x.id)}">${esc(shortLabel(x))}</option>`;
   $('#chips').innerHTML=`<label class="chip pickc ${!combo&&!isRet?'on':''}" style="--cc:${esc(!isRet?c.color:'#888')};--ccFg:${!isRet&&isLight(c.color)?'#121624':'#fff'}"><i></i><select id="ownSel" aria-label="Owned vehicles">${isRet||combo?'<option value="" selected>Owned</option>':''}<optgroup label="Owned vehicles">${owned.map(opt).join('')}</optgroup></select><b>▾</b></label>`
    +(gone.length?`<label class="chip pickc ${!combo&&isRet?'on':''}" style="--cc:${esc(isRet?c.color:'#888')};--ccFg:${isRet&&isLight(c.color)?'#121624':'#fff'}"><i></i><select id="retSel" aria-label="Retired vehicles">${!isRet||combo?'<option value="" selected>Retired</option>':''}<optgroup label="Retired vehicles">${gone.map(opt).join('')}</optgroup></select><b>▾</b></label>`:'')
    +`<button class="chip combo ${combo?'on':''}" id="comboBtn" aria-pressed="${!!combo}">${combo?`Combined · ${comboCars().length}`:'Combine'}</button><button class="chip add" id="carBtn">+ Garage</button>`;
