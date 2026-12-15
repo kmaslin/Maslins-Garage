@@ -452,6 +452,9 @@ async function load(){
       if(!ls.get('maslingarage.mig.cx9fwd')){const m=S.cars.find(c=>c.id==='cx9');if(m){m.epa=24;m.epaCity=22;m.epaHwy=28;save()}ls.set('maslingarage.mig.cx9fwd',1)}
       // One-time: move trim names out of the model field (Pilot TrailSport → Pilot + TrailSport).
       if(!ls.get('maslingarage.mig.trim')){let n=0;for(const c of S.cars)if(!c.trim){const sp=splitTrim(c.model);if(sp.trim){c.model=sp.model;c.trim=sp.trim;n++}}for(const c of S.cars)if(/^crv$/i.test(c.model||'')){c.model='CR-V';n++}ls.set('maslingarage.mig.trim',1);if(n)save()}
+      // One-time: clearer theme colors for the retired cars, picked to stay distinct from the Golf R's blue,
+      // the Pilot's green and the GTI's white (including for colorblind viewers) on every chart.
+      if(!ls.get('maslingarage.mig.retcol')){const C={cx9:'#7a5cff',uvvua9zk:'#e07b28',eb89c9lg:'#f2c14e'};let n=0;for(const c of S.cars)if(C[c.id]&&c.color!==C[c.id]){c.color=C[c.id];n++}ls.set('maslingarage.mig.retcol',1);if(n)save()}
       const EPA0={bluesteel:[26,23,30],nessie:[20,18,23],cx9:[24,22,28]};let add=false;for(const c of S.cars){const e=EPA0[c.id];if(!e)continue;if(!c.epa){c.epa=e[0];add=true}if(!c.epaCity&&!c.epaHwy){c.epaCity=e[1];c.epaHwy=e[2];add=true}}if(add)save()}
     else if(d.error==='bad password'){showLogin(true);return}
   }catch(e){syncState='offline'}
@@ -534,6 +537,7 @@ let view='fill';
 // Very light paint (e.g. Pure White) needs dark text on it, and a grey stand-in on charts and accents.
 function lum(h){const m=String(h||'').match(/^#?([0-9a-f]{6})$/i);if(!m)return 0;const n=parseInt(m[1],16),f=v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4};return .2126*f(n>>16&255)+.7152*f(n>>8&255)+.0722*f(n&255)}
 const isLight=h=>lum(h)>.6;
+const darkText=h=>lum(h)>.28; // white text would be hard to read on this paint (gold, orange, white)
 const dispCol=c=>{const h=c?.color||'#888';return isLight(h)?'#a3aab8':h};
 // Dropdown label: year and model without the trim, e.g. '19 Golf R, '26 Pilot, '19 CX-9. Falls back to the nickname.
 // Trim levels split off the model ("Pilot TrailSport" → Pilot + TrailSport). R, GTI, Type R etc. are models, not trims.
@@ -546,15 +550,15 @@ function render(){
   $('#fillForm').style.display='';
   const c=car(),st=stats(c);
   const accent=combo?'#3f4656':(c.color||'#1e40af');
-  const dsx=document.documentElement.style,lt=isLight(accent);dsx.setProperty('--car',accent);dsx.setProperty('--blue2',lt?'#a3aab8':accent);dsx.setProperty('--onCar',lt?'#121624':'#fff');
+  const dsx=document.documentElement.style,lt=isLight(accent);dsx.setProperty('--car',accent);dsx.setProperty('--blue2',lt?'#a3aab8':accent);dsx.setProperty('--onCar',darkText(accent)?'#121624':'#fff');
   if(lt)dsx.setProperty('--carT','light-dark(#5d6478,#e8eaf0)');else dsx.removeProperty('--carT');
   // Most recent fill-up first (cars with none yet go last, in the order they were added).
   const lastF={};for(const f of S.fuel)if(f.kind==='fuel'&&(!lastF[f.car]||f.date>lastF[f.car]))lastF[f.car]=f.date;
   const byRecent=(a,b)=>(lastF[b.id]||'').localeCompare(lastF[a.id]||'');
   const owned=S.cars.filter(x=>!retired(x)).sort(byRecent),gone=S.cars.filter(retired).sort(byRecent),isRet=retired(c);
   const opt=x=>`<option value="${esc(x.id)}">${esc(shortLabel(x))}</option>`;
-  $('#chips').innerHTML=`<label class="chip pickc ${!combo&&!isRet?'on':''}" style="--cc:${esc(!isRet?c.color:'#888')};--ccFg:${!isRet&&isLight(c.color)?'#121624':'#fff'}"><i></i><select id="ownSel" aria-label="Owned vehicles">${isRet||combo?'<option value="" selected>Owned</option>':''}<optgroup label="Owned vehicles">${owned.map(opt).join('')}</optgroup></select><b>▾</b></label>`
-   +(gone.length?`<label class="chip pickc ${!combo&&isRet?'on':''}" style="--cc:${esc(isRet?c.color:'#888')};--ccFg:${isRet&&isLight(c.color)?'#121624':'#fff'}"><i></i><select id="retSel" aria-label="Retired vehicles">${!isRet||combo?'<option value="" selected>Retired</option>':''}<optgroup label="Retired vehicles">${gone.map(opt).join('')}</optgroup></select><b>▾</b></label>`:'')
+  $('#chips').innerHTML=`<label class="chip pickc ${!combo&&!isRet?'on':''}" style="--cc:${esc(!isRet?c.color:'#888')};--ccFg:${!isRet&&darkText(c.color)?'#121624':'#fff'}"><i></i><select id="ownSel" aria-label="Owned vehicles">${isRet||combo?'<option value="" selected>Owned</option>':''}<optgroup label="Owned vehicles">${owned.map(opt).join('')}</optgroup></select><b>▾</b></label>`
+   +(gone.length?`<label class="chip pickc ${!combo&&isRet?'on':''}" style="--cc:${esc(isRet?c.color:'#888')};--ccFg:${isRet&&darkText(c.color)?'#121624':'#fff'}"><i></i><select id="retSel" aria-label="Retired vehicles">${!isRet||combo?'<option value="" selected>Retired</option>':''}<optgroup label="Retired vehicles">${gone.map(opt).join('')}</optgroup></select><b>▾</b></label>`:'')
    +`<button class="chip combo ${combo?'on':''}" id="comboBtn" aria-pressed="${!!combo}">${combo?`Combined · ${comboCars().length}`:'Combine'}</button><button class="chip add" id="carBtn">+ Garage</button>`;
   if(!combo){const sel=isRet?$('#retSel'):$('#ownSel');if(sel)sel.value=c.id}
   $('#pName').textContent=c.name;$('#pModel').textContent=fullName(c);
