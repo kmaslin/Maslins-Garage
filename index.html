@@ -458,7 +458,7 @@ async function load(){
       const EPA0={bluesteel:[26,23,30],nessie:[20,18,23],cx9:[24,22,28]};let add=false;for(const c of S.cars){const e=EPA0[c.id];if(!e)continue;if(!c.epa){c.epa=e[0];add=true}if(!c.epaCity&&!c.epaHwy){c.epaCity=e[1];c.epaHwy=e[2];add=true}}if(add)save()}
     else if(d.error==='bad password'){showLogin(true);return}
   }catch(e){syncState='offline'}
-  pill();render();if(syncState==='ok'){resolveGeoQueue();flushPhotos()}
+  pill();render();openLink();if(syncState==='ok'){resolveGeoQueue();flushPhotos()}
 }
 function pill(){
   const el=document.getElementById('sync');if(!el)return;
@@ -1463,7 +1463,20 @@ function fitCard(force){
 }
 addEventListener('resize',()=>fitCard());addEventListener('orientationchange',()=>setTimeout(()=>fitCard(true),300));
 document.fonts?.ready.then(()=>fitCard(true));
-pill();render();load();fitCard(true);
+// Links from the Home Screen widget: #fill?car=<id> opens that car on the Fill up page.
+// On a phone that has no saved data yet, the car is remembered until the sheet has loaded.
+let linkCar=null;
+function openLink(){
+  const m=location.hash.match(/^#fill\?(.*)$/);
+  if(m){linkCar=new URLSearchParams(m[1]).get('car');history.replaceState(null,'',location.pathname+location.search)}
+  const c=linkCar&&S.cars.find(x=>x.id===linkCar);if(!c||retired(c))return;
+  linkCar=null;close();
+  if(combo){combo=null;ls.set(COMBO_ON,false)}
+  if(S.cur!==c.id)switchCar(c.id); // the same car keeps anything already typed
+  go('fill');
+}
+addEventListener('hashchange',openLink);
+pill();render();openLink();load();fitCard(true);
 }
 </script>
 </body>
