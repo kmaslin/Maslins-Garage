@@ -644,7 +644,7 @@ function drawGauge(c,st,mpg,label,sub,idle){
   const f=mpg!=null?Math.max(.004,fr(mpg)):0;
   $('#gFil').setAttribute('d',f?gArc(0,f):'');$('#gFil').style.display=f?'':'none';
   const [kx,ky]=gPt(f);$('#gKnob').setAttribute('cx',kx);$('#gKnob').setAttribute('cy',ky);$('#gKnob').style.display=f?'':'none';
-  const epa=+c.epa;$('#gEpa').style.display=epa?'':'none';
+  const epa=Math.round(epaFor(c,$('#iCity').value!==''?+$('#iCity').value:c.city)||0);$('#gEpa').style.display=epa?'':'none';
   if(epa){const e=fr(epa),a=(210-240*e)*Math.PI/180,cs=Math.cos(a),sn=Math.sin(a);
     const L=$('#gEpaL');L.setAttribute('x1',GX+(GR-10)*cs);L.setAttribute('y1',GY-(GR-10)*sn);L.setAttribute('x2',GX+(GR+11)*cs);L.setAttribute('y2',GY-(GR+11)*sn);
     const T=$('#gEpaT'),tx=GX+(GR+20)*cs,ty=GY-(GR+20)*sn;T.textContent='EPA '+epa;T.setAttribute('x',tx);T.setAttribute('y',ty+4);T.setAttribute('text-anchor',cs>.25?'start':cs<-.25?'end':'middle')}
@@ -658,6 +658,10 @@ const YRS={'3y':3,'5y':5,'10y':10};
 const perN=per=>YRS[per]?YRS[per]*12:per==='ytd'?pd(today()).getMonth()+1:12;
 // 5 and 10 years (and All time) chart one bar per year; shorter periods chart months.
 const perYearly=per=>per==='all'||per==='5y'||per==='10y';
+// Yearly bars only make sense with two or more years of driving; a newer car stays on monthly bars.
+const spanYearly=(per,first,last)=>perYearly(per)&&(pd((last||today()).slice(0,10).padEnd(10,'-01').slice(0,10))-pd(first.slice(0,7)+'-01'))/(864e5*30.44)>=24;
+// Months in the period when at least one of these cars was driven (so a gap between cars doesn't drag the pace down).
+function activeMonths(cars,per){const from=perStart(per).slice(0,7),set=new Set();for(const c of cars){const mb=milesByMonth(stats(c));for(const k in mb)if(mb[k]>0&&(per==='all'||k>=from))set.add(k)}return Math.max(1,set.size)}
 function perKeys(per){return lastMonths(perN(per))}
 const isoD=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const shiftY=(iso,n)=>{const d=pd(iso);d.setFullYear(d.getFullYear()+n);return isoD(d)};
@@ -769,17 +773,18 @@ function costOf(cars,per,win){
     for(const n of S.fuel)if(n.car===c.id&&n.kind==='note'&&inW(n.date))other+=+n.cost||0;
     const f=st.f[0]?.date||c.since,l=retired(c)&&st.f.length?st.f[st.f.length-1].date:today();if(!first||f<first)first=f;if(!last||l>last)last=l}
   const start=per==='all'?first:[perStart(per),first].sort().pop(),months=Math.max(1,(pd(last)-pd(start))/(864e5*30.44));
-  return {fuel,svc,other,miles,total:fuel+svc+other,months};
+  return {fuel,svc,other,miles,total:fuel+svc+other,months:cars.length>1&&!win?activeMonths(cars,per):months,ret:cars.every(retired)};
 }
+const money0=v=>money(v).replace(/\.\d\d$/,'');
 function renderCost(el,k,compact){
   const parts=[['Fuel',k.fuel,'var(--blue2)'],['Service',k.svc,'#d97706'],['Other',k.other,'#64748b']];
   if(compact){el.innerHTML=`<div class="costbar" style="margin-top:4px">${parts.filter(p=>p[1]>0).map(p=>`<i style="width:${(p[1]/k.total*100).toFixed(1)}%;background:${p[2]}" data-tip="${p[0]}: ${money(p[1])}"></i>`).join('')}</div>
     <div class="legend">${parts.map(p=>`<span><i style="background:${p[2]}"></i> ${p[0]} ${money(p[1])}</span>`).join('')}</div>
-    <p class="sm" style="margin:10px 0 0">On pace for <b>${money(k.total/k.months*12)}</b> a year · fuel alone ${k.miles?'$'+(k.fuel/k.miles).toFixed(3):'—'} a mile</p>`;return}
+    <p class="sm" style="margin:10px 0 0">${k.ret?'Averaged':'On pace for'} <b>${money0(k.total/k.months*12)}</b> a year${k.ret?' while owned':''} · fuel alone ${k.miles?'$'+(k.fuel/k.miles).toFixed(3):'—'} a mile</p>`;return}
   el.innerHTML=`<div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><span class="big" style="font-size:36px;font-weight:700">${money(k.total)}</span><span class="sm mute">total in this period</span></div>
   <div class="costbar">${parts.filter(p=>p[1]>0).map(p=>`<i style="width:${(p[1]/k.total*100).toFixed(1)}%;background:${p[2]}" data-tip="${p[0]}: ${money(p[1])}"></i>`).join('')}</div>
   <div class="legend">${parts.map(p=>`<span><i style="background:${p[2]}"></i> ${p[0]} ${money(p[1])}</span>`).join('')}</div>
-  <div class="costgrid"><div><b>${k.miles?'$'+(k.total/k.miles).toFixed(3):'—'}</b><span class="sm mute">per mile, all-in</span></div><div><b>${k.miles?'$'+(k.fuel/k.miles).toFixed(3):'—'}</b><span class="sm mute">per mile, fuel only</span></div><div><b>${money(k.total/k.months*12)}</b><span class="sm mute">a year at this pace</span></div></div>
+  <div class="costgrid"><div><b>${k.miles?'$'+(k.total/k.miles).toFixed(3):'—'}</b><span class="sm mute">per mile, all-in</span></div><div><b>${k.miles?'$'+(k.fuel/k.miles).toFixed(3):'—'}</b><span class="sm mute">per mile, fuel only</span></div><div><b>${money0(k.total/k.months*12)}</b><span class="sm mute">${k.ret?'a year while owned':'a year at this pace'}</span></div></div>
   <p class="sm mute" style="margin:8px 0 0">Service counts what’s logged with a cost. “Other” is notes with a cost (car washes, tolls, parts). Purchase price, insurance and registration aren’t included.</p>`;
 }
 function yearTable(c,st){
@@ -794,24 +799,29 @@ function yearTable(c,st){
 }
 function epaFor(c,cityPct){const C=+c.epaCity,H=+c.epaHwy;if(C&&H){const p=Math.min(100,Math.max(0,cityPct??55))/100;return 1/(p/C+(1-p)/H)}return +c.epa||null}
 function renderStats(c,stAll){
-  const per=curPer(),st=periodStats(c,stAll,per);renderCarCard(c);renderCost($('#costBox'),costOf([c],per));
+  // A retired car only offers the periods it was driven in; anything shorter falls back to All.
+  const ret=retired(c),has=p=>p==='all'||stAll.f.some(x=>inPer(x.date,p));
+  for(const b of $('#periodSeg2').children)b.hidden=ret&&!has(b.dataset.p);
+  let per=curPer();if(!has(per))per='all';
+  const st=periodStats(c,stAll,per);renderCarCard(c);renderCost($('#costBox'),costOf([c],per));
   for(const b of $('#periodSeg2').children)b.classList.toggle('on',b.dataset.p===per);
-  $('#periodNote').textContent=per==='all'?'':`${fd(perStart(per))} – today`;
+  $('#periodNote').textContent=per==='all'?(ret&&stAll.f.length?`Retired · last fill-up ${fd(stAll.f[stAll.f.length-1].date)}`:''):`${fd(perStart(per))} – today`;
   $('#statTiles').innerHTML=[
     ['main',n1(st.avg),'Avg MPG',(()=>{const e=epaFor(c,st.city);return e&&st.avg?`EPA ${n1(e)} · ${st.avg>=e?'+':'−'}${Math.abs((st.avg/e-1)*100).toFixed(0)}%`:''})()],
-    ['',n1(st.last?.mpg),'Last MPG',st.last&&st.avg?((st.last.mpg-st.avg>=0?'+':'')+(st.last.mpg-st.avg).toFixed(1)+' vs avg'):''],
+    ['',n1(st.last?.mpg),'Last MPG',st.last&&st.avg?((st.last.mpg-st.avg>=0?'+':'−')+Math.abs(st.last.mpg-st.avg).toFixed(1)+' vs avg'):''],
     ['',n1(st.best?.mpg),'Best MPG',st.best?fd(st.best.date):'']
   ].map(t=>`<div class="tile ${t[0]}"><span class="big">${t[1]}</span><span class="sm mute">${t[2]}</span><span class="sm mute">${t[3]}</span></div>`).join('');
-  const pw=prevWin(per),ly=pw?winStats(stAll,pw.from,pw.to):null,has=ly&&ly.n>0;
+  const pw=prevWin(per),ly=pw?winStats(stAll,pw.from,pw.to):null,hasLY=ly&&ly.n>0;
   $('#statFigs').innerHTML=[
-    [n0(st.miles),(per==='all'?'Total miles tracked':'Miles driven'),has?vsLY(st.miles,ly.miles,0):(per!=='all'?n0(st.miles/st.months*12)+' a year at this pace':'')],
-    [money(st.spent),per==='all'?'Total spent on fuel':'Spent on fuel',has?vsLY(st.spent,ly.spent,-1):''],
-    [n1(st.avg),'Avg MPG',has&&ly.mpg?vsLY(st.avg,ly.mpg,1):''],
+    [n0(st.miles),(per==='all'?'Total miles tracked':'Miles driven'),`${n0(st.miles/st.months*12)} a year${ret?' while owned':per==='all'?' on average':' at this pace'}`+(hasLY?'<br>'+vsLY(st.miles,ly.miles,0):'')],
+    [money(st.spent),per==='all'?'Total spent on fuel':'Spent on fuel',hasLY?vsLY(st.spent,ly.spent,-1):''],
+    [n1(st.avg),'Avg MPG',hasLY&&ly.mpg?vsLY(st.avg,ly.mpg,1):''],
     [n0(st.count),'Fill-ups · '+st.perMonth.toFixed(1)+' a month','']
   ].map(x=>`<div><b>${x[0]}</b><span class="sm mute">${x[1]}</span>${x[2]?`<span class="sm" style="display:block">${x[2]}</span>`:''}</div>`).join('');
-  drawMpg([c],per,'s');drawMiles(stAll,per);yearTable(c,stAll);drawPrice(stAll,per);stationList(st.f,$('#stList'));brandList(st,$('#brandList'));drawCityPrices([c],'s',per);
+  drawMpg([c],per,'s');drawMiles(stAll,per);yearTable(c,stAll);drawPrice(stAll,per);statsPer=per;stationList(st.f,$('#stList'));brandList(st,$('#brandList'));drawCityPrices([c],'s',per);
 }
-const ro=new ResizeObserver(()=>{if(view!=='stats')return;const st=stats(car());drawMpg([car()],curPer(),'s');drawMiles(st,curPer());drawPrice(st,curPer())});
+let statsPer='12';
+const ro=new ResizeObserver(()=>{if(view!=='stats')return;const st=stats(car());drawMpg([car()],statsPer,'s');drawMiles(st,statsPer);drawPrice(st,statsPer)});
 ['#sMpgSvg','#milesSvg','#priceSvg'].forEach(q=>ro.observe($(q)));
 
 // ---- MPG over time: monthly average for each car, with a least-squares trend ----
@@ -824,7 +834,8 @@ function drawMpg(cars,per,pre){
     const roll=k=>{let m=0,g=0;const d=pd(k+'-01');for(let j=0;j<3;j++){const x=new Date(d);x.setMonth(d.getMonth()-j);const o=by[ym(x)];if(o){m+=o.m;g+=o.g}}return g?m/g:null};return {c,by,roll}});
   const firstData=ser.flatMap(o=>Object.keys(o.by)).sort()[0];
   let ks=per!=='all'?lastMonths(perN(per)):per==='all'?(firstData?(()=>{const L=lastMonths(400);return L.slice(L.indexOf(firstData))})():[]):lastMonths(12);
-  ks=ks.filter(k=>k>=(firstData||'9'));
+  const lastData=ser.flatMap(o=>Object.keys(o.by)).sort().pop();
+  ks=ks.filter(k=>k>=(firstData||'9')&&(!lastData||k<=lastData||cars.some(c=>!retired(c))));
   const lines=ser.map(o=>{const pts=ks.map((k,i)=>o.by[k]?{i,v:o.by[k].m/o.by[k].g,k}:null).filter(Boolean),rl=ks.map((k,i)=>{const v=o.roll(k);return v==null?null:{i,v}}).filter(Boolean);
     let fit=null;if(pts.length>=3){const mx=pts.reduce((a,p)=>a+p.i,0)/pts.length,my=pts.reduce((a,p)=>a+p.v,0)/pts.length,den=pts.reduce((a,p)=>a+(p.i-mx)**2,0)||1,sl=pts.reduce((a,p)=>a+(p.i-mx)*(p.v-my),0)/den;fit={sl,f:i=>my+sl*(i-mx),i0:pts[0].i,i1:pts.at(-1).i}}
     return {c:o.c,pts,rl,fit}}).filter(L=>L.pts.length);
@@ -849,9 +860,9 @@ function drawMpg(cars,per,pre){
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g+body+hits+lab;
   const span=ks.length>24?'per year':`over ${ks.length} months`,chg=L=>L.fit?L.fit.sl*(ks.length>24?12:ks.length-1):null;
   if(one){const L=lines[0],d=chg(L);txt.style.color=d==null?'':d>=0?'var(--ok)':'var(--bad)';
-    txt.textContent=d==null?'Trend appears after 3 months with full tanks.':`${d>=0?'▲ Improving':'▼ Getting worse'} · ${d>=0?'+':'−'}${Math.abs(d).toFixed(1)} mpg ${span}`;
+    txt.textContent=d==null?'Trend appears after 3 months with full tanks.':Math.abs(d)<.05?`Steady · ±0.0 mpg ${span}`:`${d>=0?'▲ Improving':'▼ Getting worse'} · ${d>=0?'+':'−'}${Math.abs(d).toFixed(1)} mpg ${span}`;if(d!=null&&Math.abs(d)<.05)txt.style.color='';
     leg.innerHTML=`<span>— 3-month average</span><span>● single months</span><span>– – trend</span>`+(epa?`<span>· · · EPA ${n1(epa)}${cars[0].epaCity&&cars[0].epaHwy?` at ${Math.round(periodStats(cars[0],stats(cars[0]),per).city)}% city`:''}</span>`:'')}
-  else{txt.style.color='';txt.innerHTML=lines.map(L=>{const d=chg(L);return `${esc(shortLabel(L.c))} ${d==null?'<span class="mute">—</span>':`<span style="color:${d>=0?'var(--ok)':'var(--bad)'}">${d>=0?'▲ +':'▼ −'}${Math.abs(d).toFixed(1)}</span>`}`}).join(' · ')+` <span class="mute" style="font-weight:500">mpg ${span}</span>`;
+  else{txt.style.color='';txt.innerHTML=lines.map(L=>{const d=chg(L);return `${esc(shortLabel(L.c))} ${d==null?'<span class="mute">—</span>':Math.abs(d)<.05?'<span class="mute">±0.0</span>':`<span style="color:${d>=0?'var(--ok)':'var(--bad)'}">${d>=0?'▲ +':'▼ −'}${Math.abs(d).toFixed(1)}</span>`}`}).join(' · ')+` <span class="mute" style="font-weight:500">mpg ${span}</span>`;
     leg.innerHTML=lines.map(L=>`<span><i style="background:${esc(dispCol(L.c))}"></i> ${esc(shortLabel(L.c))}</span>`).join('')+'<span>— 3-month average · – – trend</span>'}
 }
 // ---- Shared chart helpers ----
@@ -863,7 +874,7 @@ function yearLabels(ks,X,H){const per=Math.abs(X(Math.min(12,ks.length-1))-X(0))
 function monthLabels(ks,X,W,H){const yrs=ks.length>30,ev=Math.ceil(ks.length/(W<460?4:7));
   if(yrs)return yearLabels(ks,X,H);
   return ks.map((k,i)=>{
-    return i%ev===0?`<text x="${X(i)}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--mute)">${MN[+k.slice(5)-1]} ${k.slice(2,4)}</text>`:''}).join('')}
+    return i%ev===0?`<text x="${X(i)}" y="${H-6}" text-anchor="${X(i)>W-26?'end':X(i)<60?'start':'middle'}" font-size="12" fill="var(--mute)">${MN[+k.slice(5)-1]} ${k.slice(2,4)}</text>`:''}).join('')}
 const MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const ym=d=>d.getFullYear()+'-'+pad(d.getMonth()+1);
 function lastMonths(n){const d=pd(today());d.setDate(1);const out=[];for(let i=n-1;i>=0;i--){const x=new Date(d);x.setMonth(d.getMonth()-i);out.push(ym(x))}return out}
@@ -876,11 +887,12 @@ function niceStep(range,target){const raw=range/target,p=10**Math.floor(Math.log
 function drawMiles(st,per='12'){
   const svg=$('#milesSvg');if(!svg)return;
   const byM=milesByMonth(st);
-  const yr=perYearly(per),first=(car().since||st.f[0]?.date||today()).slice(0,7);
+  const first=(car().since||st.f[0]?.date||today()).slice(0,7);
   const last=retired(car())&&st.f.length?st.f[st.f.length-1].date.slice(0,7):ym(pd(today()));
+  const yr=spanYearly(per,first,last);
   const cur=yr?today().slice(0,4):ym(pd(today()));
   if(yr){const byY={};for(const k in byM)byY[k.slice(0,4)]=(byY[k.slice(0,4)]||0)+byM[k];for(const k in byM)delete byM[k];Object.assign(byM,byY)}
-  let ks=yr?Object.keys(byM).sort().filter(k=>per==='all'||k>=perStart(per).slice(0,4)):perKeys(per).filter(k=>k>=first&&k<=last);
+  let ks=yr?Object.keys(byM).sort().filter(k=>per==='all'||k>=perStart(per).slice(0,4)):(per==='all'?lastMonths(400):perKeys(per)).filter(k=>k>=first&&k<=last);
   // Partial years (the purchase year, or the year a retired car was sold) are left out of the trend and average.
   const partialY=k=>yr&&((k===first.slice(0,4)&&first.slice(5)!=='01')||(retired(car())&&k===last.slice(0,4)&&last.slice(5)!=='12'));
   const vals=ks.map(k=>byM[k]||0);
@@ -1085,7 +1097,7 @@ for(const k in PF){const el=$(PF[k]);el.inputMode='numeric';
 $('#iMiles').addEventListener('input',()=>{odoPre();live()});
 document.addEventListener('focusin',e=>{if(e.target.closest&&e.target.closest('.win'))e.target.select?.()});
 ['#iPartial','#iMissed'].forEach(s=>$(s).addEventListener('change',live));
-$('#iCity').addEventListener('change',e=>e.target.dataset.touched=1);
+$('#iCity').addEventListener('change',e=>{e.target.dataset.touched=1;live()});
 $('#iDate').addEventListener('change',()=>render());
 $('#iTotal').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#iGal').focus()}});
 
@@ -1376,11 +1388,11 @@ function stacked(svg,ks,series,fmt,curK){
   const X=i=>l+iw*(i+.5)/ks.length,Y=v=>t+ih*(1-v/hi),bw=Math.max(5,iw/ks.length*.62);
   let g='';for(let v=0;v<=hi+1e-9;v+=step)g+=`<line x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${l-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${fmt(v,true)}</text>`;
   let bars='',tops='';ks.forEach((k,i)=>{let base=0;const part=k===curK;series.forEach((s,j)=>{const v=s.v[i]||0;if(v<=0)return;const y1=Y(base+v),y0=Y(base);const h=Math.max(0,y0-y1-(base>0?2:0));bars+=`<rect x="${X(i)-bw/2}" y="${y1}" width="${bw}" height="${h}" rx="3" fill="${s.color}" opacity="${part?.45:1}"/>`;base+=v});
-    if(tot[i]>0&&iw/ks.length>=16)tops+=`<text stroke="var(--card)" stroke-width="3" paint-order="stroke" x="${X(i)}" y="${Y(tot[i])-4}" text-anchor="middle" font-size="${iw/ks.length<26?10:11}" font-weight="600" fill="var(--ink)" letter-spacing="-.2">${fmt(tot[i],'top')}</text>`;
+    if(tot[i]>0&&iw/ks.length>=String(fmt(tot[i],'top')).length*6.4+4)tops+=`<text stroke="var(--card)" stroke-width="3" paint-order="stroke" x="${X(i)}" y="${Y(tot[i])-4}" text-anchor="middle" font-size="${iw/ks.length<26?10:11}" font-weight="600" fill="var(--ink)" letter-spacing="-.2">${fmt(tot[i],'top')}</text>`;
     bars+=`<rect x="${X(i)-iw/ks.length/2}" y="${t}" width="${iw/ks.length}" height="${ih}" fill="transparent" data-tip="${k.length===4?k:MN[+k.slice(5)-1]+' '+k.slice(0,4)}: ${fmt(tot[i])}${part?' (so far)':''} · ${series.map((s,j)=>s.name+' '+fmt(s.v[i]||0)).join(' · ')}"/>`});
   const small=W<460,every=Math.ceil(ks.length/(small?6:12));
   const lab=ks.map((k,i)=>i%every===0?`<text x="${X(i)}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--mute)">${k.length===4?"'"+k.slice(2):ks.length>14?MN[+k.slice(5)-1]+' '+k.slice(2,4):(small?MN[+k.slice(5)-1][0]:MN[+k.slice(5)-1])}</text>`:'').join('');
-  const full=ks.map((k,i)=>({k,v:tot[i],i})).filter(o=>o.k!==curK),fit=linfit(full.map(o=>o.v));
+  const full=ks.map((k,i)=>({k,v:tot[i],i})).filter(o=>o.k!==curK&&o.v>0),fit=linfit(full.map(o=>o.v)); // empty stretches between cars don't count
   const trend=full.length>2?`<line x1="${X(full[0].i)}" y1="${Y(fit.f(0))}" x2="${X(full[full.length-1].i)}" y2="${Y(fit.f(full.length-1))}" stroke="var(--ink)" stroke-width="2.5" stroke-dasharray="7 5" stroke-linecap="round" opacity=".7"/>`:'';
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g+bars+trend+tops+lab;
   return {tot,full,chg:fit.sl*(full.length-1)};
@@ -1401,12 +1413,13 @@ function renderCombo(){
   const rows=rowsAll.filter(r=>r.n>0||r.miles>=1),idle=rowsAll.filter(r=>!rows.includes(r));
   const T=rows.reduce((a,r)=>({miles:a.miles+r.miles,gal:a.gal+r.gal,spent:a.spent+r.spent,n:a.n+r.n,mm:a.mm+r.mmT,mg:a.mg+r.mgT}),{miles:0,gal:0,spent:0,n:0,mm:0,mg:0});
   const K=costOf(cars,per),pw=prevWin(per),KL=pw?costOf(cars,per,pw):null,ok=KL&&KL.miles>0&&rows.every(r=>{const w=winStats(r.st,pw.from,pw.to);return w.n>0})&&rowsAll.every(r=>rows.includes(r)||!winStats(r.st,pw.from,pw.to).n);
-  $('#comboKpis').innerHTML=[[n0(T.miles),'Miles driven',ok?vsLY(T.miles,KL.miles,0):''],[n0(T.miles/K.months),'Miles a month',''],[money(K.total),'Fuel + service',ok?vsLY(K.total,KL.total,-1):''],[T.miles?'$'+(K.total/T.miles).toFixed(3):'—','Cost per mile, all-in',ok&&T.miles?vsLY(K.total/T.miles,KL.total/KL.miles,-1):'']].map(k=>`<div class="kpi"><b>${k[0]}</b><span class="sm mute">${k[1]}</span>${k[2]?`<span class="sm" style="display:block;margin-top:2px">${k[2]}</span>`:''}</div>`).join('');
+  $('#comboKpis').innerHTML=[[n0(T.miles),'Miles driven',ok?vsLY(T.miles,KL.miles,0):''],[n0(T.miles/activeMonths(cars,per)*12),'Miles a year together',''],[money(K.total),'Fuel + service',ok?vsLY(K.total,KL.total,-1):''],[T.miles?'$'+(K.total/T.miles).toFixed(3):'—','Cost per mile, all-in',ok&&T.miles?vsLY(K.total/T.miles,KL.total/KL.miles,-1):'']].map(k=>`<div class="kpi"><b>${k[0]}</b><span class="sm mute">${k[1]}</span>${k[2]?`<span class="sm" style="display:block;margin-top:2px">${k[2]}</span>`:''}</div>`).join('');
   // monthly charts: 12 months, this year, or up to 36 months for all time
   // All time: one bar per year. Otherwise one bar per month.
-  const yrs=perYearly(per),kl=yrs?4:7,curK=yrs?y:cur;
   const first=rows.flatMap(r=>[r.c.since||'',r.st.f[0]?.date||'']).filter(Boolean).sort()[0]||today();
-  let ks=yrs?Array.from({length:+y-+first.slice(0,4)+1},(_,i)=>String(+first.slice(0,4)+i)).filter(k=>per==='all'||k>=perStart(per).slice(0,4)):lastMonths(perN(per)).filter(k=>k>=first.slice(0,7));
+  const lastD=rows.map(r=>retired(r.c)&&r.st.f.length?r.st.f[r.st.f.length-1].date:today()).sort().pop()||today();
+  const yrs=spanYearly(per,first,lastD),kl=yrs?4:7,curK=yrs?y:cur;
+  let ks=yrs?Array.from({length:+y-+first.slice(0,4)+1},(_,i)=>String(+first.slice(0,4)+i)).filter(k=>per==='all'||k>=perStart(per).slice(0,4)):(per==='all'?lastMonths(400):lastMonths(perN(per))).filter(k=>k>=first.slice(0,7)&&k<=lastD.slice(0,7));
   const agg=o=>{const by={};for(const k in o)by[k.slice(0,kl)]=(by[k.slice(0,kl)]||0)+o[k];return by};
   const sm=rows.map(r=>{const by=agg(r.mb);return {name:shortLabel(r.c),color:dispCol(r.c),v:ks.map(k=>by[k]||0)}});
   const sp=rows.map(r=>{const by={};for(const x of r.st.f)by[x.date.slice(0,kl)]=(by[x.date.slice(0,kl)]||0)+x.gal*x.price;return {name:shortLabel(r.c),color:dispCol(r.c),v:ks.map(k=>by[k]||0)}});
@@ -1415,9 +1428,9 @@ function renderCombo(){
   const fm=(v,ax)=>ax==='top'?(v>=1000?(v/1000).toFixed(1)+'k':n0(v)):ax&&v>=1000?(v/1000)+'k':n0(v)+(ax?'':' mi'),f$=(v,ax)=>ax==='top'?'$'+n0(v):ax?'$'+n0(v):money(v);
   $('#cMilesSvg').closest('.card').querySelector('h2').textContent=yrs?'Miles per year':'Miles per month';$('#cSpendSvg').closest('.card').querySelector('h2').textContent=yrs?'Fuel spend per year':'Fuel spend per month';
   if(ks.length>1){
-    const a=stacked($('#cMilesSvg'),ks,sm,fm,curK),avg=a.full.reduce((x,o)=>x+o.v,0)/(a.full.length||1);
+    const AM=activeMonths(cars,per),u=yrs?12:1,a=stacked($('#cMilesSvg'),ks,sm,fm,curK),avg=T.miles/AM*u;
     $('#cMilesTxt').innerHTML=`Average <b>${n0(avg)} mi</b> a ${yrs?'year':'month'} together · trend ${a.chg>=0?'▲ up':'▼ down'} ${n0(Math.abs(a.chg))} mi`;
-    const b=stacked($('#cSpendSvg'),ks,sp,f$,curK),avg2=b.full.reduce((x,o)=>x+o.v,0)/(b.full.length||1);
+    const b=stacked($('#cSpendSvg'),ks,sp,f$,curK),avg2=T.spent/AM*u;
     $('#cSpendTxt').innerHTML=`Average <b>${money(avg2)}</b> a ${yrs?'year':'month'} together · trend <b style="color:${b.chg>0?'var(--bad)':'var(--ok)'}">${b.chg>0?'▲ up':'▼ down'} ${money(Math.abs(b.chg))}</b>`;
   }
   const act=rows.map(r=>r.c);drawGradePrices(act,per);drawCityPrices(act,'c',per);drawMpg(act,per,'c');renderCost($('#cCostBox'),K,true);stationList(rows.flatMap(r=>r.st.f.filter(x=>inP(x.date))),$('#cStList'));
