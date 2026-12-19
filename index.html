@@ -327,6 +327,27 @@ nav button.on{color:var(--carT);font-weight:700}
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:14px;padding:12px 16px;display:none;align-items:center;gap:14px;z-index:11;box-shadow:0 8px 24px rgba(0,0,0,.3);max-width:92vw}
 .toast.on{display:flex}.toast button{background:none;border:0;color:var(--hot);font-weight:700;min-height:36px;flex:none}#toastTxt{min-width:0;flex:1 1 100%;white-space:pre-line;font-size:15px;line-height:1.35}.toast{width:min(92vw,440px);flex-wrap:wrap;row-gap:2px;justify-content:flex-end}#toast:has(#toastAlt[style*='none']):has(#toastUndo[style*='none']) #toastTxt{flex-basis:auto}
 </style>
+<style>
+/* Number pad for the fill-up boxes (phones): replaces the iPhone keyboard, which covers most of the card. */
+.npad{position:fixed;left:0;right:0;bottom:0;z-index:6;background:light-dark(#eef0f5,#0b0f1c);border-top:1px solid var(--line);border-radius:20px 20px 0 0;
+  padding:10px 12px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -12px 30px -12px #0009;transform:translateY(105%);transition:transform .18s ease-out;
+  --k1:light-dark(#ffffff,#1d2537);--k2:light-dark(#eef1f6,#131926);--kline:light-dark(#d3d9e4,#29334a);--ledge:light-dark(#b9c1cf,#05070c);--ktop:light-dark(#ffffffcc,#ffffff12)}
+.npad.on{transform:none}
+.npad .g{max-width:520px;margin:0 auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.15fr);grid-auto-rows:clamp(46px,6.4dvh,56px);gap:8px}
+.npad button{font:600 26px "Barlow Condensed",sans-serif;color:var(--ink);padding:0;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+.npad button:active,.npad button.hit{transform:translateY(3px);box-shadow:0 1px 0 var(--ledge)}
+.npad button:disabled{opacity:.3}
+.npad .sm2{font:600 15px Barlow,sans-serif;color:var(--mute)}
+.npad .nx{grid-row:span 2;background:var(--btn,var(--car));color:var(--btnT,#fff);border-color:var(--btn,var(--car));border-bottom-color:color-mix(in srgb,var(--btn,var(--car)) 55%,#000);box-shadow:0 4px 0 color-mix(in srgb,var(--btn,var(--car)) 55%,#000);font:700 17px Barlow,sans-serif}
+.npad svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+body.padOn .gauge{min-height:0}body.padOn .gauge svg{min-height:56px}
+</style>
+<div class="npad" id="npad" aria-hidden="true"><div class="g">
+<button type="button" class="key" data-k="1">1</button><button type="button" class="key" data-k="2">2</button><button type="button" class="key" data-k="3">3</button><button type="button" class="key" data-k="bs" aria-label="Delete"><svg viewBox="0 0 24 24"><path d="M9 5h11v14H9l-6-7z"/><path d="M12.5 9.5l5 5m0-5l-5 5"/></svg></button>
+<button type="button" class="key" data-k="4">4</button><button type="button" class="key" data-k="5">5</button><button type="button" class="key" data-k="6">6</button><button type="button" class="key nx" data-k="next" id="npNext">Next</button>
+<button type="button" class="key" data-k="7">7</button><button type="button" class="key" data-k="8">8</button><button type="button" class="key" data-k="9">9</button>
+<button type="button" class="key" data-k="." id="npDot">.</button><button type="button" class="key" data-k="0">0</button><button type="button" class="key sm2" data-k="clr">Clear</button><button type="button" class="key sm2" data-k="done" aria-label="Hide number pad"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="11" rx="2"/><path d="M7 8h1m3 0h1m3 0h1M8 11.5h8M9 18.5l3 2.5 3-2.5"/></svg></button>
+</div></div>
 <nav id="nav">
   <button data-v="fill" class="on"><svg viewBox="0 0 24 24"><path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h12M4 11h10M14 8h2a2 2 0 0 1 2 2v6a1.5 1.5 0 0 0 3 0V8l-3-3"/></svg>Fill up</button>
   <button data-v="stats"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Stats</button>
@@ -1531,6 +1552,43 @@ function openLink(){
 }
 addEventListener('hashchange',openLink);
 pill();render();openLink();load();fitCard(true);
+// Number pad: on touch screens the four fill-up boxes use this pad instead of the system keyboard (inputmode=none keeps
+// the caret and the box's pressed look without raising the keyboard). Keys feed the same input events the boxes already
+// handle, so the cash-register entry, "calculated" box and odometer prefix all work as before.
+(()=>{
+  if(!matchMedia('(pointer:coarse)').matches)return;
+  const ORDER=['#iTotal','#iGal','#iPrice','#iMiles'],pad=$('#npad');let cur=null,fresh=false;
+  ORDER.forEach(q=>{const el=$(q);el.setAttribute('inputmode','none');el.inputMode='none'});
+  // keep the boxes from switching back to the keyboard when the app re-renders the odometer box
+  const keepNone=()=>{$('#iMiles').inputMode='none'};
+  // Only on short screens: shrink the gauge just enough that the four boxes sit above the pad.
+  function layout(){const g=$('#gauge');g.style.height='';g.style.flex='';if(!document.body.classList.contains('padOn'))return;
+    const over=$('.pgrid').getBoundingClientRect().bottom+scrollY+10-(innerHeight-pad.offsetHeight);
+    if(over>0){const h=g.getBoundingClientRect().height;g.style.flex='none';g.style.height=Math.max(110,h-over)+'px'}}
+  function open(el){cur=el;fresh=true;keepNone();pad.classList.add('on');pad.setAttribute('aria-hidden','false');document.body.classList.add('padOn');
+    $('#npDot').disabled=el.id==='iMiles'&&(car()?.mode||'odo')==='odo';
+    $('#npNext').textContent=el.id==='iMiles'?'Done':'Next';
+    scrollTo(0,0);requestAnimationFrame(layout)}
+  function shut(){cur=null;pad.classList.remove('on');pad.setAttribute('aria-hidden','true');document.body.classList.remove('padOn');$('#gauge').style.height='';$('#gauge').style.flex=''}
+  document.addEventListener('focusin',e=>{if(ORDER.some(q=>e.target===$(q)))open(e.target)});
+  document.addEventListener('focusout',()=>setTimeout(()=>{if(!ORDER.some(q=>document.activeElement===$(q)))shut()},0));
+  addEventListener('resize',()=>requestAnimationFrame(layout));
+  const fire=(el,type,data)=>el.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:type,data}));
+  function press(k){const el=cur;if(!el)return;const money=el.id!=='iMiles';
+    if(k==='next'){const i=ORDER.indexOf('#'+el.id);if(i<ORDER.length-1)$(ORDER[i+1]).focus();else el.blur();return}
+    if(k==='done'){el.blur();return}
+    if(k==='clr'){el.value='';el.dataset.raw='';el.dataset.prev='';fire(el,'deleteContentBackward');fresh=false;return}
+    if(money){
+      if(k==='bs'){if(!el.value)return;fire(el,'deleteContentBackward')}else fire(el,'insertText',k)
+    }else{
+      if(k==='bs')el.value=fresh?'':el.value.slice(0,-1);else el.value=(fresh?'':el.value)+k;
+      if(k==='.'&&/\..*\./.test(el.value))el.value=el.value.slice(0,-1);fire(el,k==='bs'?'deleteContentBackward':'insertText',k)}
+    fresh=false;el.setSelectionRange?.(el.value.length,el.value.length)}
+  // pointerdown keeps focus in the box; a quick tap fires once
+  pad.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-k]');e.preventDefault();if(!b||b.disabled)return;b.classList.add('hit');setTimeout(()=>b.classList.remove('hit'),90);press(b.dataset.k)});
+  pad.addEventListener('click',e=>e.preventDefault());
+  ['touchstart','mousedown'].forEach(t=>pad.addEventListener(t,e=>e.preventDefault(),{passive:false}));
+})();
 }
 </script>
 </body>
