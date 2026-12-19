@@ -1577,10 +1577,12 @@ pill();render();openLink();load();fitCard(true);
   function shut(){if(cur)cur.closest('.win').classList.remove('act');cur=null;pad.classList.remove('on');pad.setAttribute('aria-hidden','true');document.body.classList.remove('padOn');layout()}
   // A tap on a box (not its "use trip" button) makes it the active box.
   const boxOf=e=>{if(e.target.closest('button'))return null;const w=e.target.closest('#fillForm .win');return w&&w.querySelector('input')};
-  ['touchstart','mousedown'].forEach(t=>$('#fillForm').addEventListener(t,e=>{if(boxOf(e))e.preventDefault()},{passive:false}));
+  // Scrolling still works from a box: no touchstart blocking. The inputs ignore taps (pointer-events:none, read-only)
+  // and the label's click is cancelled below, so a tap never focuses a box.
   // Open on finger-up (blocking touchstart also cancels the click); a drag that moves more than a few pixels isn't a tap.
   let down=null;
   $('#fillForm').addEventListener('pointerdown',e=>{down=boxOf(e)?{x:e.clientX,y:e.clientY,el:boxOf(e)}:null});
+  $('#fillForm').addEventListener('pointercancel',()=>{down=null});
   $('#fillForm').addEventListener('pointerup',e=>{if(down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)<12)open(down.el);down=null});
   $('#fillForm').addEventListener('click',e=>{const el=boxOf(e);if(!el)return;e.preventDefault();if(cur!==el)open(el)});
   // A tap anywhere else (outside the pad and boxes) closes the pad.
