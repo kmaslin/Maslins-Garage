@@ -75,6 +75,10 @@ header h1 img{height:44px;width:auto;display:block}
 .photoPrev{width:100%;aspect-ratio:16/9;border-radius:12px;background:var(--bg) center/cover no-repeat;margin-top:6px;display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:14px}
 .stlist{display:grid;gap:0}.stlist div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:10px 0;border-top:1px solid var(--line)}.stlist div:first-child{border-top:0}
 .stlist b{font-family:"Barlow Condensed";font-size:20px}
+.stlist .brow{grid-template-columns:minmax(0,1fr) auto;align-items:baseline}
+.brow .bn b{display:block;font-family:inherit;font-size:16px;line-height:1.25}.brow .bn .sm{display:block}
+.brow .bc{white-space:nowrap}.brow .bc .sm{font-family:Barlow,sans-serif;font-weight:500;margin-left:2px}
+.brow .bl{grid-column:1/-1}
 .modeBtn{background:none;border:0;color:var(--carT);font-size:12px;font-weight:600;padding:2px 0;text-align:left;min-height:24px}
 .opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding-top:6px}
 .opts label{min-width:0}.opts input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;text-align:left}.opts input[type=date]::-webkit-date-and-time-value{text-align:left}.opts label:has(#iNote){grid-column:1/-1}.opts input,.opts select{width:100%;padding:0 12px;border:1px solid var(--line);border-radius:10px;background-color:var(--bg);color:var(--ink);font:inherit;font-size:16px;height:46px;line-height:44px;margin:4px 0 0}
@@ -711,11 +715,11 @@ function brandList(st,el){
   if(!list.length||!mpg){el.innerHTML='<p class="sm mute">No fuel brands recorded for this period yet.</p>';return}
   // $/mi at the period's average price, nudged by each brand's price difference
   const avgP=st.avgPrice||list.reduce((a,o)=>a+o.price,0)/list.length;
-  list.forEach(o=>{o.cpm=(avgP+o.d)/mpg;o.yr=perYr?o.d/mpg*perYr:null});list.sort((a,b)=>a.cpm-b.cpm);
+  list.forEach(o=>{o.cpm=(avgP+o.d)/mpg;o.yr=perYr?o.d/mpg*perYr:null});list.sort((a,b)=>(a.n<3)-(b.n<3)||a.cpm-b.cpm);
   el.innerHTML=list.map(o=>{const few=o.n<3,c=Math.round(Math.abs(o.d)*100),same=c<2;
     const col=few||same?'var(--mute)':o.d<0?'var(--ok)':'var(--bad)';
-    const line=same?'about the same as your other fill-ups':`${c}¢/gal ${o.d<0?'cheaper':'more'} than your other fill-ups`+(o.yr&&Math.abs(o.yr)>=5?` · ${o.d<0?'saves':'costs'} about ${money0(Math.abs(o.yr))} a year`:'');
-    return `<div><span><b style="font-family:inherit;font-size:16px">${esc(o.name)}</b><br><span class="sm mute">${o.n} fill-up${o.n>1?'s':''}${few?' · too few to judge':''}</span></span><b>$${o.cpm.toFixed(3)} <span class="sm mute" style="font-family:inherit;font-weight:500">/mi</span></b><span></span><span class="sm" style="text-align:right;color:${col}">${line}</span></div>`}).join('')
+    const line=same?'About the same as your other fill-ups':`${c}¢/gal ${o.d<0?'cheaper':'more'} than your other fill-ups`+(!few&&o.yr&&Math.abs(o.yr)>=5?` · ${o.d<0?'saves':'costs'} about ${money0(Math.abs(o.yr))} a year`:'');
+    return `<div class="brow"><span class="bn"><b>${esc(o.name)}</b><span class="sm mute">${o.n} fill-up${o.n>1?'s':''}${few?' · too few to judge':''}</span></span><b class="bc">$${o.cpm.toFixed(3)}<span class="sm mute">/mi</span></b><span class="sm bl" style="color:${col}">${line}</span></div>`}).join('')
     +`<p class="sm mute" style="margin:8px 0 0">Prices are compared with what you paid elsewhere within a month, so gas price swings don’t skew a brand. All brands use your ${n1(mpg)} mpg average: brand MPG differences are smaller than normal tank-to-tank noise. Yearly figures assume ${perYr?n0(perYr):'—'} miles a year on that brand.</p>`;
 }
 // ---- Car photo (kept privately in the sheet's Photos tab, cached on the phone) ----
