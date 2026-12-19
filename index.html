@@ -52,33 +52,7 @@ header h1 img{height:44px;width:auto;display:block}
 
 <style>
 .view{display:none;padding-top:10px}.view.on{display:block}
-.pump{display:flex;flex-direction:column;min-height:var(--avail,560px);background:var(--card);border:1px solid var(--line);border-radius:22px;overflow:hidden;box-shadow:0 6px 24px color-mix(in srgb,var(--car) 14%,transparent)}
-.ptop{background:var(--car);color:var(--onCar,#fff);padding:8px 14px;display:flex;align-items:center;gap:12px}
-.ptop svg{width:24px;height:24px;flex:none;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;opacity:.9}
-.ptop>div:nth-child(2){min-width:0}.ptop b{display:block;font-size:17px;line-height:1.15}
-.ptop>div span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ptop span{font-size:13px;opacity:.85}
-.ptop .odo{margin-left:auto;text-align:right;flex:none}.ptop .odo b{font-family:"Barlow Condensed";font-size:22px}
-.ptop .odo button{background:none;border:0;color:inherit;font-size:12px;opacity:.85;text-decoration:underline;text-underline-offset:2px;padding:4px 0;min-height:28px}
-.pbody{flex:1;display:flex;flex-direction:column;min-height:0;padding:clamp(8px,1.4dvh,14px) 12px 12px;gap:clamp(4px,1dvh,10px)}
-.prow{display:grid;grid-template-columns:6.2em minmax(0,1fr);align-items:center;gap:10px;margin-bottom:8px}
-.prow label{font-size:14px;font-weight:600;line-height:1.15}
-.prow label small{display:block;font-weight:500;color:var(--mute);font-size:12px}
-.pgrid{flex:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:clamp(6px,1.2dvh,12px) 8px;min-height:130px}
-.pf{display:flex;flex-direction:column;min-height:0}
-.pf label{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--mute);margin:0 0 3px 2px;min-height:20px;white-space:nowrap}
-.pf .modeBtn{margin-left:auto;min-height:20px;padding:0}
-.win{flex:1;display:flex;align-items:center;background:var(--tint);border:2px solid transparent;border-radius:14px;padding:0 10px;min-height:46px;container-type:size;position:relative}
-.win:focus-within{border-color:var(--car);background:var(--card)}
-.win em{font-style:normal;font-family:"Barlow Condensed";font-size:max(16px,min(26cqh,13cqw));color:var(--mute);margin-right:2px}
-.win input{flex:1;width:100%;height:100%;border:0;background:none;outline:0;text-align:right;font-family:"Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;font-size:max(24px,min(52cqh,30cqw));line-height:1;font-weight:600;padding:6px 0;letter-spacing:.5px}
-.win.sm input{font-size:30px}
-.win.auto{background:var(--tint2)}.win.auto input{color:var(--carT)}
-.win .tag{position:absolute;top:5px;right:10px;font-size:11px;font-weight:600;letter-spacing:.02em;color:var(--carT);visibility:hidden}
-.win.auto .tag{visibility:visible}
-@container (max-height:62px){.win .tag{display:none}}
 .sep{border-top:2px dashed var(--line);margin:12px 0}
-.grades{flex:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:var(--tint);border-radius:12px;padding:3px}
 .stn{display:flex;align-items:center;gap:8px;width:100%;border:1px dashed var(--line);background:none;border-radius:12px;padding:8px 12px;min-height:44px;margin:-2px 0 10px;text-align:left;font-size:14px;color:var(--ink)}
 .stn svg{width:18px;height:18px;flex:none;fill:none;stroke:var(--carT);stroke-width:2}
 .stn span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.stn span small{color:var(--mute)}
@@ -101,20 +75,7 @@ header h1 img{height:44px;width:auto;display:block}
 .photoPrev{width:100%;aspect-ratio:16/9;border-radius:12px;background:var(--bg) center/cover no-repeat;margin-top:6px;display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:14px}
 .stlist{display:grid;gap:0}.stlist div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:10px 0;border-top:1px solid var(--line)}.stlist div:first-child{border-top:0}
 .stlist b{font-family:"Barlow Condensed";font-size:20px}
-.grades button{border:0;background:none;border-radius:9px;min-height:clamp(34px,5dvh,46px);font-size:14px;font-weight:600;color:var(--mute);padding:0 2px;white-space:nowrap;display:flex;align-items:center;justify-content:center}
-.grades button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.18)}
-.grades button.on i{display:inline-block;flex:none;width:8px;height:8px;border-radius:50%;margin-right:5px;background:var(--gc)}
-.hint{font-size:13px;color:var(--mute);margin:0 2px;min-height:1.2em}
-.hint b{color:var(--ink)}
 .modeBtn{background:none;border:0;color:var(--carT);font-size:12px;font-weight:600;padding:2px 0;text-align:left;min-height:24px}
-.savebar{display:flex;gap:8px;align-items:stretch;height:clamp(50px,8dvh,76px);flex:none}
-.res{display:flex;flex-direction:column;justify-content:center;background:var(--tint);border-radius:14px;padding:4px 12px;min-width:0;flex:0 1 auto}
-.res .big{font-size:clamp(26px,4dvh,38px);line-height:1;font-weight:700;color:var(--carT);white-space:nowrap}
-.res .sm{font-size:12px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.res .big small{font-size:14px;color:var(--mute);font-weight:500;margin-left:3px}
-.save{flex:1;margin:0;border:0;border-radius:14px;background:var(--ink);color:var(--card);font-weight:700;font-size:clamp(17px,2.4dvh,22px)}
-.save:disabled{opacity:.35}
-.more{flex:none}.more summary{color:var(--mute);font-size:13px;padding:2px;cursor:pointer}
 .opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding-top:6px}
 .opts label{min-width:0}.opts input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;text-align:left}.opts input[type=date]::-webkit-date-and-time-value{text-align:left}.opts label:has(#iNote){grid-column:1/-1}.opts input,.opts select{width:100%;padding:0 12px;border:1px solid var(--line);border-radius:10px;background-color:var(--bg);color:var(--ink);font:inherit;font-size:16px;height:46px;line-height:44px;margin:4px 0 0}
 /* Date and City %: identical boxes on iPhone (Safari draws both controls its own way unless told not to) */
@@ -135,35 +96,84 @@ header h1 img{height:44px;width:auto;display:block}
 .rrow b{font-family:"Barlow Condensed";font-size:20px;color:var(--carT)}
 h2{font-size:24px;margin:0 0 10px}
 </style>
+<style>
+/* Fill-up card: a flat instrument panel with raised, pressable keys. Colours follow the car's paint. */
+.pump{--pbg:light-dark(#f7f8fb,#0c1120);--pline:light-dark(#dfe3ec,#1a2236);--k1:light-dark(#ffffff,#1d2537);--k2:light-dark(#eef1f6,#131926);--kline:light-dark(#d3d9e4,#29334a);--ledge:light-dark(#b9c1cf,#05070c);--ktop:light-dark(#ffffffcc,#ffffff12);--track:light-dark(#e2e6ee,#1b2438);
+  --arc:var(--arcC,var(--car));--btn:var(--btnC,var(--car));--btnT:var(--btnFg,#fff);--carLedge:color-mix(in srgb,var(--btn) 55%,#000);
+  display:flex;flex-direction:column;gap:clamp(8px,1.3dvh,12px);min-height:var(--avail,560px)}
+.gauge{flex:1 1 auto;min-height:190px;display:flex;flex-direction:column;border-radius:22px;border:1px solid var(--pline);padding:10px 14px 8px;
+  background:radial-gradient(120% 85% at 50% 105%,color-mix(in srgb,var(--arc) 16%,var(--pbg)) 0%,var(--pbg) 62%)}
+.gtop{display:flex;align-items:flex-start;gap:10px}
+.gtop>div:first-child{min-width:0;flex:1}.gtop b{display:block;font-size:16px;line-height:1.2}
+.gtop span{display:block;font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gtop .odo{text-align:right;flex:none}.gtop .odo b{font-family:"Barlow Condensed";font-size:19px;font-variant-numeric:tabular-nums}
+.gtop .odo button{background:none;border:0;color:var(--mute);font-size:12px;padding:0;min-height:24px;text-decoration:underline;text-underline-offset:2px}
+.gauge svg{flex:1 1 0;min-height:110px;width:100%;display:block;margin:2px 0 -2px;overflow:visible}
+.gauge .trk{fill:none;stroke:var(--track);stroke-width:12;stroke-linecap:round}
+.gauge .fil{fill:none;stroke:var(--arc);stroke-width:12;stroke-linecap:round;transition:opacity .2s}
+.gauge.idle .fil{opacity:.35}
+.gauge .knob{fill:#fff;stroke:var(--arc);stroke-width:3}.gauge.idle .knob{display:none}
+.gauge .epa line{stroke:var(--mute);stroke-width:2.5;stroke-linecap:round}.gauge .epa text{fill:var(--mute);font:600 11px Barlow,sans-serif;letter-spacing:.04em}
+.gauge .glbl{fill:var(--mute);font:600 11px Barlow,sans-serif;letter-spacing:.18em}
+.gauge .gnum{fill:var(--ink);font:700 66px "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}.gauge.idle .gnum{fill:var(--mute)}
+.gauge .gsub{fill:var(--mute);font:500 13px Barlow,sans-serif}.gauge .up{fill:var(--ok)}.gauge .dn{fill:var(--bad)}
+.hint{font-size:13px;color:var(--mute);text-align:center;min-height:1.3em;line-height:1.3;margin:0}.hint b{color:var(--ink)}
+.key{background:linear-gradient(180deg,var(--k1),var(--k2));border:1px solid var(--kline);border-bottom-color:var(--ledge);box-shadow:0 4px 0 var(--ledge),0 10px 14px -10px #0008,inset 0 1px 0 var(--ktop);border-radius:14px;transition:transform .08s,box-shadow .08s}
+.pgrid{flex:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 10px;margin-bottom:4px}
+.win{display:flex;flex-direction:column;justify-content:space-between;height:clamp(66px,10dvh,86px);padding:8px 12px 6px;cursor:text;position:relative}
+.win .kl{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--mute);white-space:nowrap}
+.win .tag{margin-left:auto;font-size:11px;font-weight:600;color:var(--mute);visibility:hidden}.win.auto .tag{visibility:visible}
+.win .modeBtn{margin-left:auto;min-height:22px;padding:0;color:var(--mute);text-decoration:underline;text-underline-offset:2px}
+.win .kv{display:flex;align-items:baseline}
+.win em{font-style:normal;font-family:"Barlow Condensed";font-size:clamp(24px,3.8dvh,34px);font-weight:600;color:var(--ink);opacity:.9}
+.win em#odoPre{color:var(--mute)}
+.win input{flex:1;width:100%;min-height:0;border:0;background:none;outline:0;padding:0;font-family:"Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;font-size:clamp(28px,4.4dvh,40px);line-height:1.05;font-weight:600;text-align:left;letter-spacing:.01em}
+.win input::placeholder{color:var(--mute);opacity:.45}
+.win.auto input{color:var(--mute)}
+.win:focus-within{transform:translateY(3px);border:1.5px solid var(--arc);background:color-mix(in srgb,var(--arc) 10%,var(--k2));box-shadow:0 1px 0 var(--ledge),inset 0 2px 5px #0005}
+.grades{flex:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:3px}
+.grades button{height:clamp(40px,5.6dvh,48px);font-size:15px;font-weight:600;color:var(--mute);padding:0 2px;white-space:nowrap}
+.grades button:active,.save:active:not(:disabled),.more summary:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ledge)}
+.grades button.on{background:var(--btn);color:var(--btnT);border-color:var(--btn);border-bottom-color:var(--carLedge);box-shadow:0 3px 0 var(--carLedge),inset 0 1px 0 #ffffff33}
+.save{flex:none;width:100%;height:clamp(52px,7.4dvh,62px);margin:0 0 5px;border:1px solid var(--btn);border-bottom-color:var(--carLedge);border-radius:16px;background:var(--btn);color:var(--btnT);font-weight:700;font-size:20px;box-shadow:0 5px 0 var(--carLedge),0 10px 16px -12px #000,inset 0 1px 0 #ffffff33;transition:transform .08s,box-shadow .08s,opacity .2s}
+.save:disabled{opacity:.4;cursor:default}
+.more{flex:none}.more summary{list-style:none;display:flex;align-items:center;justify-content:center;min-height:42px;padding:0 12px;font-size:14px;color:var(--mute);cursor:pointer;text-align:center}
+.more summary::-webkit-details-marker{display:none}
+.more[open] summary{margin-bottom:6px}
+@media (max-height:720px){.pump{gap:7px}.gauge{min-height:150px;padding:8px 12px 6px}.gauge svg{min-height:88px;margin-top:0}.gtop b{font-size:15px}.win{height:58px;padding:6px 10px 4px}.win input{font-size:28px}.win em{font-size:24px}.pgrid{gap:10px 8px}.grades button{height:38px}.save{height:48px;font-size:18px}.more summary{min-height:36px;font-size:13px}}
+</style>
 <main>
 <section class="view on" id="v-fill">
   <div class="wrap" id="fillWrap">
     <form class="pump" id="fillForm" autocomplete="off">
-      <div class="ptop">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h12M4 11h10M14 8h2a2 2 0 0 1 2 2v6a1.5 1.5 0 0 0 3 0V8l-3-3"/></svg>
-        <div><b id="pName"></b><span id="pModel"></span></div>
-        <div class="odo"><b id="odoTxt"></b><button type="button" id="odoSet">Set odometer</button></div>
+      <div class="gauge idle" id="gauge">
+        <div class="gtop"><div><b id="pName"></b><span id="pModel"></span></div><div class="odo"><b id="odoTxt"></b><button type="button" id="odoSet">Set odometer</button></div></div>
+        <svg viewBox="0 0 250 182" role="img" aria-labelledby="liveMpg liveSub">
+          <path class="trk" id="gTrk"/><path class="fil" id="gFil"/><circle class="knob" id="gKnob" r="6"/>
+          <g class="epa" id="gEpa"><line id="gEpaL"/><text id="gEpaT"></text></g>
+          <text class="glbl" id="gLbl" x="125" y="70" text-anchor="middle">LAST TANK</text>
+          <text class="gnum" id="liveMpg" x="125" y="125" text-anchor="middle">—</text>
+          <text class="gsub" id="liveSub" x="125" y="147" text-anchor="middle"></text>
+        </svg>
+        <p class="hint" id="odoHint"></p>
       </div>
-      <div class="pbody">
-        <div class="grades" id="gradeSeg" role="radiogroup" aria-label="Fuel grade"></div>
-        <div class="pgrid">
-          <div class="pf"><label for="iTotal">Total $</label><div class="win" id="wT"><em>$</em><input id="iTotal" inputmode="decimal" enterkeyhint="next" placeholder="0.00"><span class="tag">calculated</span></div></div>
-          <div class="pf"><label for="iGal">Gallons</label><div class="win" id="wG"><input id="iGal" inputmode="numeric" enterkeyhint="next" placeholder="0.000"><span class="tag">calculated</span></div></div>
-          <div class="pf"><label for="iPrice">Price / gal</label><div class="win" id="wP"><em>$</em><input id="iPrice" inputmode="decimal" enterkeyhint="next" placeholder="0.000"><span class="tag">calculated</span></div></div>
-          <div class="pf"><label for="iMiles"><span id="milesLbl">Odometer</span> <button type="button" class="modeBtn" id="modeBtn"></button></label><div class="win odo"><em id="odoPre">…</em><input id="iMiles" inputmode="numeric" enterkeyhint="done"></div></div>
-        </div>
-        <div class="hint" id="odoHint"></div>
-        <details class="more"><summary>Date (<span id="fillDate">today</span>), city %, partial fill, note</summary>
-        <div class="opts">
-          <label class="sm mute">Date<input type="date" id="iDate"></label>
-          <label class="sm mute">City %<select id="iCity"></select></label>
-          <label class="sm mute">Note<input id="iNote" placeholder="optional"></label>
-          <label class="chk"><input type="checkbox" id="iPartial">Partial fill</label>
-          <label class="chk"><input type="checkbox" id="iMissed">Missed last fill</label>
-        </div>
-        </details>
-        <div class="savebar"><div class="res"><div class="big" id="liveMpg">—<small>mpg</small></div><div class="sm" id="liveSub"></div></div><button class="save" id="saveBtn" disabled>Save fill-up</button></div>
+      <div class="pgrid">
+        <label class="win key" id="wT"><span class="kl">Total<span class="tag">calculated</span></span><span class="kv"><em>$</em><input id="iTotal" inputmode="decimal" enterkeyhint="next" placeholder="0.00"></span></label>
+        <label class="win key" id="wG"><span class="kl">Gallons<span class="tag">calculated</span></span><span class="kv"><input id="iGal" inputmode="numeric" enterkeyhint="next" placeholder="0.000"></span></label>
+        <label class="win key" id="wP"><span class="kl">Price / gal<span class="tag">calculated</span></span><span class="kv"><em>$</em><input id="iPrice" inputmode="decimal" enterkeyhint="next" placeholder="0.000"></span></label>
+        <label class="win key odo"><span class="kl"><span id="milesLbl">Odometer</span><button type="button" class="modeBtn" id="modeBtn"></button></span><span class="kv"><em id="odoPre">…</em><input id="iMiles" inputmode="numeric" enterkeyhint="done"></span></label>
       </div>
+      <div class="grades" id="gradeSeg" role="radiogroup" aria-label="Fuel grade"></div>
+      <button class="save" id="saveBtn" disabled>Save fill-up</button>
+      <details class="more"><summary class="key">Date (<span id="fillDate">today</span>) · city % · partial fill · note</summary>
+      <div class="opts">
+        <label class="sm mute">Date<input type="date" id="iDate"></label>
+        <label class="sm mute">City %<select id="iCity"></select></label>
+        <label class="sm mute">Note<input id="iNote" placeholder="optional"></label>
+        <label class="chk"><input type="checkbox" id="iPartial">Partial fill</label>
+        <label class="chk"><input type="checkbox" id="iMissed">Missed last fill</label>
+      </div>
+      </details>
     </form>
     <div class="due" id="dueList"></div>
     <div class="card recent"><h2>Recent</h2><div id="recentList"></div></div>
@@ -552,6 +562,10 @@ function render(){
   const accent=combo?'#3f4656':(c.color||'#1e40af');
   const dsx=document.documentElement.style,lt=isLight(accent);dsx.setProperty('--car',accent);dsx.setProperty('--blue2',lt?'#a3aab8':accent);dsx.setProperty('--onCar',darkText(accent)?'#121624':'#fff');
   if(lt)dsx.setProperty('--carT','light-dark(#5d6478,#e8eaf0)');else dsx.removeProperty('--carT');
+  // Dial and focus colour: white or pale paints turn grey on a light screen; dark paints lighten a little on a dark one.
+  // Selected grade and Save: a white or pale paint becomes a dark key on a light screen so it still stands out.
+  dsx.setProperty('--btnC',lt?'light-dark(#2b3142,'+accent+')':accent);dsx.setProperty('--btnFg',lt?'light-dark(#fff,#121624)':(darkText(accent)?'#121624':'#fff'));
+  dsx.setProperty('--arcC',lt?'light-dark(#8a93a6,'+accent+')':lum(accent)<.08?'light-dark('+accent+',color-mix(in srgb,'+accent+' 70%,#fff))':accent);
   // Most recent fill-up first (cars with none yet go last, in the order they were added).
   const lastF={};for(const f of S.fuel)if(f.kind==='fuel'&&(!lastF[f.car]||f.date>lastF[f.car]))lastF[f.car]=f.date;
   const byRecent=(a,b)=>(lastF[b.id]||'').localeCompare(lastF[a.id]||'');
@@ -580,7 +594,7 @@ function renderFill(c,st){
   $('#iMiles').inputMode=mode==='trip'?'decimal':'numeric';
   if(!fillGrade||fillGradeCar!==c.id){fillGrade=grade(c);fillGradeCar=c.id}
 
-  $('#gradeSeg').innerHTML=Object.entries(GRADES).map(([k,v])=>`<button type="button" role="radio" aria-checked="${k===fillGrade}" class="${k===fillGrade?'on':''}" data-g="${k}" style="--gc:${v[1]}"><i></i>${k==='midgrade'?'Mid':v[0]}</button>`).join('');
+  $('#gradeSeg').innerHTML=Object.entries(GRADES).map(([k,v])=>`<button type="button" role="radio" aria-checked="${k===fillGrade}" class="key ${k===fillGrade?'on':''}" data-g="${k}">${k==='midgrade'?'Mid':v[0]}</button>`).join('');
   const lastF=st.f[st.f.length-1];
   if(!edits.length&&!$('#iPrice').value&&!$('#iTotal').value&&!$('#iGal').value&&lastF){$('#iPrice').value=lastF.price.toFixed(3);edits=['p']}
   if(!$('#iDate').value)$('#iDate').value=today();
@@ -611,14 +625,31 @@ function live(){
   else if(odo)h.innerHTML=(m>0?`Odometer <b>${n0(odo.full)}</b> · ${n0(m)} mi trip`:`<span style="color:var(--bad)">That’s below the current ${n0(st.odo)} mi. Check the reading or set the odometer.</span>`)+(m>900?' <span style="color:var(--warn)">— check this, it’s a long trip</span>':'');
   else h.innerHTML=c.odoSet?`Last reading ${n0(st.odo)} mi`:`Last reading ≈ ${n0(st.odo)} mi (estimate). <b>Set odometer</b> once so short entries come out right.`;
   const partial=$('#iPartial').checked;
-  if(m>0&&g>0&&!partial&&!$('#iMissed').checked){
-    const mpg=m/g;$('#liveMpg').innerHTML=mpg.toFixed(1)+'<small>mpg</small>';
-    const d=st.avg?mpg-st.avg:null;
-    $('#liveSub').innerHTML=(d!=null?`<b style="color:${d>=0?'var(--ok)':'var(--bad)'}">${d>=0?'+':''}${d.toFixed(1)}</b> vs ${st.avg.toFixed(1)} avg<br>`:'')+'';
-  }else{
-    $('#liveMpg').innerHTML='—<small>mpg</small>';
-    $('#liveSub').textContent=partial?'Partial fill: MPG is calculated at the next full tank':(m<0?'Odometer is lower than the last reading':'');
-  }
+  const missed=$('#iMissed').checked,lastM=st.m?.[st.m.length-1]?.mpg;
+  if(m>0&&g>0&&!partial&&!missed){const mpg=m/g,d=st.avg?mpg-st.avg:null;
+    drawGauge(c,st,mpg,'THIS TANK',d!=null?[`mpg · `,[d>=0?'up':'dn',`${d>=0?'▲':'▼'} ${Math.abs(d).toFixed(1)}`],` vs ${st.avg.toFixed(1)} avg`]:['mpg'])}
+  else if(partial)drawGauge(c,st,null,'PARTIAL FILL',['MPG comes with the next full tank'])
+  else if(missed)drawGauge(c,st,null,'MISSED A FILL-UP',['No MPG for this tank'])
+  else if(m<0)drawGauge(c,st,null,'CHECK ODOMETER',['Lower than the last reading'])
+  else drawGauge(c,st,lastM??null,lastM!=null?'LAST TANK':'THIS TANK',lastM!=null&&st.avg?[`mpg · ${st.avg.toFixed(1)} average`]:['mpg'],true);
+}
+
+// The dial: 240° sweep centred on the car's average (half to one-and-a-half times it), with a tick at the EPA rating.
+const GX=125,GY=112,GR=96,gPt=f=>{const a=(210-240*f)*Math.PI/180;return [GX+GR*Math.cos(a),GY-GR*Math.sin(a)]};
+const gArc=(f0,f1)=>{const [x0,y0]=gPt(f0),[x1,y1]=gPt(f1);return `M${x0.toFixed(1)} ${y0.toFixed(1)}A${GR} ${GR} 0 ${(f1-f0)*240>180?1:0} 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`};
+function drawGauge(c,st,mpg,label,sub,idle){
+  const mid=st.avg||c.epa||25,lo=mid*.5,hi=mid*1.5,fr=v=>Math.max(0,Math.min(1,(v-lo)/(hi-lo)));
+  $('#gauge').classList.toggle('idle',!!idle||mpg==null);
+  $('#gTrk').setAttribute('d',gArc(0,1));
+  const f=mpg!=null?Math.max(.004,fr(mpg)):0;
+  $('#gFil').setAttribute('d',f?gArc(0,f):'');$('#gFil').style.display=f?'':'none';
+  const [kx,ky]=gPt(f);$('#gKnob').setAttribute('cx',kx);$('#gKnob').setAttribute('cy',ky);$('#gKnob').style.display=f?'':'none';
+  const epa=+c.epa;$('#gEpa').style.display=epa?'':'none';
+  if(epa){const e=fr(epa),a=(210-240*e)*Math.PI/180,cs=Math.cos(a),sn=Math.sin(a);
+    const L=$('#gEpaL');L.setAttribute('x1',GX+(GR-10)*cs);L.setAttribute('y1',GY-(GR-10)*sn);L.setAttribute('x2',GX+(GR+11)*cs);L.setAttribute('y2',GY-(GR+11)*sn);
+    const T=$('#gEpaT'),tx=GX+(GR+20)*cs,ty=GY-(GR+20)*sn;T.textContent='EPA '+epa;T.setAttribute('x',tx);T.setAttribute('y',ty+4);T.setAttribute('text-anchor',cs>.25?'start':cs<-.25?'end':'middle')}
+  $('#gLbl').textContent=label;$('#liveMpg').textContent=mpg!=null?mpg.toFixed(1):'—';
+  const S2=$('#liveSub');S2.textContent='';for(const part of sub){const t=document.createElementNS('http://www.w3.org/2000/svg','tspan');if(Array.isArray(part)){t.setAttribute('class',part[0]);t.textContent=part[1]}else t.textContent=part;S2.appendChild(t)}
 }
 
 // Period helpers shared by the single-car and combined pages.
