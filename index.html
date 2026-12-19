@@ -1020,8 +1020,8 @@ function inferOdo(raw,odo){
 // whichever of the two you typed last is kept, and the other is worked out.
 let edits=[],fillGrade=null,fillGradeCar=null;
 // ---- Gas station from the phone's location ----
-// The phone's position is only used on the device to find nearby stations (OpenStreetMap). Only the chosen
-// station's name and address are saved with the fill-up; coordinates are never sent to the sheet.
+// The phone's position finds nearby stations (OpenStreetMap). It is also saved with the fill-up (lat/lon, about
+// 1 m precision) as a backup, so a failed lookup can be retried later from any device.
 const GEOQ='maslingarage.geoQueue';
 const hav=(a,b,c,d)=>{const R=6371e3,r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 2*R*Math.asin(Math.sqrt(x))};
 async function findStations(lat,lon){
@@ -1071,6 +1071,7 @@ function stationForFill(x,head,undo){
   if(!navigator.geolocation)return;
   navigator.geolocation.getCurrentPosition(async p=>{
     const lat=p.coords.latitude,lon=p.coords.longitude;
+    if(S.fuel.includes(x)){x.lat=+lat.toFixed(5);x.lon=+lon.toFixed(5);save()}
     let pl;try{pl=await placeFor(lat,lon)}catch(e){
       // Servers busy or offline: keep the position on this phone and retry; save the area now if we got it.
       const q=ls.get(GEOQ)||{};q[x.id]={lat,lon};ls.set(GEOQ,q);
@@ -1102,6 +1103,9 @@ function stationPicker(x,cands,area){
 // Fill-ups saved offline keep the position on this phone only, until the station can be looked up.
 async function resolveGeoQueue(){
   const q=ls.get(GEOQ)||{};let changed=false;
+  // Also retry recent fill-ups whose lookup never finished on the phone that saved them (position is in the sheet).
+  const cut=new Date(Date.now()-30*864e5).toISOString().slice(0,10);
+  for(const x of S.fuel)if(x.kind==='fuel'&&x.lat&&x.lon&&!x.station&&!x.areaCity&&x.date>=cut&&!q[x.id])q[x.id]={lat:+x.lat,lon:+x.lon};
   for(const id of Object.keys(q)){const x=S.fuel.find(f=>f.id===id);if(!x||x.station){delete q[id];continue}
     try{const pl=await placeFor(q[id].lat,q[id].lon);applyPlace(x,pl.cands[0],pl.area);changed=true;delete q[id]}catch(e){break}}
   ls.set(GEOQ,q);if(changed){save();render()}
