@@ -134,7 +134,7 @@ h2{font-size:24px;margin:0 0 10px}
 .win input{flex:1;width:100%;min-height:0;border:0;background:none;outline:0;padding:0;font-family:"Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;font-size:clamp(28px,4.4dvh,40px);line-height:1.05;font-weight:600;text-align:left;letter-spacing:.01em}
 .win input::placeholder{color:var(--mute);opacity:.45}
 .win.auto input{color:var(--mute)}
-.win:focus-within{transform:translateY(3px);border:1.5px solid var(--arc);background:color-mix(in srgb,var(--arc) 10%,var(--k2));box-shadow:0 1px 0 var(--ledge),inset 0 2px 5px #0005}
+.win:focus-within{transform:translateY(3px);border-color:var(--arc);outline:1px solid var(--arc);outline-offset:-2px;background:color-mix(in srgb,var(--arc) 10%,var(--k2));box-shadow:0 1px 0 var(--ledge),inset 0 2px 5px #0005}
 .grades{flex:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:3px}
 .grades button{height:clamp(40px,5.6dvh,48px);font-size:15px;font-weight:600;color:var(--mute);padding:0 2px;white-space:nowrap}
 .grades button:active,.save:active:not(:disabled),.more summary:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ledge)}
@@ -341,7 +341,7 @@ nav button.on{color:var(--carT);font-weight:700}
 .npad .nx{grid-row:span 2;background:var(--btn,var(--car));color:var(--btnT,#fff);border-color:var(--btn,var(--car));border-bottom-color:color-mix(in srgb,var(--btn,var(--car)) 55%,#000);box-shadow:0 4px 0 color-mix(in srgb,var(--btn,var(--car)) 55%,#000);font:700 17px Barlow,sans-serif}
 .npad svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
 .npad .bsi{width:32px;height:32px;stroke-width:1.9;margin-top:4px}
-body.padOn .gauge{min-height:0}body.padOn .gauge svg{min-height:56px}
+#fillForm{transition:transform .18s ease-out}
 </style>
 <div class="npad" id="npad" aria-hidden="true"><div class="g">
 <button type="button" class="key" data-k="1">1</button><button type="button" class="key" data-k="2">2</button><button type="button" class="key" data-k="3">3</button><button type="button" class="key" data-k="bs" aria-label="Delete"><svg class="bsi" viewBox="0 0 24 24"><path d="M20 5H9.6a2 2 0 0 0-1.5.68L3 12l5.1 6.32A2 2 0 0 0 9.6 19H20a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z"/><path d="M12.5 9.5l5 5m0-5l-5 5"/></svg></button>
@@ -1563,14 +1563,16 @@ pill();render();openLink();load();fitCard(true);
   // keep the boxes from switching back to the keyboard when the app re-renders the odometer box
   const keepNone=()=>{$('#iMiles').inputMode='none'};
   // Only on short screens: shrink the gauge just enough that the four boxes sit above the pad.
-  function layout(){const g=$('#gauge');g.style.height='';g.style.flex='';if(!document.body.classList.contains('padOn'))return;
-    const over=$('.pgrid').getBoundingClientRect().bottom+scrollY+10-(innerHeight-pad.offsetHeight);
-    if(over>0){const h=g.getBoundingClientRect().height;g.style.flex='none';g.style.height=Math.max(110,h-over)+'px'}}
+  // Nothing resizes: if the pad would cover the boxes, the whole card slides up under the header by just that much.
+  let shift=0;
+  function layout(){const f=$('#fillForm');if(!document.body.classList.contains('padOn')){shift=0;f.style.transform='';return}
+    const over=$('.pgrid').getBoundingClientRect().bottom+shift+12-(innerHeight-pad.offsetHeight);
+    shift=Math.max(0,Math.round(over));f.style.transform=shift?`translateY(${-shift}px)`:''}
   function open(el){cur=el;fresh=true;keepNone();pad.classList.add('on');pad.setAttribute('aria-hidden','false');document.body.classList.add('padOn');
     $('#npDot').disabled=el.id==='iMiles'&&(car()?.mode||'odo')==='odo';
     $('#npNext').textContent=el.id==='iMiles'?'Done':'Next';
     scrollTo(0,0);requestAnimationFrame(layout)}
-  function shut(){cur=null;pad.classList.remove('on');pad.setAttribute('aria-hidden','true');document.body.classList.remove('padOn');$('#gauge').style.height='';$('#gauge').style.flex=''}
+  function shut(){cur=null;pad.classList.remove('on');pad.setAttribute('aria-hidden','true');document.body.classList.remove('padOn');layout()}
   document.addEventListener('focusin',e=>{if(ORDER.some(q=>e.target===$(q)))open(e.target)});
   document.addEventListener('focusout',()=>setTimeout(()=>{if(!ORDER.some(q=>document.activeElement===$(q)))shut()},0));
   addEventListener('resize',()=>requestAnimationFrame(layout));
