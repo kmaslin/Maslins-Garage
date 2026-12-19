@@ -1026,8 +1026,10 @@ const GEOQ='maslingarage.geoQueue';
 const hav=(a,b,c,d)=>{const R=6371e3,r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 2*R*Math.asin(Math.sqrt(x))};
 async function findStations(lat,lon){
   const q=`[out:json][timeout:10];nwr["amenity"="fuel"](around:300,${lat},${lon});out center tags;`;
-  for(const ep of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){
-    try{const r=await fetch(ep,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q)});if(!r.ok)continue;
+  // The free map servers are often busy, so try several, giving each 9 seconds.
+  for(const ep of ['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter','https://overpass.kumi.systems/api/interpreter']){
+    try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),9000);
+      const r=await fetch(ep,{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q)}).finally(()=>clearTimeout(tm));if(!r.ok)continue;
       const d=await r.json();
       return (d.elements||[]).map(el=>{const t=el.tags||{},la=el.lat??el.center?.lat,lo=el.lon??el.center?.lon;
         const nm=String(t.name||t.brand||'Gas station');return {name:nm,brand:String(t.brand||''),addr:String([t['addr:housenumber'],t['addr:street']].filter(Boolean).join(' ')||t['addr:city']||''),dist:hav(lat,lon,la,lo)}})
@@ -1046,7 +1048,8 @@ async function reverseGeo(lat,lon){
 }
 // Finds the station and the area for a position. Throws if offline, so the position can be kept for later.
 async function placeFor(lat,lon){
-  const [cands,area]=await Promise.all([findStations(lat,lon),reverseGeo(lat,lon).catch(()=>null)]);
+  const [cands,area]=await Promise.all([findStations(lat,lon).catch(()=>null),reverseGeo(lat,lon).catch(()=>null)]);
+  if(!cands){const e=new Error('lookup failed');e.area=area;throw e}
   return {cands,area};
 }
 // Fuel brand learned from earlier fill-ups at the same station (e.g. Bigs sells Valero). A brand typed for a
@@ -1068,13 +1071,20 @@ function stationForFill(x,head,undo){
   if(!navigator.geolocation)return;
   navigator.geolocation.getCurrentPosition(async p=>{
     const lat=p.coords.latitude,lon=p.coords.longitude;
-    let pl;try{pl=await placeFor(lat,lon)}catch(e){const q=ls.get(GEOQ)||{};q[x.id]={lat,lon};ls.set(GEOQ,q);return}
+    let pl;try{pl=await placeFor(lat,lon)}catch(e){
+      // Servers busy or offline: keep the position on this phone and retry; save the area now if we got it.
+      const q=ls.get(GEOQ)||{};q[x.id]={lat,lon};ls.set(GEOQ,q);
+      if(e.area&&S.fuel.includes(x)&&!x.areaCity){applyPlace(x,null,e.area);save();render()}
+      toast(`${head}\nStation lookup busy · will try again`,$('#toast').classList.contains('on')?undo:null,['Add',()=>stationPicker(x,[],e.area||null)]);return}
     if(!S.fuel.includes(x)||x.station)return;
     const live=$('#toast').classList.contains('on');
     applyPlace(x,pl.cands[0],pl.area);save();render();
     if(!pl.cands.length){toast(`${head}\nNo station found · near ${x.stationAddr||areaTxt(x)||'your location'}`,live?undo:null,['Add',()=>stationPicker(x,[],pl.area)]);return}
     toast(`${head}\nat ${stLabel(x.station,x.brand)}${x.stationAddr?' · '+x.stationAddr:''}`,live?undo:null,['Change',()=>stationPicker(x,pl.cands,pl.area)]);
-  },()=>{},{enableHighAccuracy:true,timeout:15000,maximumAge:120000});
+  },err=>{
+    // No position: say so instead of failing silently, and offer to add the station by hand.
+    toast(`${head}\n${err.code===1?'Location is off for this app':'Couldn’t get your location'} · no station`,$('#toast').classList.contains('on')?undo:null,['Add',()=>stationPicker(x,[],null)]);
+  },{enableHighAccuracy:true,timeout:15000,maximumAge:120000});
 }
 function setStation(x,c,area){applyPlace(x,c,area);save();render()}
 function stationPicker(x,cands,area){
@@ -1097,6 +1107,7 @@ async function resolveGeoQueue(){
   ls.set(GEOQ,q);if(changed){save();render()}
 }
 addEventListener('online',()=>resolveGeoQueue());
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&navigator.onLine)resolveGeoQueue()});
 $('#gradeSeg').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(!b)return;fillGrade=b.dataset.g;for(const x of $('#gradeSeg').children){x.classList.toggle('on',x===b);x.setAttribute('aria-checked',x===b)}});
 const PF={t:'#iTotal',g:'#iGal',p:'#iPrice'},PW={t:'#wT',g:'#wG',p:'#wP'},PLACES={t:2,g:3,p:3};
 // Any two of Total $, Gallons and Price/gal fill in the third. The two you typed most recently win;
