@@ -251,7 +251,7 @@ body.combo nav{display:none}body.ret nav{grid-template-columns:repeat(3,1fr)}bod
   <div class="card chart"><h2>Cost of ownership</h2><div id="costBox"></div></div>
   <div class="card chart"><h2>Year by year</h2><div id="yearTbl" style="overflow-x:auto"></div></div>
   <div class="card chart"><h2 id="milesTitle">Miles per month</h2><p class="sm" id="milesTxt" style="margin:-6px 0 4px"></p><svg class="line" id="milesSvg" role="img" aria-label="Miles driven per month, last 12 months"></svg></div>
-  <div class="card chart"><h2>MPG by fuel brand</h2><p class="sm mute" style="margin:-6px 0 4px">Each full tank counts toward the brand you filled up with the time before, since that's the fuel it burned.</p><div class="stlist" id="brandList"></div></div>
+  <div class="card chart"><h2>Cost per mile by fuel brand</h2><p class="sm mute" style="margin:-6px 0 4px">Cheapest first.</p><div class="stlist" id="brandList"></div></div>
   <div class="card chart"><h2>Gas price by city</h2><div class="seg" id="sCityGr" style="margin:-2px 0 8px"></div><p class="sm" id="sCityTxt" style="margin:0 0 4px"></p><svg class="line" id="sCitySvg" role="img" aria-label="Average price per gallon by city, by month"></svg><div class="legend" id="sCityLeg"></div></div>
   <div class="card chart"><h2>Gas price per gallon</h2><p class="sm" id="priceTxt" style="margin:-6px 0 4px"></p><svg class="line" id="priceSvg" role="img" aria-label="Average price per gallon by month"></svg></div>
   <div class="card chart"><h2>Gas stations</h2><p class="sm mute" style="margin:-6px 0 4px">Most visited in this period.</p><div class="stlist" id="stList"></div></div>
@@ -696,21 +696,27 @@ function stationList(fills,el){
   const list=Object.values(by).sort((a,b)=>b.n-a.n).slice(0,8),un=fills.filter(x=>!(x.station||x.brand||x.stationAddr)).length;
   el.innerHTML=list.length?list.map(o=>`<div><span><b style="font-family:inherit;font-size:16px">${esc(o.name)}</b>${o.addr?`<br><span class="sm mute">${esc(o.addr)}</span>`:''}</span><b>${o.n}</b><span class="sm mute">last ${fd(o.last)}</span><span class="sm mute" style="text-align:right">fill-up${o.n>1?'s':''}</span></div>`).join('')+(un?`<p class="sm mute" style="margin:8px 0 0">${un} fill-up${un>1?'s':''} without a station.</p>`:''):'<p class="sm mute">No stations recorded in this period yet.</p>';
 }
-// MPG for each fuel brand in the period, compared with the car's average over the same tanks.
+// Cost per mile by fuel brand. Gas prices swing month to month, so each fill-up's price is compared with this car's
+// other fill-ups within a month either side; a brand's figure is how much more or less it cost than what you were paying
+// elsewhere at the time. Every brand uses the car's average MPG: real MPG differences between brands are smaller than
+// tank-to-tank noise, so they'd only add randomness.
 function brandList(st,el){
-  // Each tank is compared with this car's other tanks within two months either side, so a brand bought
-  // mostly in winter (or in an older year) isn't penalised for it.
-  const allM=st.m.length?stats(car()).m:[],tms=allM.map(x=>pd(x.date).getTime());
-  const base=x=>{const t=pd(x.date).getTime();let m=0,g=0;allM.forEach((y,i)=>{if(y!==x&&Math.abs(tms[i]-t)<=60*864e5){m+=y.mm;g+=y.mg}});return g?m/g:null};
-  const by={},nm={};for(const x of st.m){if(!x.burn)continue;const o=by[x.burn]=by[x.burn]||{mm:0,mg:0,n:0,rg:0};o.mm+=x.mm;o.mg+=x.mg;o.n++;const b=base(x);o.rg+=b?x.mg*x.mpg/b:x.mg}
-  for(const x of st.f)if(x.brand&&!nm[lc(x.brand)])nm[lc(x.brand)]=x.brand.trim();
-  for(const x of S.fuel)if(x.brand&&!nm[lc(x.brand)])nm[lc(x.brand)]=x.brand.trim();
-  const T=Object.values(by).reduce((a,o)=>({mm:a.mm+o.mm,mg:a.mg+o.mg}),{mm:0,mg:0}),avg=T.mg?T.mm/T.mg:null;
-  const list=Object.entries(by).map(([k,o])=>({k,name:nm[k]||k,mpg:o.mm/o.mg,n:o.n,adj:(o.rg/o.mg-1)*100})).sort((a,b)=>b.n-a.n);
-  if(!list.length){el.innerHTML='<p class="sm mute">No fuel brands recorded for this period yet.</p>';return}
-  el.innerHTML=list.map(o=>{const d=list.length>1?o.adj:null,few=o.n<3;
-    return `<div><span><b style="font-family:inherit;font-size:16px">${esc(o.name)}</b><br><span class="sm mute">${o.n} tank${o.n>1?'s':''}${few?' · too few to judge':''}</span></span><b>${o.mpg.toFixed(1)} <span class="sm mute" style="font-family:inherit;font-weight:500">mpg</span></b><span></span><span class="sm" style="text-align:right;color:${d==null||few||Math.abs(d)<1?'var(--mute)':d>0?'var(--ok)':'var(--bad)'}">${d==null?'':(d>=0?'+':'−')+Math.abs(d).toFixed(1)+'% vs nearby tanks'}</span></div>`}).join('')
-    +(list.length>1?'<p class="sm mute" style="margin:8px 0 0">The % compares each tank with this car’s other tanks from the same couple of months, so season and weather don’t count against a brand. Trips and traffic still add noise: differences under a few percent mean little until there are many tanks.</p>':'');
+  const all=stats(car()).f.filter(x=>x.price>0&&x.gal>0),ts=all.map(x=>pd(x.date).getTime());
+  const near=x=>{const t=pd(x.date).getTime();let c=0,g=0;all.forEach((y,i)=>{if(y!==x&&Math.abs(ts[i]-t)<=31*864e5){c+=y.gal*y.price;g+=y.gal}});return g?c/g:null};
+  const by={},nm={};
+  for(const x of st.f){const k=lc(x.brand);if(!k||!(x.price>0&&x.gal>0))continue;if(!nm[k])nm[k]=x.brand.trim();
+    const o=by[k]=by[k]||{n:0,g:0,c:0,dg:0,d:0};o.n++;o.g+=x.gal;o.c+=x.gal*x.price;const b=near(x);if(b!=null){o.d+=x.gal*(x.price-b);o.dg+=x.gal}}
+  const mpg=st.avg||stats(car()).avg,perYr=st.miles&&st.months?st.miles/st.months*12:null;
+  const list=Object.entries(by).map(([k,o])=>{const d=o.dg?o.d/o.dg:null;return {name:nm[k],n:o.n,d,price:o.c/o.g}}).filter(o=>o.d!=null);
+  if(!list.length||!mpg){el.innerHTML='<p class="sm mute">No fuel brands recorded for this period yet.</p>';return}
+  // $/mi at the period's average price, nudged by each brand's price difference
+  const avgP=st.avgPrice||list.reduce((a,o)=>a+o.price,0)/list.length;
+  list.forEach(o=>{o.cpm=(avgP+o.d)/mpg;o.yr=perYr?o.d/mpg*perYr:null});list.sort((a,b)=>a.cpm-b.cpm);
+  el.innerHTML=list.map(o=>{const few=o.n<3,c=Math.round(Math.abs(o.d)*100),same=c<2;
+    const col=few||same?'var(--mute)':o.d<0?'var(--ok)':'var(--bad)';
+    const line=same?'about the same as your other fill-ups':`${c}¢/gal ${o.d<0?'cheaper':'more'} than your other fill-ups`+(o.yr&&Math.abs(o.yr)>=5?` · ${o.d<0?'saves':'costs'} about ${money0(Math.abs(o.yr))} a year`:'');
+    return `<div><span><b style="font-family:inherit;font-size:16px">${esc(o.name)}</b><br><span class="sm mute">${o.n} fill-up${o.n>1?'s':''}${few?' · too few to judge':''}</span></span><b>$${o.cpm.toFixed(3)} <span class="sm mute" style="font-family:inherit;font-weight:500">/mi</span></b><span></span><span class="sm" style="text-align:right;color:${col}">${line}</span></div>`}).join('')
+    +`<p class="sm mute" style="margin:8px 0 0">Prices are compared with what you paid elsewhere within a month, so gas price swings don’t skew a brand. All brands use your ${n1(mpg)} mpg average: brand MPG differences are smaller than normal tank-to-tank noise. Yearly figures assume ${perYr?n0(perYr):'—'} miles a year on that brand.</p>`;
 }
 // ---- Car photo (kept privately in the sheet's Photos tab, cached on the phone) ----
 const PHK='maslingarage.photo.';
