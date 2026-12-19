@@ -334,16 +334,17 @@ nav button.on{color:var(--carT);font-weight:700}
   --k1:light-dark(#ffffff,#1d2537);--k2:light-dark(#eef1f6,#131926);--kline:light-dark(#d3d9e4,#29334a);--ledge:light-dark(#b9c1cf,#05070c);--ktop:light-dark(#ffffffcc,#ffffff12)}
 .npad.on{transform:none}
 .npad .g{max-width:520px;margin:0 auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.15fr);grid-auto-rows:clamp(46px,6.4dvh,56px);gap:8px}
-.npad button{font:600 26px "Barlow Condensed",sans-serif;color:var(--ink);padding:0;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+.npad button{display:flex;align-items:center;justify-content:center;font:600 26px "Barlow Condensed",sans-serif;color:var(--ink);padding:0;-webkit-user-select:none;user-select:none;touch-action:manipulation}
 .npad button:active,.npad button.hit{transform:translateY(3px);box-shadow:0 1px 0 var(--ledge)}
 .npad button:disabled{opacity:.3}
 .npad .sm2{font:600 15px Barlow,sans-serif;color:var(--mute)}
 .npad .nx{grid-row:span 2;background:var(--btn,var(--car));color:var(--btnT,#fff);border-color:var(--btn,var(--car));border-bottom-color:color-mix(in srgb,var(--btn,var(--car)) 55%,#000);box-shadow:0 4px 0 color-mix(in srgb,var(--btn,var(--car)) 55%,#000);font:700 17px Barlow,sans-serif}
 .npad svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+.npad .bsi{width:32px;height:32px;stroke-width:1.9;margin-top:4px}
 body.padOn .gauge{min-height:0}body.padOn .gauge svg{min-height:56px}
 </style>
 <div class="npad" id="npad" aria-hidden="true"><div class="g">
-<button type="button" class="key" data-k="1">1</button><button type="button" class="key" data-k="2">2</button><button type="button" class="key" data-k="3">3</button><button type="button" class="key" data-k="bs" aria-label="Delete"><svg viewBox="0 0 24 24"><path d="M9 5h11v14H9l-6-7z"/><path d="M12.5 9.5l5 5m0-5l-5 5"/></svg></button>
+<button type="button" class="key" data-k="1">1</button><button type="button" class="key" data-k="2">2</button><button type="button" class="key" data-k="3">3</button><button type="button" class="key" data-k="bs" aria-label="Delete"><svg class="bsi" viewBox="0 0 24 24"><path d="M20 5H9.6a2 2 0 0 0-1.5.68L3 12l5.1 6.32A2 2 0 0 0 9.6 19H20a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z"/><path d="M12.5 9.5l5 5m0-5l-5 5"/></svg></button>
 <button type="button" class="key" data-k="4">4</button><button type="button" class="key" data-k="5">5</button><button type="button" class="key" data-k="6">6</button><button type="button" class="key nx" data-k="next" id="npNext">Next</button>
 <button type="button" class="key" data-k="7">7</button><button type="button" class="key" data-k="8">8</button><button type="button" class="key" data-k="9">9</button>
 <button type="button" class="key" data-k="." id="npDot">.</button><button type="button" class="key" data-k="0">0</button><button type="button" class="key sm2" data-k="clr">Clear</button><button type="button" class="key sm2" data-k="done" aria-label="Hide number pad"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="11" rx="2"/><path d="M7 8h1m3 0h1m3 0h1M8 11.5h8M9 18.5l3 2.5 3-2.5"/></svg></button>
