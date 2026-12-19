@@ -134,7 +134,7 @@ h2{font-size:24px;margin:0 0 10px}
 .win input{flex:1;width:100%;min-height:0;border:0;background:none;outline:0;padding:0;font-family:"Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;font-size:clamp(28px,4.4dvh,40px);line-height:1.05;font-weight:600;text-align:left;letter-spacing:.01em}
 .win input::placeholder{color:var(--mute);opacity:.45}
 .win.auto input{color:var(--mute)}
-.win:focus-within{transform:translateY(3px);border-color:var(--arc);outline:1px solid var(--arc);outline-offset:-2px;background:color-mix(in srgb,var(--arc) 10%,var(--k2));box-shadow:0 1px 0 var(--ledge),inset 0 2px 5px #0005}
+.win:focus-within,.win.act{transform:translateY(3px);border-color:var(--arc);outline:1px solid var(--arc);outline-offset:-2px;background:color-mix(in srgb,var(--arc) 10%,var(--k2));box-shadow:0 1px 0 var(--ledge),inset 0 2px 5px #0005}
 .grades{flex:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:3px}
 .grades button{height:clamp(40px,5.6dvh,48px);font-size:15px;font-weight:600;color:var(--mute);padding:0 2px;white-space:nowrap}
 .grades button:active,.save:active:not(:disabled),.more summary:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ledge)}
@@ -342,6 +342,7 @@ nav button.on{color:var(--carT);font-weight:700}
 .npad svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
 .npad .bsi{width:32px;height:32px;stroke-width:1.9;margin-top:4px}
 #fillForm{transition:transform .18s ease-out}
+body.vpad .win input{pointer-events:none;caret-color:transparent;-webkit-user-select:none;user-select:none}
 </style>
 <div class="npad" id="npad" aria-hidden="true"><div class="g">
 <button type="button" class="key" data-k="1">1</button><button type="button" class="key" data-k="2">2</button><button type="button" class="key" data-k="3">3</button><button type="button" class="key" data-k="bs" aria-label="Delete"><svg class="bsi" viewBox="0 0 24 24"><path d="M20 5H9.6a2 2 0 0 0-1.5.68L3 12l5.1 6.32A2 2 0 0 0 9.6 19H20a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z"/><path d="M12.5 9.5l5 5m0-5l-5 5"/></svg></button>
@@ -378,6 +379,7 @@ nav button.on{color:var(--carT);font-weight:700}
 {
 const KEY='maslingarage.v1';
 const $=s=>document.querySelector(s);
+let padOpen=null; // set by the number pad on phones
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
@@ -1134,7 +1136,7 @@ $('#iDate').addEventListener('change',()=>render());
 $('#iTotal').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#iGal').focus()}});
 
 $('#iGal').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#iMiles').focus()}});
-$('#modeBtn').addEventListener('click',()=>{const c=car();c.mode=(c.mode||'odo')==='odo'?'trip':'odo';$('#iMiles').value='';save();render();$('#iMiles').focus()});
+$('#modeBtn').addEventListener('click',()=>{const c=car();c.mode=(c.mode||'odo')==='odo'?'trip':'odo';$('#iMiles').value='';save();render();padOpen?padOpen($('#iMiles')):$('#iMiles').focus()});
 // Typo check: compares a new fill-up with this car's recent history before saving.
 function fillIssues(c,m,g,p,short){
   const st=stats(c),full=st.f.filter(x=>!x.missed&&!x.partial&&x.miles>0).slice(-30);
@@ -1553,44 +1555,50 @@ function openLink(){
 }
 addEventListener('hashchange',openLink);
 pill();render();openLink();load();fitCard(true);
-// Number pad: on touch screens the four fill-up boxes use this pad instead of the system keyboard (inputmode=none keeps
-// the caret and the box's pressed look without raising the keyboard). Keys feed the same input events the boxes already
-// handle, so the cash-register entry, "calculated" box and odometer prefix all work as before.
+// Number pad: on touch screens the four fill-up boxes never take real focus. iOS scrolls the page to any focused box
+// and puts selection handles on it, which made the card jump; instead the app tracks the active box itself and the pad
+// feeds it the same input events the boxes already handle (cash-register entry, "calculated" box, odometer prefix).
 (()=>{
   if(!matchMedia('(pointer:coarse)').matches)return;
-  const ORDER=['#iTotal','#iGal','#iPrice','#iMiles'],pad=$('#npad');let cur=null,fresh=false;
-  ORDER.forEach(q=>{const el=$(q);el.setAttribute('inputmode','none');el.inputMode='none'});
-  // keep the boxes from switching back to the keyboard when the app re-renders the odometer box
-  const keepNone=()=>{$('#iMiles').inputMode='none'};
-  // Only on short screens: shrink the gauge just enough that the four boxes sit above the pad.
-  // Nothing resizes: if the pad would cover the boxes, the whole card slides up under the header by just that much.
-  let shift=0;
-  function layout(){const f=$('#fillForm');if(!document.body.classList.contains('padOn')){shift=0;f.style.transform='';return}
+  const ORDER=['#iTotal','#iGal','#iPrice','#iMiles'],pad=$('#npad');let cur=null,fresh=false,shift=0;
+  document.body.classList.add('vpad');
+  ORDER.forEach(q=>{const el=$(q);el.readOnly=true;el.tabIndex=-1;el.setAttribute('inputmode','none')});
+  // If the pad would cover the boxes, slide the whole card up under the header by just that much. Nothing resizes.
+  function layout(){const f=$('#fillForm');if(!cur){shift=0;f.style.transform='';return}
     const over=$('.pgrid').getBoundingClientRect().bottom+shift+12-(innerHeight-pad.offsetHeight);
     shift=Math.max(0,Math.round(over));f.style.transform=shift?`translateY(${-shift}px)`:''}
-  function open(el){cur=el;fresh=true;keepNone();pad.classList.add('on');pad.setAttribute('aria-hidden','false');document.body.classList.add('padOn');
+  function open(el){if(cur)cur.closest('.win').classList.remove('act');cur=el;fresh=true;el.closest('.win').classList.add('act');
+    el.dispatchEvent(new FocusEvent('focus')); // resets the cash-register entry for this box, as a real tap did
+    pad.classList.add('on');pad.setAttribute('aria-hidden','false');document.body.classList.add('padOn');
     $('#npDot').disabled=el.id==='iMiles'&&(car()?.mode||'odo')==='odo';
     $('#npNext').textContent=el.id==='iMiles'?'Done':'Next';
-    scrollTo(0,0);requestAnimationFrame(layout)}
-  function shut(){cur=null;pad.classList.remove('on');pad.setAttribute('aria-hidden','true');document.body.classList.remove('padOn');layout()}
-  document.addEventListener('focusin',e=>{if(ORDER.some(q=>e.target===$(q)))open(e.target)});
-  document.addEventListener('focusout',()=>setTimeout(()=>{if(!ORDER.some(q=>document.activeElement===$(q)))shut()},0));
+    if(scrollY)scrollTo(0,0);requestAnimationFrame(layout)}
+  padOpen=open;
+  function shut(){if(cur)cur.closest('.win').classList.remove('act');cur=null;pad.classList.remove('on');pad.setAttribute('aria-hidden','true');document.body.classList.remove('padOn');layout()}
+  // A tap on a box (not its "use trip" button) makes it the active box.
+  const boxOf=e=>{if(e.target.closest('button'))return null;const w=e.target.closest('#fillForm .win');return w&&w.querySelector('input')};
+  ['touchstart','mousedown'].forEach(t=>$('#fillForm').addEventListener(t,e=>{if(boxOf(e))e.preventDefault()},{passive:false}));
+  // Open on finger-up (blocking touchstart also cancels the click); a drag that moves more than a few pixels isn't a tap.
+  let down=null;
+  $('#fillForm').addEventListener('pointerdown',e=>{down=boxOf(e)?{x:e.clientX,y:e.clientY,el:boxOf(e)}:null});
+  $('#fillForm').addEventListener('pointerup',e=>{if(down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)<12)open(down.el);down=null});
+  $('#fillForm').addEventListener('click',e=>{const el=boxOf(e);if(!el)return;e.preventDefault();if(cur!==el)open(el)});
+  // A tap anywhere else (outside the pad and boxes) closes the pad.
+  document.addEventListener('pointerdown',e=>{if(cur&&!e.target.closest('#npad')&&!boxOf(e))shut()});
   addEventListener('resize',()=>requestAnimationFrame(layout));
+  // After a save or car switch the app clears the boxes; close the pad with them.
+  $('#fillForm').addEventListener('submit',()=>shut());
   const fire=(el,type,data)=>el.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:type,data}));
   function press(k){const el=cur;if(!el)return;const money=el.id!=='iMiles';
-    if(k==='next'){const i=ORDER.indexOf('#'+el.id);if(i<ORDER.length-1)$(ORDER[i+1]).focus();else el.blur();return}
-    if(k==='done'){el.blur();return}
+    if(k==='next'){const i=ORDER.indexOf('#'+el.id);if(i<ORDER.length-1)open($(ORDER[i+1]));else shut();return}
+    if(k==='done'){shut();return}
     if(k==='clr'){el.value='';el.dataset.raw='';el.dataset.prev='';fire(el,'deleteContentBackward');fresh=false;return}
-    if(money){
-      if(k==='bs'){if(!el.value)return;fire(el,'deleteContentBackward')}else fire(el,'insertText',k)
-    }else{
-      if(k==='bs')el.value=fresh?'':el.value.slice(0,-1);else el.value=(fresh?'':el.value)+k;
+    if(money){if(k==='bs'){if(!el.value)return;fire(el,'deleteContentBackward')}else fire(el,'insertText',k)}
+    else{if(k==='bs')el.value=fresh?'':el.value.slice(0,-1);else el.value=(fresh?'':el.value)+k;
       if(k==='.'&&/\..*\./.test(el.value))el.value=el.value.slice(0,-1);fire(el,k==='bs'?'deleteContentBackward':'insertText',k)}
-    fresh=false;el.setSelectionRange?.(el.value.length,el.value.length)}
-  // pointerdown keeps focus in the box; a quick tap fires once
+    fresh=false}
   pad.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-k]');e.preventDefault();if(!b||b.disabled)return;b.classList.add('hit');setTimeout(()=>b.classList.remove('hit'),90);press(b.dataset.k)});
-  pad.addEventListener('click',e=>e.preventDefault());
-  ['touchstart','mousedown'].forEach(t=>pad.addEventListener(t,e=>e.preventDefault(),{passive:false}));
+  ['touchstart','mousedown','click'].forEach(t=>pad.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 })();
 }
 </script>
