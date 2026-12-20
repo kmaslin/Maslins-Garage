@@ -1263,7 +1263,7 @@ function editEntry(id){
   <div class="row"><label>Date<input type="date" id="eD" value="${x.date}"></label><label>Trip miles<input id="eM" inputmode="decimal" value="${x.miles}"></label></div>
   <div class="row"><label>Gallons<input id="eG" inputmode="decimal" value="${x.gal}"></label><label>$ / gal<input id="eP" inputmode="decimal" value="${x.price}"></label></div>
   <div class="row"><label>City %<input id="eC" inputmode="numeric" value="${x.city??50}"></label><label>Fuel grade<select id="eGr">${Object.entries(GRADES).map(([k,v])=>`<option value="${k}" ${(x.grade||grade(car()))===k?'selected':''}>${v[0]}</option>`).join('')}</select></label></div>
-  <div class="row"><label>Station<input id="eSt" value="${esc(x.station||(x.brand&&!x.stationAddr?x.brand:''))}" placeholder="Buc-ee’s, H-E-B…"></label><label>Fuel brand<input id="eBr" value="${esc(x.brand&&lc(x.brand)!==lc(x.station)?x.brand:'')}" placeholder="Valero…"></label></div>
+  <div class="row"><label>Station<input id="eSt" value="${esc(x.station||(x.brand&&!x.stationAddr?x.brand:''))}" placeholder="Buc-ee’s, H-E-B…"></label><label>Fuel brand<input id="eBr" value="${esc(x.brand||'')}" placeholder="Valero…"></label></div>
   <label>Street<input id="eSa" value="${esc(x.stationAddr||'')}"></label>
   <div class="row3"><label>City<input id="eCi" value="${esc(x.areaCity||'')}"></label><label>State<input id="eSs" value="${esc(x.areaState||'')}" placeholder="TX" maxlength="2" autocapitalize="characters"></label><label>ZIP<input id="eSz" value="${esc(x.areaZip||'')}" placeholder="78006" inputmode="numeric" maxlength="5"></label></div>
   <label>Note<input id="eN" value="${esc(x.note)}"></label>
