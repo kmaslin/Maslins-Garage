@@ -331,6 +331,7 @@ nav button.on{color:var(--carT);font-weight:700}
 .sheet .row3{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,.8fr) minmax(0,1.2fr);gap:10px}
 .sheet .acts{display:flex;gap:8px;margin-top:16px}.sheet .acts .btn{flex:1}
 .btn.del{color:var(--bad)}
+#logBody tr.est td{color:var(--mute);font-style:italic}
 .sheet .chk{display:flex;color:var(--ink);font-size:15px}.sheet .chk input{width:22px;height:22px;min-height:0;padding:0;flex:none;accent-color:var(--car)}
 /* With a sheet open, toasts move to the top so they never cover its buttons */
 body:has(#ov.on) .toast{top:calc(env(safe-area-inset-top) + 10px);bottom:auto}
@@ -410,10 +411,10 @@ const CONFIG={api:'https://script.google.com/macros/s/AKfycbyMyTjA8z9T_YuYobmyYq
 const LASTSYNC='maslingarage.lastSync',PWKEY='maslingarage.familyPassword',CACHE='maslingarage.cache',PEND='maslingarage.pending';
 const COLS={
   Cars:['id','name','year','make','model','color','since','mode','cost','odoAdj','odoSet','city','factory','fuel','status','epa','photo','epaCity','epaHwy','trim'],
-  Fuel:['id','car','kind','date','odo','miles','gal','price','city','partial','missed','brand','note','cost','t','grade','station','stationAddr','areaCity','areaState','areaZip','lat','lon'],
+  Fuel:['id','car','kind','date','odo','miles','gal','price','city','partial','missed','brand','note','cost','t','grade','station','stationAddr','areaCity','areaState','areaZip','lat','lon','est','estMi'],
   Service:['id','car','item','name','date','odo','cost','note','group'],
   Schedule:['key','car','id','name','mi','mo','use','soft','oem','rec','order']};
-const NUMS=new Set(['lat','lon','epa','year','odoAdj','city','odo','miles','gal','price','cost','t','mi','mo','use','order']);
+const NUMS=new Set(['lat','lon','est','estMi','epa','year','odoAdj','city','odo','miles','gal','price','cost','t','mi','mo','use','order']);
 const BOOLS=new Set(['odoSet','factory','partial','missed','soft']);
 const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
@@ -511,6 +512,7 @@ async function load(){
       // One-time: clearer theme colors for the retired cars, picked to stay distinct from the Golf R's blue,
       // the Pilot's green and the GTI's white (including for colorblind viewers) on every chart.
       if(!ls.get('maslingarage.mig.firstfill')){let n=0;for(const c of S.cars){const f=S.fuel.filter(x=>x.car===c.id&&x.kind==='fuel').sort((a,b)=>a.date.localeCompare(b.date)||(a.odo||0)-(b.odo||0));if(f[0]?.missed){f[0].missed=0;n++}}if(n)save();ls.set('maslingarage.mig.firstfill',1)}
+      {const r=estimateMissed();if(r.made.length||r.cleared.length){save();toast(`Missed fill-ups: added ${r.made.length} estimated${r.cleared.length?` · ${r.cleared.length} weren’t really missed`:''}`)}}
       if(!ls.get('maslingarage.mig.retcol2')){const C={cx9:'#7a5cff',uvvua9zk:'#e07b28',eb89c9lg:'#f2c14e','5kjonhng':'#0a9396',k00thajs:'#f72585',tmlv7nmr:'#4dd0e1'};let n=0;for(const c of S.cars)if(C[c.id]&&c.color!==C[c.id]){c.color=C[c.id];n++}ls.set('maslingarage.mig.retcol2',1);if(n)save()}
       const EPA0={bluesteel:[26,23,30],nessie:[20,18,23],cx9:[24,22,28]};let add=false;for(const c of S.cars){const e=EPA0[c.id];if(!e)continue;if(!c.epa){c.epa=e[0];add=true}if(!c.epaCity&&!c.epaHwy){c.epaCity=e[1];c.epaHwy=e[2];add=true}}if(add)save()}
     else if(d.error==='bad password'){showLogin(true);return}
@@ -536,12 +538,41 @@ function fills(c){
     // After a missed fill-up, trip miles that are clearly shorter than the odometer gap were measured from the
     // unlogged fill-up (Fuelly trip entries), so this tank's MPG is still real. Otherwise it can't be known.
     if(x.missed&&!x.partial&&x.miles>0&&x.odo&&po&&x.odo-po-x.miles>25){x.mm=x.miles;x.mg=x.gal;x.mpg=x.mm/x.mg;x.burn=null;am=0;ag=0;inTank=br||null;continue}
-    if(x.missed){x.mpg=null;x.burn=null;am=0;ag=0;inTank=br||null;continue}
+    if(x.missed||x.est||x.estMi){x.mpg=null;x.burn=null;am=0;ag=0;inTank=x.est?null:(br||null);continue}
     if(x.partial){am+=x.miles;ag+=x.gal;x.mpg=null;x.burn=null;if(inTank!==br)inTank='*';continue}
     x.mm=x.miles+am;x.mg=x.gal+ag;x.mpg=x.mm/x.mg;am=0;ag=0;
     x.burn=inTank&&inTank!=='*'?inTank:null;inTank=br||null;
   }
   return f;
+}
+
+// Missed fill-ups: where the odometer shows tanks that were never logged, add estimated fill-ups between the two
+// real ones. Miles are split evenly across the tanks, gallons come from the average MPG of the nearest real tanks on
+// either side, and the price is the average of the two real fill-ups. Estimates are marked and stay out of MPG.
+// A gap of about one tank was never a missed fill-up: its flag is cleared and its MPG counts if it looks normal.
+function estimateMissed(){
+  const made=[],cleared=[];
+  for(const c of S.cars){
+    const f=fills(c),real=f.filter(x=>!x.missed&&!x.partial&&!x.est&&x.miles>0),tank=median(real.map(x=>x.miles)),mpgs=real.map(x=>x.mpg).filter(v=>v>0),mid=median(mpgs);
+    if(!tank)continue;
+    f.forEach((x,i)=>{
+      const p=f[i-1];if(!x.missed||!p||!p.odo||!x.odo||x.odo<=p.odo)return;
+      const gap=x.odo-p.odo,trip=x.miles>0&&x.miles<gap-25?x.miles:0;
+      if(!trip&&Math.round(gap/tank)<=1){ // about one tank: nothing was missed
+        const m=gap/x.gal;if(x.gal>0&&mid&&Math.abs(m/mid-1)<=.15){x.missed=0;x.miles=gap;cleared.push(x)}return}
+      const k=trip?Math.max(1,Math.round((gap-trip)/tank)):Math.max(1,Math.round(gap/tank)-1),span=trip?gap-trip:gap*k/(k+1),seg=span/k;
+      const near=(arr)=>arr.find(y=>y.mpg>0)?.mpg,mb=near(f.slice(0,i).reverse()),ma=near(f.slice(i+1)),mm=[mb,ma].filter(Boolean);
+      const mpg=mm.length?mm.reduce((a,b)=>a+b,0)/mm.length:mid;if(!mpg)return;
+      const price=+(((p.price||x.price)+(x.price||p.price))/2).toFixed(3),d0=pd(p.date),d1=pd(x.date);
+      for(let j=1;j<=k;j++){const odo=Math.round(p.odo+seg*j),dd=new Date(d0.getTime()+(d1-d0)*(odo-p.odo)/gap);
+        const e={id:'e'+Math.random().toString(36).slice(2,9),car:c.id,kind:'fuel',date:isoD(dd),odo,miles:Math.round(seg),gal:+(seg/mpg).toFixed(3),price,
+          city:p.city??50,grade:x.grade||p.grade||grade(c),partial:0,missed:0,est:1,t:0,note:'Estimated: missed fill-up'};
+        S.fuel.push(e);made.push(e)}
+      if(!trip){x.miles=gap-Math.round(seg)*k;x.estMi=1}
+      x.missed=0;
+    });
+  }
+  return {made,cleared};
 }
 function prior(c,f){
   return c.fuelly||{count:0,miles:0,gal:0,spent:0};
@@ -714,6 +745,7 @@ const spanYearly=(per,first,last)=>perYearly(per)&&(pd((last||today()).slice(0,1
 // Months in the period when at least one of these cars was driven (so a gap between cars doesn't drag the pace down).
 function activeMonths(cars,per){const from=perStart(per).slice(0,7),set=new Set();for(const c of cars){const mb=milesByMonth(stats(c));for(const k in mb)if(mb[k]>0&&(per==='all'||k>=from))set.add(k)}return Math.max(1,set.size)}
 function perKeys(per){return lastMonths(perN(per))}
+const median=a=>{const v=a.filter(x=>x>0).sort((x,y)=>x-y);return v.length?(v.length%2?v[(v.length-1)/2]:(v[v.length/2-1]+v[v.length/2])/2):0};
 const isoD=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const shiftY=(iso,n)=>{const d=pd(iso);d.setFullYear(d.getFullYear()+n);return isoD(d)};
 // Start of a period: 6 or 12 months back from today (rolling), Jan 1 for This year, or the beginning for All time.
@@ -1002,7 +1034,7 @@ function renderLog(c,st){
   $('#logMore').style.display=rows.length>logN?'block':'none';
   $('#logBody').innerHTML=rows.slice(0,logN).map(x=>x.kind==='note'
     ?`<tr data-id="${x.id}"><td>${fd(x.date)}</td><td class="note" colspan="4">✎ ${esc(x.note||'Note')}</td><td>${x.cost?money(x.cost):''}</td></tr>`
-    :`<tr data-id="${x.id}"><td>${fd(x.date)}${x.note?' <span class="mute sm">✎</span>':''}${x.station||x.brand||x.areaCity?`<br><span class="mute" style="font-size:12px">${esc(stLabel(x.station,x.brand))}${(x.station||x.brand)&&x.areaCity?', ':''}${esc(x.areaCity||'')}</span>`:''}</td><td>${x.miles}</td><td>${x.gal.toFixed(3)}</td><td>${x.mpg!=null?x.mpg.toFixed(2):(x.partial?'partial':'—')}</td><td>${x.price.toFixed(3)}</td><td>${money(x.gal*x.price)}</td></tr>`).join('')||'<tr><td colspan="6" class="mute">Nothing matches.</td></tr>';
+    :`<tr data-id="${x.id}"${x.est?' class="est"':''}><td>${fd(x.date)}${x.note&&!x.est?' <span class="mute sm">✎</span>':''}${x.est?'<br><span class="mute" style="font-size:12px">Estimated</span>':''}${!x.est&&(x.station||x.brand||x.areaCity)?`<br><span class="mute" style="font-size:12px">${esc(stLabel(x.station,x.brand))}${(x.station||x.brand)&&x.areaCity?', ':''}${esc(x.areaCity||'')}</span>`:''}</td><td>${x.miles}</td><td>${x.gal.toFixed(3)}</td><td>${x.mpg!=null?x.mpg.toFixed(2):(x.partial?'partial':x.est?'est.':'—')}</td><td>${x.price.toFixed(3)}</td><td>${money(x.gal*x.price)}</td></tr>`).join('')||'<tr><td colspan="6" class="mute">Nothing matches.</td></tr>';
 }
 
 function renderSvc(c,st){
@@ -1315,6 +1347,7 @@ function editEntry(id){
   <label>Note<input id="eN" value="${esc(x.note)}"></label>
   <label class="chk"><input type="checkbox" id="eX" ${x.partial?'checked':''}>Partial fill</label>
   <label class="chk"><input type="checkbox" id="eMs" ${x.missed?'checked':''}>Missed the fill-up before this</label>
+  ${x.est?'<label class="chk"><input type="checkbox" id="eEs" checked>Estimated (not a real receipt)</label>':''}
   <div class="acts efoot"><button type="button" class="btn del" id="eDel">Delete</button><button type="submit" class="btn pri">Save</button></div></form>`);
   $('#eF').addEventListener('submit',e=>{e.preventDefault();document.activeElement?.blur();
     // A changed odometer reading moves trip miles too: this fill-up's (from the one before) and the next one's.
@@ -1322,7 +1355,7 @@ function editEntry(id){
     if(odo&&odo!==oldOdo){const list=fills(car()),i=list.indexOf(x),pv=list[i-1],nx=list[i+1];
       if(!tripTyped&&pv?.odo&&odo>pv.odo&&!x.missed)$('#eM').value=odo-pv.odo;
       if(nx?.odo&&nx.odo>odo&&!nx.missed&&(!oldOdo||nx.miles===nx.odo-oldOdo))nx.miles=nx.odo-odo}
-    Object.assign(x,{odo:odo||x.odo||'',date:$('#eD').value,miles:num($('#eM').value)||0,gal:num($('#eG').value)||0,price:num($('#eP').value)||0,city:num($('#eC').value)??50,grade:$('#eGr').value,station:$('#eSt').value.trim(),brand:$('#eBr').value.trim()||$('#eSt').value.trim(),stationAddr:$('#eSa').value.trim(),areaCity:$('#eCi').value.trim(),areaState:($('#eSs').value.trim().match(/[A-Za-z]{2}/)||[''])[0].toUpperCase(),areaZip:($('#eSz').value.match(/\d{5}/)||[''])[0],note:$('#eN').value.trim(),partial:$('#eX').checked,missed:$('#eMs').checked});save();close();render();toast('Fill-up updated')});
+    Object.assign(x,{odo:odo||x.odo||'',date:$('#eD').value,miles:num($('#eM').value)||0,gal:num($('#eG').value)||0,price:num($('#eP').value)||0,city:num($('#eC').value)??50,grade:$('#eGr').value,station:$('#eSt').value.trim(),brand:$('#eBr').value.trim()||$('#eSt').value.trim(),stationAddr:$('#eSa').value.trim(),areaCity:$('#eCi').value.trim(),areaState:($('#eSs').value.trim().match(/[A-Za-z]{2}/)||[''])[0].toUpperCase(),areaZip:($('#eSz').value.match(/\d{5}/)||[''])[0],note:$('#eN').value.trim(),partial:$('#eX').checked,missed:$('#eMs').checked,...($('#eEs')?{est:$('#eEs').checked?1:0}:{})});save();close();render();toast('Fill-up updated')});
   $('#eDel').addEventListener('click',()=>{const i=S.fuel.indexOf(x);S.fuel.splice(i,1);save();close();render();toast('Fill-up deleted',()=>{S.fuel.splice(i,0,x);save();render()})});
 }
 function noteSheet(x){
