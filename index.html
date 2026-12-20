@@ -314,7 +314,8 @@ nav button svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width
 nav button.on{color:var(--carT);font-weight:700}
 .ov{position:fixed;inset:0;background:rgba(5,8,20,.55);display:none;align-items:flex-end;justify-content:center;z-index:10}
 .ov.on{display:flex}
-.sheet{background:var(--card);width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));max-height:90vh;overflow:auto}
+.sheet{background:var(--card);width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));max-height:90vh;max-height:90dvh;overflow:auto}
+.ef .efoot{position:sticky;bottom:calc(-18px - env(safe-area-inset-bottom));background:var(--card);margin:10px -16px calc(-18px - env(safe-area-inset-bottom));padding:12px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);z-index:1}
 .sheet h2{display:flex;justify-content:space-between;align-items:center}
 .sheet .x{border:0;background:none;font-size:26px;min-width:44px;min-height:44px;color:var(--mute)}
 .sheet label{display:block;font-size:13px;color:var(--mute);margin-top:10px}
@@ -322,6 +323,9 @@ nav button.on{color:var(--carT);font-weight:700}
 .sheet .row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .sheet .acts{display:flex;gap:8px;margin-top:16px}.sheet .acts .btn{flex:1}
 .btn.del{color:var(--bad)}
+.sheet .chk{display:flex;color:var(--ink);font-size:15px}.sheet .chk input{width:22px;height:22px;min-height:0;padding:0;flex:none;accent-color:var(--car)}
+/* With a sheet open, toasts move to the top so they never cover its buttons */
+body:has(#ov.on) .toast{top:calc(env(safe-area-inset-top) + 10px);bottom:auto}
 .carrow{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px;margin-top:8px;width:100%;background:var(--bg);text-align:left;min-height:56px}
 .carrow.on{border-color:var(--blue2);border-width:2px}
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:14px;padding:12px 16px;display:none;align-items:center;gap:14px;z-index:11;box-shadow:0 8px 24px rgba(0,0,0,.3);max-width:92vw}
@@ -1254,8 +1258,18 @@ $('#logBody').addEventListener('click',e=>{const tr=e.target.closest('tr[data-id
 function editEntry(id){
   const x=S.fuel.find(f=>f.id===id);if(!x)return;
   if(x.kind==='note')return noteSheet(x);
-  sheet(hd('Edit fill-up')+`<form id="eF"><div class="row"><label>Date<input type="date" id="eD" value="${x.date}"></label><label>Trip miles<input id="eM" inputmode="decimal" value="${x.miles}"></label></div><div class="row"><label>Gallons<input id="eG" inputmode="decimal" value="${x.gal}"></label><label>$ / gal<input id="eP" inputmode="decimal" value="${x.price}"></label></div><div class="row"><label>City %<input id="eC" inputmode="numeric" value="${x.city??50}"></label><label>Fuel grade<select id="eGr">${Object.entries(GRADES).map(([k,v])=>`<option value="${k}" ${(x.grade||grade(car()))===k?'selected':''}>${v[0]}</option>`).join('')}</select></label><div class="row"><label>Station<input id="eSt" value="${esc(x.station||(x.brand&&!x.stationAddr?x.brand:''))}"></label><label>Fuel brand<input id="eBr" value="${esc(x.brand&&lc(x.brand)!==lc(x.station)?x.brand:'')}" placeholder="Valero…"></label></div><label>Street<input id="eSa" value="${esc(x.stationAddr||'')}"></label><div class="row"><label>City<input id="eCi" value="${esc(x.areaCity||'')}"></label><label>State / ZIP<input id="eSz" value="${esc([x.areaState,x.areaZip].filter(Boolean).join(' '))}" placeholder="TX 78006"></label></div><label>Note<input id="eN" value="${esc(x.note)}"></label></div><label class="chk"><input type="checkbox" id="eX" ${x.partial?'checked':''}>Partial fill</label><label class="chk"><input type="checkbox" id="eMs" ${x.missed?'checked':''}>Missed the fill-up before this</label><div class="acts"><button type="button" class="btn del" id="eDel">Delete</button><button class="btn pri">Save</button></div></form>`);
-  $('#eF').addEventListener('submit',e=>{e.preventDefault();Object.assign(x,{date:$('#eD').value,miles:num($('#eM').value)||0,gal:num($('#eG').value)||0,price:num($('#eP').value)||0,city:num($('#eC').value)??50,grade:$('#eGr').value,station:$('#eSt').value.trim(),brand:$('#eBr').value.trim()||$('#eSt').value.trim(),stationAddr:$('#eSa').value.trim(),areaCity:$('#eCi').value.trim(),areaState:($('#eSz').value.trim().match(/[A-Za-z]{2}/)||[''])[0].toUpperCase(),areaZip:($('#eSz').value.match(/\d{5}/)||[''])[0],note:$('#eN').value.trim(),partial:$('#eX').checked,missed:$('#eMs').checked});save();close();render()});
+  sheet(hd('Edit fill-up')+`<form id="eF" class="ef">
+  <div class="row"><label>Date<input type="date" id="eD" value="${x.date}"></label><label>Trip miles<input id="eM" inputmode="decimal" value="${x.miles}"></label></div>
+  <div class="row"><label>Gallons<input id="eG" inputmode="decimal" value="${x.gal}"></label><label>$ / gal<input id="eP" inputmode="decimal" value="${x.price}"></label></div>
+  <div class="row"><label>City %<input id="eC" inputmode="numeric" value="${x.city??50}"></label><label>Fuel grade<select id="eGr">${Object.entries(GRADES).map(([k,v])=>`<option value="${k}" ${(x.grade||grade(car()))===k?'selected':''}>${v[0]}</option>`).join('')}</select></label></div>
+  <div class="row"><label>Station<input id="eSt" value="${esc(x.station||(x.brand&&!x.stationAddr?x.brand:''))}" placeholder="Buc-ee’s, H-E-B…"></label><label>Fuel brand<input id="eBr" value="${esc(x.brand&&lc(x.brand)!==lc(x.station)?x.brand:'')}" placeholder="Valero…"></label></div>
+  <label>Street<input id="eSa" value="${esc(x.stationAddr||'')}"></label>
+  <div class="row"><label>City<input id="eCi" value="${esc(x.areaCity||'')}"></label><label>State / ZIP<input id="eSz" value="${esc([x.areaState,x.areaZip].filter(Boolean).join(' '))}" placeholder="TX 78006"></label></div>
+  <label>Note<input id="eN" value="${esc(x.note)}"></label>
+  <label class="chk"><input type="checkbox" id="eX" ${x.partial?'checked':''}>Partial fill</label>
+  <label class="chk"><input type="checkbox" id="eMs" ${x.missed?'checked':''}>Missed the fill-up before this</label>
+  <div class="acts efoot"><button type="button" class="btn del" id="eDel">Delete</button><button type="submit" class="btn pri">Save</button></div></form>`);
+  $('#eF').addEventListener('submit',e=>{e.preventDefault();document.activeElement?.blur();Object.assign(x,{date:$('#eD').value,miles:num($('#eM').value)||0,gal:num($('#eG').value)||0,price:num($('#eP').value)||0,city:num($('#eC').value)??50,grade:$('#eGr').value,station:$('#eSt').value.trim(),brand:$('#eBr').value.trim()||$('#eSt').value.trim(),stationAddr:$('#eSa').value.trim(),areaCity:$('#eCi').value.trim(),areaState:($('#eSz').value.trim().match(/[A-Za-z]{2}/)||[''])[0].toUpperCase(),areaZip:($('#eSz').value.match(/\d{5}/)||[''])[0],note:$('#eN').value.trim(),partial:$('#eX').checked,missed:$('#eMs').checked});save();close();render();toast('Fill-up updated')});
   $('#eDel').addEventListener('click',()=>{const i=S.fuel.indexOf(x);S.fuel.splice(i,1);save();close();render();toast('Fill-up deleted',()=>{S.fuel.splice(i,0,x);save();render()})});
 }
 function noteSheet(x){
