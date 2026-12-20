@@ -510,6 +510,7 @@ async function load(){
       if(!ls.get('maslingarage.mig.trim')){let n=0;for(const c of S.cars)if(!c.trim){const sp=splitTrim(c.model);if(sp.trim){c.model=sp.model;c.trim=sp.trim;n++}}for(const c of S.cars)if(/^crv$/i.test(c.model||'')){c.model='CR-V';n++}ls.set('maslingarage.mig.trim',1);if(n)save()}
       // One-time: clearer theme colors for the retired cars, picked to stay distinct from the Golf R's blue,
       // the Pilot's green and the GTI's white (including for colorblind viewers) on every chart.
+      if(!ls.get('maslingarage.mig.firstfill')){let n=0;for(const c of S.cars){const f=S.fuel.filter(x=>x.car===c.id&&x.kind==='fuel').sort((a,b)=>a.date.localeCompare(b.date)||(a.odo||0)-(b.odo||0));if(f[0]?.missed){f[0].missed=0;n++}}if(n)save();ls.set('maslingarage.mig.firstfill',1)}
       if(!ls.get('maslingarage.mig.retcol2')){const C={cx9:'#7a5cff',uvvua9zk:'#e07b28',eb89c9lg:'#f2c14e','5kjonhng':'#0a9396',k00thajs:'#f72585',tmlv7nmr:'#4dd0e1'};let n=0;for(const c of S.cars)if(C[c.id]&&c.color!==C[c.id]){c.color=C[c.id];n++}ls.set('maslingarage.mig.retcol2',1);if(n)save()}
       const EPA0={bluesteel:[26,23,30],nessie:[20,18,23],cx9:[24,22,28]};let add=false;for(const c of S.cars){const e=EPA0[c.id];if(!e)continue;if(!c.epa){c.epa=e[0];add=true}if(!c.epaCity&&!c.epaHwy){c.epaCity=e[1];c.epaHwy=e[2];add=true}}if(add)save()}
     else if(d.error==='bad password'){showLogin(true);return}
@@ -527,7 +528,7 @@ const car=()=>S.cars.find(c=>c.id===S.cur)||S.cars[0];
 // ---- Calculations ----
 const lc=v=>String(v||'').trim().toLowerCase();
 function fills(c){
-  const f=S.fuel.filter(x=>x.car===c.id&&x.kind==='fuel').sort((a,b)=>a.date.localeCompare(b.date)||a.t-b.t);
+  const f=S.fuel.filter(x=>x.car===c.id&&x.kind==='fuel').sort((a,b)=>a.date.localeCompare(b.date)||((a.odo&&b.odo)?a.odo-b.odo:0)||a.t-b.t);
   let am=0,ag=0,inTank=null; // inTank: brand of the fuel in the tank, or '*' when brands were mixed
   let prevOdo=null;
   for(const x of f){
@@ -1303,9 +1304,11 @@ function editEntry(id){
   const x=S.fuel.find(f=>f.id===id);if(!x)return;
   if(x.kind==='note')return noteSheet(x);
   sheet(hd('Edit fill-up')+`<form id="eF" class="ef">
-  <div class="row"><label>Date<input type="date" id="eD" value="${x.date}"></label><label>Trip miles<input id="eM" inputmode="decimal" value="${x.miles}"></label></div>
-  <div class="row"><label>Gallons<input id="eG" inputmode="decimal" value="${x.gal}"></label><label>$ / gal<input id="eP" inputmode="decimal" value="${x.price}"></label></div>
-  <div class="row"><label>City %<input id="eC" inputmode="numeric" value="${x.city??50}"></label><label>Fuel grade<select id="eGr">${Object.entries(GRADES).map(([k,v])=>`<option value="${k}" ${(x.grade||grade(car()))===k?'selected':''}>${v[0]}</option>`).join('')}</select></label></div>
+  <div class="row"><label>Date<input type="date" id="eD" value="${x.date}"></label><label>Odometer<input id="eO" inputmode="numeric" value="${x.odo||''}" placeholder="—"></label></div>
+  <div class="row"><label>Trip miles<input id="eM" inputmode="decimal" value="${x.miles}"></label><label>Gallons<input id="eG" inputmode="decimal" value="${x.gal}"></label></div>
+  <p class="sm mute" style="margin:-4px 0 8px">Changing the odometer also updates trip miles here and on the next fill-up.</p>
+  <div class="row"><label>$ / gal<input id="eP" inputmode="decimal" value="${x.price}"></label><label>City %<input id="eC" inputmode="numeric" value="${x.city??50}"></label></div>
+  <div class="row"><label>Fuel grade<select id="eGr">${Object.entries(GRADES).map(([k,v])=>`<option value="${k}" ${(x.grade||grade(car()))===k?'selected':''}>${v[0]}</option>`).join('')}</select></label><span></span></div>
   <div class="row"><label>Station<input id="eSt" value="${esc(x.station||(x.brand&&!x.stationAddr?x.brand:''))}" placeholder="Buc-ee’s, H-E-B…"></label><label>Fuel brand<input id="eBr" value="${esc(x.brand||'')}" placeholder="Valero…"></label></div>
   <label>Street<input id="eSa" value="${esc(x.stationAddr||'')}"></label>
   <div class="row3"><label>City<input id="eCi" value="${esc(x.areaCity||'')}"></label><label>State<input id="eSs" value="${esc(x.areaState||'')}" placeholder="TX" maxlength="2" autocapitalize="characters"></label><label>ZIP<input id="eSz" value="${esc(x.areaZip||'')}" placeholder="78006" inputmode="numeric" maxlength="5"></label></div>
@@ -1313,7 +1316,13 @@ function editEntry(id){
   <label class="chk"><input type="checkbox" id="eX" ${x.partial?'checked':''}>Partial fill</label>
   <label class="chk"><input type="checkbox" id="eMs" ${x.missed?'checked':''}>Missed the fill-up before this</label>
   <div class="acts efoot"><button type="button" class="btn del" id="eDel">Delete</button><button type="submit" class="btn pri">Save</button></div></form>`);
-  $('#eF').addEventListener('submit',e=>{e.preventDefault();document.activeElement?.blur();Object.assign(x,{date:$('#eD').value,miles:num($('#eM').value)||0,gal:num($('#eG').value)||0,price:num($('#eP').value)||0,city:num($('#eC').value)??50,grade:$('#eGr').value,station:$('#eSt').value.trim(),brand:$('#eBr').value.trim()||$('#eSt').value.trim(),stationAddr:$('#eSa').value.trim(),areaCity:$('#eCi').value.trim(),areaState:($('#eSs').value.trim().match(/[A-Za-z]{2}/)||[''])[0].toUpperCase(),areaZip:($('#eSz').value.match(/\d{5}/)||[''])[0],note:$('#eN').value.trim(),partial:$('#eX').checked,missed:$('#eMs').checked});save();close();render();toast('Fill-up updated')});
+  $('#eF').addEventListener('submit',e=>{e.preventDefault();document.activeElement?.blur();
+    // A changed odometer reading moves trip miles too: this fill-up's (from the one before) and the next one's.
+    const odo=num($('#eO').value)||null,oldOdo=x.odo||null,tripTyped=num($('#eM').value)!==x.miles;
+    if(odo&&odo!==oldOdo){const list=fills(car()),i=list.indexOf(x),pv=list[i-1],nx=list[i+1];
+      if(!tripTyped&&pv?.odo&&odo>pv.odo&&!x.missed)$('#eM').value=odo-pv.odo;
+      if(nx?.odo&&nx.odo>odo&&!nx.missed&&(!oldOdo||nx.miles===nx.odo-oldOdo))nx.miles=nx.odo-odo}
+    Object.assign(x,{odo:odo||x.odo||'',date:$('#eD').value,miles:num($('#eM').value)||0,gal:num($('#eG').value)||0,price:num($('#eP').value)||0,city:num($('#eC').value)??50,grade:$('#eGr').value,station:$('#eSt').value.trim(),brand:$('#eBr').value.trim()||$('#eSt').value.trim(),stationAddr:$('#eSa').value.trim(),areaCity:$('#eCi').value.trim(),areaState:($('#eSs').value.trim().match(/[A-Za-z]{2}/)||[''])[0].toUpperCase(),areaZip:($('#eSz').value.match(/\d{5}/)||[''])[0],note:$('#eN').value.trim(),partial:$('#eX').checked,missed:$('#eMs').checked});save();close();render();toast('Fill-up updated')});
   $('#eDel').addEventListener('click',()=>{const i=S.fuel.indexOf(x);S.fuel.splice(i,1);save();close();render();toast('Fill-up deleted',()=>{S.fuel.splice(i,0,x);save();render()})});
 }
 function noteSheet(x){
