@@ -529,8 +529,12 @@ const lc=v=>String(v||'').trim().toLowerCase();
 function fills(c){
   const f=S.fuel.filter(x=>x.car===c.id&&x.kind==='fuel').sort((a,b)=>a.date.localeCompare(b.date)||a.t-b.t);
   let am=0,ag=0,inTank=null; // inTank: brand of the fuel in the tank, or '*' when brands were mixed
+  let prevOdo=null;
   for(const x of f){
-    const br=lc(x.brand);
+    const br=lc(x.brand),po=prevOdo;if(x.odo)prevOdo=x.odo;
+    // After a missed fill-up, trip miles that are clearly shorter than the odometer gap were measured from the
+    // unlogged fill-up (Fuelly trip entries), so this tank's MPG is still real. Otherwise it can't be known.
+    if(x.missed&&!x.partial&&x.miles>0&&x.odo&&po&&x.odo-po-x.miles>25){x.mm=x.miles;x.mg=x.gal;x.mpg=x.mm/x.mg;x.burn=null;am=0;ag=0;inTank=br||null;continue}
     if(x.missed){x.mpg=null;x.burn=null;am=0;ag=0;inTank=br||null;continue}
     if(x.partial){am+=x.miles;ag+=x.gal;x.mpg=null;x.burn=null;if(inTank!==br)inTank='*';continue}
     x.mm=x.miles+am;x.mg=x.gal+ag;x.mpg=x.mm/x.mg;am=0;ag=0;
