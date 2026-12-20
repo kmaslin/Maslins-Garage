@@ -532,15 +532,17 @@ const lc=v=>String(v||'').trim().toLowerCase();
 function fills(c){
   const f=S.fuel.filter(x=>x.car===c.id&&x.kind==='fuel').sort((a,b)=>a.date.localeCompare(b.date)||((a.odo&&b.odo)?a.odo-b.odo:0)||a.t-b.t);
   let am=0,ag=0,inTank=null; // inTank: brand of the fuel in the tank, or '*' when brands were mixed
-  let prevOdo=null;
-  for(const x of f){
+  let prevOdo=null,pend=[];
+  for(const x of f){x.tankMpg=null;x.first=x===f[0];
     const br=lc(x.brand),po=prevOdo;if(x.odo)prevOdo=x.odo;
     // After a missed fill-up, trip miles that are clearly shorter than the odometer gap were measured from the
     // unlogged fill-up (Fuelly trip entries), so this tank's MPG is still real. Otherwise it can't be known.
     if(x.missed&&!x.partial&&x.miles>0&&x.odo&&po&&x.odo-po-x.miles>25){x.mm=x.miles;x.mg=x.gal;x.mpg=x.mm/x.mg;x.burn=null;am=0;ag=0;inTank=br||null;continue}
-    if(x.missed||x.est||x.estMi){x.mpg=null;x.burn=null;am=0;ag=0;inTank=x.est?null:(br||null);continue}
-    if(x.partial){am+=x.miles;ag+=x.gal;x.mpg=null;x.burn=null;if(inTank!==br)inTank='*';continue}
-    x.mm=x.miles+am;x.mg=x.gal+ag;x.mpg=x.mm/x.mg;am=0;ag=0;
+    if(x.missed){x.mpg=null;x.burn=null;am=0;ag=0;pend=[];inTank=br||null;continue}
+    if(x.partial){am+=x.miles;ag+=x.gal;x.mpg=null;x.burn=null;pend.push(x);if(inTank!==br)inTank='*';continue}
+    // Estimated fill-ups, and the real one after them (its trip is estimated), get an MPG too, marked estMpg.
+    x.estMpg=x.est||x.estMi?1:0;
+    x.mm=x.miles+am;x.mg=x.gal+ag;x.mpg=x.mg>0&&x.mm>0?x.mm/x.mg:null;for(const q of pend)q.tankMpg=x.mpg;pend=[];am=0;ag=0;
     x.burn=inTank&&inTank!=='*'?inTank:null;inTank=br||null;
   }
   return f;
@@ -559,7 +561,7 @@ function estimateMissed(){
       const p=f[i-1];if(!x.missed||!p||!p.odo||!x.odo||x.odo<=p.odo)return;
       const gap=x.odo-p.odo,trip=x.miles>0&&x.miles<gap-25?x.miles:0;
       if(!trip&&Math.round(gap/tank)<=1){ // about one tank: nothing was missed
-        const m=gap/x.gal;if(x.gal>0&&mid&&Math.abs(m/mid-1)<=.15){x.missed=0;x.miles=gap;cleared.push(x)}return}
+        const m=gap/x.gal;x.missed=0;x.miles=gap;if(!(x.gal>0&&mid&&Math.abs(m/mid-1)<=.15))x.partial=1;cleared.push(x);return}
       const k=trip?Math.max(1,Math.round((gap-trip)/tank)):Math.max(1,Math.round(gap/tank)-1),span=trip?gap-trip:gap*k/(k+1),seg=span/k;
       const near=(arr)=>arr.find(y=>y.mpg>0)?.mpg,mb=near(f.slice(0,i).reverse()),ma=near(f.slice(i+1)),mm=[mb,ma].filter(Boolean);
       const mpg=mm.length?mm.reduce((a,b)=>a+b,0)/mm.length:mid;if(!mpg)return;
@@ -586,7 +588,7 @@ function stats(c){
   const spent=p.spent+f.reduce((a,x)=>a+x.gal*x.price,0);
   const count=p.count+f.length;
   let best=c.fuelly?{...c.fuelly.best}:null;const minG=Math.max(0,...f.map(x=>x.gal))/3;
-  for(const x of m)if(x.mg>=minG&&(!best||x.mpg>best.mpg))best={mpg:x.mpg,date:x.date};
+  for(const x of m)if(x.mg>=minG&&!x.estMpg&&(!best||x.mpg>best.mpg))best={mpg:x.mpg,date:x.date};
   const last=m[m.length-1]||null;
   const first=c.fuelly?c.since:(f[0]?.date||today());
   const months=Math.max(1,(pd(c.status==='retired'&&f.length?f[f.length-1].date:today())-pd(first))/(864e5*30.44));
@@ -758,7 +760,7 @@ function periodStats(c,st,per){
   const f=st.f.filter(x=>inPer(x.date,per)),m=f.filter(x=>x.mpg!=null);
   const miles=milesBetween(st,perStart(per),today())+(per==='all'?prior(c).miles:0),gal=f.reduce((a,x)=>a+x.gal,0),spent=f.reduce((a,x)=>a+x.gal*x.price,0);
   const mm=m.reduce((a,x)=>a+x.mm,0),mg=m.reduce((a,x)=>a+x.mg,0);
-  let best=null;for(const x of m)if(x.mg>=st.minG&&(!best||x.mpg>best.mpg))best={mpg:x.mpg,date:x.date};
+  let best=null;for(const x of m)if(x.mg>=st.minG&&!x.estMpg&&(!best||x.mpg>best.mpg))best={mpg:x.mpg,date:x.date};
   const end=c.status==='retired'&&st.f.length?st.f[st.f.length-1].date:today();
   const start=per==='all'?(c.since||st.f[0]?.date||today()):[perStart(per),c.since||st.f[0]?.date||'0000'].sort().pop();
   const months=Math.max(1,(pd(end)-pd(start))/(864e5*30.44));
@@ -1034,7 +1036,7 @@ function renderLog(c,st){
   $('#logMore').style.display=rows.length>logN?'block':'none';
   $('#logBody').innerHTML=rows.slice(0,logN).map(x=>x.kind==='note'
     ?`<tr data-id="${x.id}"><td>${fd(x.date)}</td><td class="note" colspan="4">✎ ${esc(x.note||'Note')}</td><td>${x.cost?money(x.cost):''}</td></tr>`
-    :`<tr data-id="${x.id}"${x.est?' class="est"':''}><td>${fd(x.date)}${x.note&&!x.est?' <span class="mute sm">✎</span>':''}${x.est?'<br><span class="mute" style="font-size:12px">Estimated</span>':''}${!x.est&&(x.station||x.brand||x.areaCity)?`<br><span class="mute" style="font-size:12px">${esc(stLabel(x.station,x.brand))}${(x.station||x.brand)&&x.areaCity?', ':''}${esc(x.areaCity||'')}</span>`:''}</td><td>${x.miles}</td><td>${x.gal.toFixed(3)}</td><td>${x.mpg!=null?x.mpg.toFixed(2):(x.partial?'partial':x.est?'est.':'—')}</td><td>${x.price.toFixed(3)}</td><td>${money(x.gal*x.price)}</td></tr>`).join('')||'<tr><td colspan="6" class="mute">Nothing matches.</td></tr>';
+    :`<tr data-id="${x.id}"${x.est?' class="est"':''}><td>${fd(x.date)}${x.note&&!x.est?' <span class="mute sm">✎</span>':''}${x.est?'<br><span class="mute" style="font-size:12px">Estimated</span>':''}${!x.est&&(x.station||x.brand||x.areaCity)?`<br><span class="mute" style="font-size:12px">${esc(stLabel(x.station,x.brand))}${(x.station||x.brand)&&x.areaCity?', ':''}${esc(x.areaCity||'')}</span>`:''}</td><td>${x.miles}</td><td>${x.gal.toFixed(3)}</td><td>${x.mpg!=null?(x.est?'~':'')+x.mpg.toFixed(2):x.partial?(x.tankMpg!=null?`<span class="mute" title="partial fill · MPG of its tank">${x.tankMpg.toFixed(2)}ᵖ</span>`:'partial'):x.first?'<span class="mute" title="No earlier fill-up to measure from">first</span>':'—'}</td><td>${x.price.toFixed(3)}</td><td>${money(x.gal*x.price)}</td></tr>`).join('')||'<tr><td colspan="6" class="mute">Nothing matches.</td></tr>';
 }
 
 function renderSvc(c,st){
