@@ -1043,16 +1043,35 @@ let edits=[],fillGrade=null,fillGradeCar=null;
 const GEOQ='maslingarage.geoQueue';
 const hav=(a,b,c,d)=>{const R=6371e3,r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 2*R*Math.asin(Math.sqrt(x))};
 async function findStations(lat,lon){
-  const q=`[out:json][timeout:10];nwr["amenity"="fuel"](around:300,${lat},${lon});out center tags;`;
+  const q=`[out:json][timeout:10];(nwr["amenity"="fuel"](around:300,${lat},${lon});nwr["highway"="services"]["name"](around:400,${lat},${lon}););out center tags;`;
   // The free map servers are often busy, so try several, giving each 9 seconds.
   for(const ep of ['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter','https://overpass.kumi.systems/api/interpreter']){
     try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),9000);
       const r=await fetch(ep,{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q)}).finally(()=>clearTimeout(tm));if(!r.ok)continue;
-      const d=await r.json();
-      return (d.elements||[]).map(el=>{const t=el.tags||{},la=el.lat??el.center?.lat,lo=el.lon??el.center?.lon;
-        const nm=String(t.name||t.brand||'Gas station');return {name:nm,brand:String(t.brand||''),addr:String([t['addr:housenumber'],t['addr:street']].filter(Boolean).join(' ')||t['addr:city']||''),dist:hav(lat,lon,la,lo)}})
+      const d=await r.json();if(!Array.isArray(d.elements))continue; // a broken server answers with an error page
+      const pos=el=>[el.lat??el.center?.lat,el.lon??el.center?.lon],els=d.elements;
+      // Big travel centers (Buc-ee's) name the whole site, not the pumps: unnamed pumps take the nearest site's name.
+      const sites=els.filter(el=>el.tags?.highway==='services').map(el=>{const [a,b]=pos(el);return {t:el.tags,a,b}});
+      return els.filter(el=>el.tags?.amenity==='fuel').map(el=>{let t=el.tags||{};const [la,lo]=pos(el);
+        if(!t.name&&!t.brand){const st=sites.map(x=>({...x,d:hav(la,lo,x.a,x.b)})).sort((x,y)=>x.d-y.d)[0];if(st&&st.d<450)t={...st.t,...t,name:st.t.name,brand:st.t.brand||''}}
+        return {name:String(t.name||t.brand||''),brand:String(t.brand||''),addr:String([t['addr:housenumber'],t['addr:street']].filter(Boolean).join(' ')||t['addr:city']||''),dist:hav(lat,lon,la,lo)}})
         .sort((a,b)=>a.dist-b.dist).slice(0,6)}catch(e){}}
-  throw new Error('lookup failed');
+  return findStationsNom(lat,lon);
+}
+// Backup when every map server is down: OpenStreetMap's address service can list fuel stations in a small box.
+async function findStationsNom(lat,lon){
+  const d=.003,vb=[lon-d,lat+d,lon+d,lat-d].join(',');
+  const r=await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&amenity=fuel&viewbox=${vb}&bounded=1&limit=10&addressdetails=1&extratags=1`,{headers:{'Accept-Language':'en'}});
+  if(!r.ok)throw new Error('lookup failed');
+  return (await r.json()).map(e=>{const t=e.extratags||{},a=e.address||{};return {name:String(e.name||t.brand||''),brand:String(t.brand||''),addr:String([a.house_number,a.road].filter(Boolean).join(' ')),dist:hav(lat,lon,+e.lat,+e.lon)}})
+    .filter(c=>c.dist<=320).sort((a,b)=>a.dist-b.dist).slice(0,6);
+}
+// Stations your family has already named at this spot (fill-ups with a position and a station), nearest first.
+function knownNear(lat,lon,skip){
+  const seen=new Set(),out=[];
+  for(const f of S.fuel){if(f===skip||f.kind!=='fuel'||!f.station||!f.lat||!f.lon)continue;const dist=hav(lat,lon,+f.lat,+f.lon);if(dist>200)continue;
+    const k=lc(f.station)+'|'+lc(f.stationAddr);if(seen.has(k))continue;seen.add(k);out.push({name:f.station,brand:f.brand||'',addr:f.stationAddr||'',dist,known:true,typed:true})}
+  return out.sort((a,b)=>a.dist-b.dist);
 }
 // Runs after Save: gets the position once, finds the nearest station and adds it to that fill-up.
 // Street address, city, state and ZIP for a position (OpenStreetMap Nominatim). Saved with every
@@ -1065,10 +1084,16 @@ async function reverseGeo(lat,lon){
     state:String((a['ISO3166-2-lvl4']||'').split('-')[1]||a.state||''),zip:String(a.postcode||'').slice(0,5)};
 }
 // Finds the station and the area for a position. Throws if offline, so the position can be kept for later.
-async function placeFor(lat,lon){
-  const [cands,area]=await Promise.all([findStations(lat,lon).catch(()=>null),reverseGeo(lat,lon).catch(()=>null)]);
-  if(!cands){const e=new Error('lookup failed');e.area=area;throw e}
-  return {cands,area};
+async function placeFor(lat,lon,skip){
+  const known=knownNear(lat,lon,skip);
+  const [found,area]=await Promise.all([findStations(lat,lon).catch(()=>null),reverseGeo(lat,lon).catch(()=>null)]);
+  if(!found&&!known.length){const e=new Error('lookup failed');e.area=area;throw e}
+  // Unnamed pumps aren't a station name; they only count if nothing better is around.
+  const named=(found||[]).filter(c=>c.name&&!known.some(k=>lc(k.name)===lc(c.name)));
+  // Auto-fill only a station you've named here before, or a named map station that is (about) the closest one;
+  // never a farther named station over unnamed pumps right where you are.
+  const nearest=Math.min(...(found||[]).map(c=>c.dist),Infinity),pick=known[0]||(named[0]&&named[0].dist<=nearest+60?named[0]:null);
+  return {cands:[...known,...named],area,pick,unnamed:!pick&&(found||[]).some(c=>!c.name)};
 }
 // Fuel brand learned from earlier fill-ups at the same station (e.g. Bigs sells Valero). A brand typed for a
 // fill-up wins over the map. Same name + street first; then the name alone, if every earlier fill-up agrees.
@@ -1090,15 +1115,15 @@ function stationForFill(x,head,undo){
   navigator.geolocation.getCurrentPosition(async p=>{
     const lat=p.coords.latitude,lon=p.coords.longitude;
     if(S.fuel.includes(x)){x.lat=+lat.toFixed(5);x.lon=+lon.toFixed(5);save()}
-    let pl;try{pl=await placeFor(lat,lon)}catch(e){
+    let pl;try{pl=await placeFor(lat,lon,x)}catch(e){
       // Servers busy or offline: keep the position on this phone and retry; save the area now if we got it.
       const q=ls.get(GEOQ)||{};q[x.id]={lat,lon};ls.set(GEOQ,q);
       if(e.area&&S.fuel.includes(x)&&!x.areaCity){applyPlace(x,null,e.area);save();render()}
       toast(`${head}\nStation lookup busy · will try again`,$('#toast').classList.contains('on')?undo:null,['Add',()=>stationPicker(x,[],e.area||null)]);return}
     if(!S.fuel.includes(x)||x.station)return;
     const live=$('#toast').classList.contains('on');
-    applyPlace(x,pl.cands[0],pl.area);save();render();
-    if(!pl.cands.length){toast(`${head}\nNo station found · near ${x.stationAddr||areaTxt(x)||'your location'}`,live?undo:null,['Add',()=>stationPicker(x,[],pl.area)]);return}
+    applyPlace(x,pl.pick,pl.area);save();render();
+    if(!pl.pick){toast(`${head}\n${pl.unnamed?'Station has no name on the map':'No station found'} · near ${x.stationAddr||areaTxt(x)||'your location'}`,live?undo:null,['Add',()=>stationPicker(x,pl.cands,pl.area)]);return}
     toast(`${head}\nat ${stLabel(x.station,x.brand)}${x.stationAddr?' · '+x.stationAddr:''}`,live?undo:null,['Change',()=>stationPicker(x,pl.cands,pl.area)]);
   },err=>{
     // No position: say so instead of failing silently, and offer to add the station by hand.
@@ -1125,7 +1150,7 @@ async function resolveGeoQueue(){
   const cut=new Date(Date.now()-30*864e5).toISOString().slice(0,10);
   for(const x of S.fuel)if(x.kind==='fuel'&&x.lat&&x.lon&&!x.station&&!x.areaCity&&x.date>=cut&&!q[x.id])q[x.id]={lat:+x.lat,lon:+x.lon};
   for(const id of Object.keys(q)){const x=S.fuel.find(f=>f.id===id);if(!x||x.station){delete q[id];continue}
-    try{const pl=await placeFor(q[id].lat,q[id].lon);applyPlace(x,pl.cands[0],pl.area);changed=true;delete q[id]}catch(e){break}}
+    try{const pl=await placeFor(q[id].lat,q[id].lon,x);applyPlace(x,pl.pick,pl.area);changed=true;delete q[id]}catch(e){break}}
   ls.set(GEOQ,q);if(changed){save();render()}
 }
 addEventListener('online',()=>resolveGeoQueue());
