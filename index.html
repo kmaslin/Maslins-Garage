@@ -460,8 +460,9 @@ const save=()=>{
     for(const id in now[k])if(JSON.stringify(now[k][id])!==JSON.stringify(snap[k][id]))pending.push({action:'upsert',tab:k,row:toObj(k,now[k][id])});
     for(const id in snap[k])if(!(id in now[k]))pending.push({action:'delete',tab:k,key:id});
   }
-  snap=now;ls.set(CACHE,S);ls.set(PEND,pending);flush();
+  snap=now;ls.set(CACHE,S);ls.set(PEND,pending);saveSeq++;flush();
 };
+let saveSeq=0;
 async function api(body){
   const r=await fetch(CONFIG.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});
   return r.json();
@@ -484,8 +485,13 @@ async function load(){
   if(!ls.get(PWKEY)){showLogin();return}
   if(pending.length)await flush();
   try{
-    let d=await api({action:'state',pw:ls.get(PWKEY)});
+    const seq0=saveSeq;let d=await api({action:'state',pw:ls.get(PWKEY)});
     if(!d.ok&&d.error!=='bad password')d=await(await fetch(CONFIG.api,{cache:'no-store'})).json(); // older script without password-protected reads
+    // If an edit sheet is open, wait until it closes: replacing the data under an open sheet made its Save edit a
+    // copy that was then thrown away. If that edit was saved, it's now queued, so the download doesn't replace it.
+    if(d.ok&&$('#ov').classList.contains('on'))await new Promise(r=>{onSheetClose=r});
+    // Something was saved while this download was on its way: it's older than the phone, so fetch again instead.
+    if(d.ok&&saveSeq!==seq0){setTimeout(load,1500);return}
     if(d.ok&&!pending.length){S=fromServer(d);snap=rows(S);ls.set(CACHE,S);syncState='ok';ls.set(LASTSYNC,Date.now());
       // One-time: EPA combined ratings for the original three cars (fueleconomy.gov), if not set yet.
       // One-time (per device): Golf R fill-ups from Oct 1, 2022 on were 80% city driving.
@@ -1212,7 +1218,8 @@ document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g
 
 // ---- Sheets ----
 function sheet(html){$('#sheet').innerHTML=html;$('#ov').classList.add('on')}
-function close(){$('#ov').classList.remove('on')}
+let onSheetClose=null;
+function close(){$('#ov').classList.remove('on');if(onSheetClose){const f=onSheetClose;onSheetClose=null;setTimeout(f,0)}}
 $('#ov').addEventListener('click',e=>{if(e.target.id==='ov'||e.target.closest('.x'))close()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
 $('#odoHint').addEventListener('click',e=>{if(e.target.tagName==='B'&&!car().odoSet)$('#odoSet').click()});
