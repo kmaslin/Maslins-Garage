@@ -1143,6 +1143,7 @@ function learnedBrand(name,addr,skip){
 }
 // Fuel brand when known (Valero), otherwise the store name (Big's).
 const stLabel=(name,brand)=>String(brand||name||'').trim();
+function applyArea(x,area){if(!area)return;if(!x.stationAddr)x.stationAddr=area.street||'';if(!x.areaCity){x.areaCity=area.city;x.areaState=area.state;x.areaZip=area.zip}}
 function applyPlace(x,c,area){
   x.station=c?.name||'';x.stationAddr=c?.addr||area?.street||'';x.brand=c?((c.typed&&c.brand)||learnedBrand(c.name,x.stationAddr,x)||c.brand||(c.typed?c.name:'')):'';
   if(area){x.areaCity=area.city;x.areaState=area.state;x.areaZip=area.zip}
@@ -1157,12 +1158,12 @@ function stationForFill(x,head,undo){
     let pl;try{pl=await placeFor(lat,lon,x)}catch(e){
       // Servers busy or offline: keep the position on this phone and retry; save the area now if we got it.
       const q=ls.get(GEOQ)||{};q[x.id]={lat,lon};ls.set(GEOQ,q);
-      if(e.area&&S.fuel.includes(x)&&!x.areaCity){applyPlace(x,null,e.area);save();render()}
-      toast(`${head}\nStation lookup busy · will try again`,$('#toast').classList.contains('on')?undo:null,['Add',()=>stationPicker(x,[],e.area||null)]);return}
+      if(e.area&&S.fuel.includes(x)&&!x.areaCity){applyArea(x,e.area);save();render()}
+      toast(`${head}\nStation lookup busy · will keep trying`,$('#toast').classList.contains('on')?undo:null,['Add',()=>stationPicker(x,[],e.area||null)]);return}
     if(!S.fuel.includes(x)||x.station)return;
     const live=$('#toast').classList.contains('on');
     applyPlace(x,pl.pick,pl.area);save();render();
-    if(!pl.pick){toast(`${head}\n${pl.unnamed?'Station has no name on the map':'No station found'} · near ${x.stationAddr||areaTxt(x)||'your location'}`,live?undo:null,['Add',()=>stationPicker(x,pl.cands,pl.area)]);return}
+    if(!pl.pick){const q=ls.get(GEOQ)||{};q[x.id]={lat,lon};ls.set(GEOQ,q);const t=ls.get(GEOQ+'.tried')||{};t[x.id]=Date.now();ls.set(GEOQ+'.tried',t);toast(`${head}\n${pl.unnamed?'Station has no name on the map':'No station found'} · will keep looking · near ${x.stationAddr||areaTxt(x)||'your location'}`,live?undo:null,['Add',()=>stationPicker(x,pl.cands,pl.area)]);return}
     toast(`${head}\nat ${stLabel(x.station,x.brand)}${x.stationAddr?' · '+x.stationAddr:''}`,live?undo:null,['Change',()=>stationPicker(x,pl.cands,pl.area)]);
   },err=>{
     // No position: say so instead of failing silently, and offer to add the station by hand.
@@ -1183,14 +1184,26 @@ function stationPicker(x,cands,area){
   $('#stNone').addEventListener('click',()=>{setStation(x,null,area);close()});
 }
 // Fill-ups saved offline keep the position on this phone only, until the station can be looked up.
+// Keep looking for a station on its own: every fill-up from the last 30 days that has a position but no station is
+// retried whenever any family phone opens (or returns to) the app, at most once an hour per fill-up, until a named
+// station turns up or someone names it by hand. Only a named station is filled in; an empty result just waits.
+let geoBusy=false;
 async function resolveGeoQueue(){
-  const q=ls.get(GEOQ)||{};let changed=false;
-  // Also retry recent fill-ups whose lookup never finished on the phone that saved them (position is in the sheet).
-  const cut=new Date(Date.now()-30*864e5).toISOString().slice(0,10);
-  for(const x of S.fuel)if(x.kind==='fuel'&&x.lat&&x.lon&&!x.station&&!x.areaCity&&x.date>=cut&&!q[x.id])q[x.id]={lat:+x.lat,lon:+x.lon};
-  for(const id of Object.keys(q)){const x=S.fuel.find(f=>f.id===id);if(!x||x.station){delete q[id];continue}
-    try{const pl=await placeFor(q[id].lat,q[id].lon,x);applyPlace(x,pl.pick,pl.area);changed=true;delete q[id]}catch(e){break}}
-  ls.set(GEOQ,q);if(changed){save();render()}
+  if(geoBusy||!navigator.onLine)return;geoBusy=true;
+  try{
+    const q=ls.get(GEOQ)||{},tried=ls.get(GEOQ+'.tried')||{},now=Date.now(),cut=new Date(now-30*864e5).toISOString().slice(0,10);let changed=false;
+    for(const x of S.fuel)if(x.kind==='fuel'&&x.lat&&x.lon&&!x.station&&!x.est&&x.date>=cut&&!q[x.id])q[x.id]={lat:+x.lat,lon:+x.lon};
+    for(const id of Object.keys(q)){
+      const x=S.fuel.find(f=>f.id===id);
+      if(!x||x.station||x.date<cut){delete q[id];delete tried[id];continue}
+      if(now-(tried[id]||0)<36e5)continue;tried[id]=now;
+      let pl;try{pl=await placeFor(q[id].lat,q[id].lon,x)}catch(e){if(e.area&&!x.areaCity){applyArea(x,e.area);changed=true}continue}
+      if(x.station)continue; // named by hand while we were looking
+      if(pl.pick){applyPlace(x,pl.pick,pl.area);delete q[id];delete tried[id];changed=true;toast(`Found the station for ${fd(x.date)}: ${stLabel(x.station,x.brand)}`)}
+      else if(pl.area&&!x.areaCity){applyArea(x,pl.area);changed=true}
+    }
+    ls.set(GEOQ,q);ls.set(GEOQ+'.tried',tried);if(changed){save();render()}
+  }finally{geoBusy=false}
 }
 addEventListener('online',()=>resolveGeoQueue());
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&navigator.onLine)resolveGeoQueue()});
