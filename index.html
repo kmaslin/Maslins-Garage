@@ -109,9 +109,9 @@ h2{font-size:24px;margin:0 0 10px}
   background:radial-gradient(120% 85% at 50% 105%,color-mix(in srgb,var(--arc) 16%,var(--pbg)) 0%,var(--pbg) 62%)}
 .gtop{display:flex;align-items:flex-start;gap:10px}
 .gtop>div:first-child{min-width:0;flex:1}.gtop b{display:block;font-size:16px;line-height:1.2}
-.gtop span{display:block;font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gtop span{display:block;font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gtop .odo{text-align:right;flex:none}.gtop .odo b{font-family:"Barlow Condensed";font-size:19px;font-variant-numeric:tabular-nums}
-.gtop .odo button{background:none;border:0;color:var(--mute);font-size:12px;padding:0;min-height:24px;text-decoration:underline;text-underline-offset:2px}
+.gtop .odo button{background:none;border:0;color:var(--mute);font-size:13px;padding:0;min-height:24px;text-decoration:underline;text-underline-offset:2px}
 .gauge svg{flex:1 1 0;min-height:110px;width:100%;display:block;margin:2px 0 -2px;overflow:visible}
 .gauge .trk{fill:none;stroke:var(--track);stroke-width:12;stroke-linecap:round}
 .gauge .fil{fill:none;stroke:var(--arc);stroke-width:12;stroke-linecap:round;transition:opacity .2s}
@@ -126,8 +126,8 @@ h2{font-size:24px;margin:0 0 10px}
 .pgrid{flex:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 10px;margin-bottom:4px}
 .win{display:flex;flex-direction:column;justify-content:space-between;height:clamp(66px,10dvh,86px);padding:8px 12px 6px;cursor:text;position:relative}
 .win .kl{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--mute);white-space:nowrap}
-.win .tag{margin-left:auto;font-size:11px;font-weight:600;color:var(--mute);visibility:hidden}.win.auto .tag{visibility:visible}
-.win .modeBtn{margin-left:auto;min-height:22px;padding:0;color:var(--mute);text-decoration:underline;text-underline-offset:2px}
+.win .tag{margin-left:auto;font-size:12px;font-weight:600;color:var(--mute);visibility:hidden}.win.auto .tag{visibility:visible}
+.win .modeBtn{margin-left:auto;min-height:22px;font-size:13px;padding:0;color:var(--mute);text-decoration:underline;text-underline-offset:2px}
 .win .kv{display:flex;align-items:baseline}
 .win em{font-style:normal;font-family:"Barlow Condensed";font-size:clamp(24px,3.8dvh,34px);font-weight:600;color:var(--ink);opacity:.9}
 .win em#odoPre{color:var(--mute)}
@@ -144,7 +144,7 @@ h2{font-size:24px;margin:0 0 10px}
 .more{flex:none}.more summary{list-style:none;display:flex;align-items:center;justify-content:center;min-height:42px;padding:0 12px;font-size:14px;color:var(--mute);cursor:pointer;text-align:center}
 .more summary::-webkit-details-marker{display:none}
 .more[open] summary{margin-bottom:6px}
-@media (max-height:720px){.pump{gap:7px}.gauge{min-height:150px;padding:8px 12px 6px}.gauge svg{min-height:88px;margin-top:0}.gtop b{font-size:15px}.win{height:58px;padding:6px 10px 4px}.win input{font-size:28px}.win em{font-size:24px}.pgrid{gap:10px 8px}.grades button{height:38px}.save{height:48px;font-size:18px}.more summary{min-height:36px;font-size:13px}}
+@media (max-height:720px){.pump{gap:6px}.gauge{min-height:150px;padding:8px 12px 4px}.gauge svg{min-height:96px;margin-top:-4px}.gtop b{font-size:15px}.gtop span{font-size:12.5px}.hint{font-size:12.5px}.win{height:56px;padding:5px 10px 3px}.win .kl{font-size:12.5px}.win input{font-size:28px}.win em{font-size:24px}.pgrid{gap:10px 8px}.grades button{height:36px;font-size:14px}.save{height:46px;font-size:18px}.more summary{min-height:34px;font-size:13px}}
 </style>
 <main>
 <section class="view on" id="v-fill">
@@ -712,7 +712,7 @@ function live(){
   const h=$('#odoHint');
   if(mode!=='odo')h.textContent='';
   else if(odo)h.innerHTML=(m>0?`Odometer <b>${n0(odo.full)}</b> · ${n0(m)} mi trip`:`<span style="color:var(--bad)">That’s below the current ${n0(st.odo)} mi. Check the reading or set the odometer.</span>`)+(m>900?' <span style="color:var(--warn)">— check this, it’s a long trip</span>':'');
-  else h.innerHTML=c.odoSet?`Last reading ${n0(st.odo)} mi`:`Last reading ≈ ${n0(st.odo)} mi (estimate). <b>Set odometer</b> once so short entries come out right.`;
+  else h.innerHTML=c.odoSet?`Last reading ${n0(st.odo)} mi`:`Odometer not set yet · tap <b>Set odometer</b>`;
   const partial=$('#iPartial').checked;
   const missed=$('#iMissed').checked,lastM=st.m?.[st.m.length-1]?.mpg;
   if(m>0&&g>0&&!partial&&!missed){const mpg=m/g,d=st.avg?mpg-st.avg:null;
@@ -723,6 +723,13 @@ function live(){
   else drawGauge(c,st,lastM??null,lastM!=null?'LAST TANK':'THIS TANK',lastM!=null&&st.avg?[`mpg · ${st.avg.toFixed(1)} average`]:['mpg'],true);
 }
 
+// The dial's drawing scales with the space it gets; its words shouldn't. Size them in screen pixels.
+function gaugeText(){const sv=$('#gauge svg'),k=sv?.getScreenCTM()?.a;if(!k)return;
+  const fs=(sel,px)=>$(sel).style.fontSize=(px/k).toFixed(1)+'px';
+  fs('#gLbl',Math.max(12,11*k));fs('#liveSub',Math.max(14,13*k));fs('#gEpaT',Math.max(12.5,11*k));fs('#liveMpg',Math.max(40,66*k));
+  // bigger words need a little more room: nudge the label up and the sub-line down as the dial shrinks
+  const t=Math.max(0,1-k);$('#gLbl').setAttribute('y',(70-18*t).toFixed(1));$('#liveSub').setAttribute('y',(147+6*t).toFixed(1));}
+new ResizeObserver(()=>gaugeText()).observe($('#gauge'));
 // The dial: 240° sweep centred on the car's average (half to one-and-a-half times it), with a tick at the EPA rating.
 const GX=125,GY=112,GR=96,gPt=f=>{const a=(210-240*f)*Math.PI/180;return [GX+GR*Math.cos(a),GY-GR*Math.sin(a)]};
 const gArc=(f0,f1)=>{const [x0,y0]=gPt(f0),[x1,y1]=gPt(f1);return `M${x0.toFixed(1)} ${y0.toFixed(1)}A${GR} ${GR} 0 ${(f1-f0)*240>180?1:0} 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`};
@@ -738,6 +745,7 @@ function drawGauge(c,st,mpg,label,sub,idle){
     const L=$('#gEpaL');L.setAttribute('x1',GX+(GR-10)*cs);L.setAttribute('y1',GY-(GR-10)*sn);L.setAttribute('x2',GX+(GR+11)*cs);L.setAttribute('y2',GY-(GR+11)*sn);
     const T=$('#gEpaT'),tx=GX+(GR+20)*cs,ty=GY-(GR+20)*sn;T.textContent='EPA '+epa;T.setAttribute('x',tx);T.setAttribute('y',ty+4);T.setAttribute('text-anchor',cs>.25?'start':cs<-.25?'end':'middle')}
   $('#gLbl').textContent=label;$('#liveMpg').textContent=mpg!=null?mpg.toFixed(1):'—';
+  gaugeText();
   const S2=$('#liveSub');S2.textContent='';for(const part of sub){const t=document.createElementNS('http://www.w3.org/2000/svg','tspan');if(Array.isArray(part)){t.setAttribute('class',part[0]);t.textContent=part[1]}else t.textContent=part;S2.appendChild(t)}
 }
 
@@ -941,10 +949,10 @@ function drawMpg(cars,per,pre){
   const all=lines.flatMap(L=>(one?L.pts:L.rl).map(p=>p.v)).concat(epa?[epa]:[]),W=svg.clientWidth||600,H=210,l=34,r=12,t=12,b=26;
   const step=niceStep(Math.max(...all)-Math.min(...all)||2,4),lo=Math.floor((Math.min(...all)-step*.4)/step)*step,hi=Math.ceil((Math.max(...all)+step*.4)/step)*step;
   const X=i=>l+(W-l-r)*i/(ks.length-1),Y=v=>t+(H-t-b)*(1-(v-lo)/(hi-lo));
-  let g='';for(let v=lo;v<=hi+1e-9;v+=step)g+=`<line x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${l-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${+v.toFixed(1)}</text>`;
-  if(epa)g+=`<line x1="${l}" x2="${W-r}" y1="${Y(epa)}" y2="${Y(epa)}" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="2 4"/><text x="${W-r}" y="${Y(epa)-5<t+12?Y(epa)+15:Y(epa)-5}" text-anchor="end" font-size="12" fill="var(--mute)">EPA ${n1(epa)}</text>`;
+  let g='';for(let v=lo;v<=hi+1e-9;v+=step)g+=`<line x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${l-6}" y="${Y(v)+4}" text-anchor="end" font-size="13" fill="var(--mute)">${+v.toFixed(1)}</text>`;
+  if(epa)g+=`<line x1="${l}" x2="${W-r}" y1="${Y(epa)}" y2="${Y(epa)}" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="2 4"/><text x="${W-r}" y="${Y(epa)-5<t+12?Y(epa)+15:Y(epa)-5}" text-anchor="end" font-size="13" fill="var(--mute)">EPA ${n1(epa)}</text>`;
   const yrs=ks.length>24,every=Math.ceil(ks.length/(W<460?5:8));
-  const lab=yrs?yearLabels(ks,X,H):ks.map((k,i)=>i%every===0?`<text x="${X(i)}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--mute)">${MN[+k.slice(5)-1]+(i===0||k.endsWith('-01')?' '+k.slice(2,4):'')}</text>`:'').join('');
+  const lab=yrs?yearLabels(ks,X,H):ks.map((k,i)=>i%every===0?`<text x="${X(i)}" y="${H-6}" text-anchor="middle" font-size="13" fill="var(--mute)">${MN[+k.slice(5)-1]+(i===0||k.endsWith('-01')?' '+k.slice(2,4):'')}</text>`:'').join('');
   const dense=ks.length>18;
   const body=lines.map(L=>{const col=one?'var(--blue2)':dispCol(L.c),tc=one?(L.fit&&L.fit.sl<0?'var(--bad)':'var(--ok)'):dispCol(L.c);
     const path=`<path d="${L.rl.map((p,j)=>(j?'L':'M')+X(p.i).toFixed(1)+' '+Y(p.v).toFixed(1)).join(' ')}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round"/>`;
@@ -966,11 +974,11 @@ function perMonths(per,hasData){const L=per==='all'?lastMonths(400):lastMonths(p
 // x-axis labels: months for short spans, years for long ones
 // Long spans label each January as '19, '20…, skipping years when they'd be closer than ~34px apart.
 function yearLabels(ks,X,H){const per=Math.abs(X(Math.min(12,ks.length-1))-X(0))*(12/Math.max(1,Math.min(12,ks.length-1))),step=Math.max(1,Math.ceil(34/Math.max(1,per)));
-  return ks.map((k,i)=>k.endsWith('-01')&&(+k.slice(0,4))%step===0?`<text x="${X(i)}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--mute)">'${k.slice(2,4)}</text>`:'').join('')}
+  return ks.map((k,i)=>k.endsWith('-01')&&(+k.slice(0,4))%step===0?`<text x="${X(i)}" y="${H-6}" text-anchor="middle" font-size="13" fill="var(--mute)">'${k.slice(2,4)}</text>`:'').join('')}
 function monthLabels(ks,X,W,H){const yrs=ks.length>30,ev=Math.ceil(ks.length/(W<460?4:7));
   if(yrs)return yearLabels(ks,X,H);
   return ks.map((k,i)=>{
-    return i%ev===0?`<text x="${X(i)}" y="${H-6}" text-anchor="${X(i)>W-26?'end':X(i)<60?'start':'middle'}" font-size="12" fill="var(--mute)">${MN[+k.slice(5)-1]} ${k.slice(2,4)}</text>`:''}).join('')}
+    return i%ev===0?`<text x="${X(i)}" y="${H-6}" text-anchor="${X(i)>W-26?'end':X(i)<60?'start':'middle'}" font-size="13" fill="var(--mute)">${MN[+k.slice(5)-1]} ${k.slice(2,4)}</text>`:''}).join('')}
 const MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const ym=d=>d.getFullYear()+'-'+pad(d.getMonth()+1);
 function lastMonths(n){const d=pd(today());d.setDate(1);const out=[];for(let i=n-1;i>=0;i--){const x=new Date(d);x.setMonth(d.getMonth()-i);out.push(ym(x))}return out}
@@ -997,9 +1005,9 @@ function drawMiles(st,per='12'){
   const W=svg.clientWidth||600,H=200,l=44,r=8,t=14,b=26,iw=W-l-r,ih=H-t-b;
   const top=Math.max(500,...vals)*1.12,step=niceStep(top,4),hi=Math.ceil(top/step)*step;
   const X=i=>l+iw*(i+.5)/ks.length,Y=v=>t+ih*(1-v/hi),bw=Math.max(6,iw/ks.length*.62);
-  let g='';for(let v=0;v<=hi;v+=step)g+=`<line x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${l-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${v>=1000?(v/1000)+'k':v}</text>`;
+  let g='';for(let v=0;v<=hi;v+=step)g+=`<line x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${l-6}" y="${Y(v)+4}" text-anchor="end" font-size="13" fill="var(--mute)">${v>=1000?(v/1000)+'k':v}</text>`;
   const bars=ks.map((k,i)=>{const h=ih*vals[i]/hi,part=k===cur||partialY(k);return `<path d="M${X(i)-bw/2},${Y(0)} v${-Math.max(0,h-4)} q0,-4 4,-4 h${bw-8} q4,0 4,4 v${Math.max(0,h-4)} z" fill="var(--blue2)" opacity="${part?.4:1}"/><rect x="${X(i)-iw/ks.length/2}" y="${t}" width="${iw/ks.length}" height="${ih}" fill="transparent" data-tip="${yr?k:MN[+k.slice(5)-1]+' '+k.slice(0,4)}: ${n0(vals[i])} mi${part?' (so far)':''}"/>`}).join('');
-  const small=W<460,lab=ks.map((k,i)=>`<text x="${X(i)}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--mute)">${yr?"'"+k.slice(2):small?MN[+k.slice(5)-1][0]:MN[+k.slice(5)-1]}</text>`).join('');
+  const small=W<460,lab=ks.map((k,i)=>`<text x="${X(i)}" y="${H-6}" text-anchor="middle" font-size="13" fill="var(--mute)">${yr?"'"+k.slice(2):small?MN[+k.slice(5)-1][0]:MN[+k.slice(5)-1]}</text>`).join('');
   // Trend over the complete months only; the current month is still filling in.
   const full=ks.map((k,i)=>({k,v:vals[i],i})).filter(o=>o.k!==cur&&!partialY(o.k)),fit=linfit(full.map(o=>o.v));
   const trend=full.length>2?`<line x1="${X(full[0].i)}" y1="${Y(fit.f(0))}" x2="${X(full[full.length-1].i)}" y2="${Y(fit.f(full.length-1))}" stroke="var(--ink)" stroke-width="2.5" stroke-dasharray="7 5" stroke-linecap="round" opacity=".7"/>`:'';
@@ -1018,7 +1026,7 @@ function drawPrice(st,per='all36'){
   if(ks.length<2){svg.innerHTML='';$('#priceTxt').textContent='Not enough fill-ups yet.';return}
   const step=niceStep(Math.max(...ys)-Math.min(...ys)||1,4),lo=Math.floor((Math.min(...ys)-step*.3)/step)*step,hi=Math.ceil((Math.max(...ys)+step*.3)/step)*step;
   const X=i=>l+(W-l-r)*i/(ks.length-1),Y=v=>t+(H-t-b)*(1-(v-lo)/(hi-lo));
-  let g='';for(let v=lo;v<=hi+1e-9;v+=step)g+=`<line x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${l-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">$${v.toFixed(2)}</text>`;
+  let g='';for(let v=lo;v<=hi+1e-9;v+=step)g+=`<line x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${l-6}" y="${Y(v)+4}" text-anchor="end" font-size="13" fill="var(--mute)">$${v.toFixed(2)}</text>`;
   const lab=monthLabels(ks,X,W,H);
   const d=ys.map((v,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1)).join(' ');
   const area=d+` L${X(ys.length-1)} ${Y(lo)} L${X(0)} ${Y(lo)} Z`;
@@ -1583,12 +1591,12 @@ function stacked(svg,ks,series,fmt,curK){
   const W=svg.clientWidth||600,H=210,l=48,r=8,t=14,b=26,iw=W-l-r,ih=H-t-b;
   const tot=ks.map((k,i)=>series.reduce((a,s)=>a+(s.v[i]||0),0)),top=Math.max(1,...tot)*1.2,step=niceStep(top,4),hi=Math.ceil(top/step)*step;
   const X=i=>l+iw*(i+.5)/ks.length,Y=v=>t+ih*(1-v/hi),bw=Math.max(5,iw/ks.length*.62);
-  let g='';for(let v=0;v<=hi+1e-9;v+=step)g+=`<line x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${l-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${fmt(v,true)}</text>`;
+  let g='';for(let v=0;v<=hi+1e-9;v+=step)g+=`<line x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${l-6}" y="${Y(v)+4}" text-anchor="end" font-size="13" fill="var(--mute)">${fmt(v,true)}</text>`;
   let bars='',tops='';ks.forEach((k,i)=>{let base=0;const part=k===curK;series.forEach((s,j)=>{const v=s.v[i]||0;if(v<=0)return;const y1=Y(base+v),y0=Y(base);const h=Math.max(0,y0-y1-(base>0?2:0));bars+=`<rect x="${X(i)-bw/2}" y="${y1}" width="${bw}" height="${h}" rx="3" fill="${s.color}" opacity="${part?.45:1}"/>`;base+=v});
     if(tot[i]>0&&iw/ks.length>=String(fmt(tot[i],'top')).length*6.4+4)tops+=`<text stroke="var(--card)" stroke-width="3" paint-order="stroke" x="${X(i)}" y="${Y(tot[i])-4}" text-anchor="middle" font-size="${iw/ks.length<26?10:11}" font-weight="600" fill="var(--ink)" letter-spacing="-.2">${fmt(tot[i],'top')}</text>`;
     bars+=`<rect x="${X(i)-iw/ks.length/2}" y="${t}" width="${iw/ks.length}" height="${ih}" fill="transparent" data-tip="${k.length===4?k:MN[+k.slice(5)-1]+' '+k.slice(0,4)}: ${fmt(tot[i])}${part?' (so far)':''} · ${series.map((s,j)=>s.name+' '+fmt(s.v[i]||0)).join(' · ')}"/>`});
   const small=W<460,every=Math.ceil(ks.length/(small?6:12));
-  const lab=ks.map((k,i)=>i%every===0?`<text x="${X(i)}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--mute)">${k.length===4?"'"+k.slice(2):ks.length>14?MN[+k.slice(5)-1]+' '+k.slice(2,4):(small?MN[+k.slice(5)-1][0]:MN[+k.slice(5)-1])}</text>`:'').join('');
+  const lab=ks.map((k,i)=>i%every===0?`<text x="${X(i)}" y="${H-6}" text-anchor="middle" font-size="13" fill="var(--mute)">${k.length===4?"'"+k.slice(2):ks.length>14?MN[+k.slice(5)-1]+' '+k.slice(2,4):(small?MN[+k.slice(5)-1][0]:MN[+k.slice(5)-1])}</text>`:'').join('');
   const full=ks.map((k,i)=>({k,v:tot[i],i})).filter(o=>o.k!==curK&&o.v>0),fit=linfit(full.map(o=>o.v)); // empty stretches between cars don't count
   const trend=full.length>2?`<line x1="${X(full[0].i)}" y1="${Y(fit.f(0))}" x2="${X(full[full.length-1].i)}" y2="${Y(fit.f(full.length-1))}" stroke="var(--ink)" stroke-width="2.5" stroke-dasharray="7 5" stroke-linecap="round" opacity=".7"/>`:'';
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g+bars+trend+tops+lab;
@@ -1643,7 +1651,7 @@ function drawGradePrices(cars,per){
   const all=lines.flatMap(l=>l.pts.map(p=>p.v)),W=svg.clientWidth||600,H=200,l=48,r=10,t=14,b=26;
   const step=niceStep(Math.max(...all)-Math.min(...all)||1,4),lo=Math.floor((Math.min(...all)-step*.3)/step)*step,hi=Math.ceil((Math.max(...all)+step*.3)/step)*step;
   const X=i=>l+(W-l-r)*i/Math.max(1,ks.length-1),Y=v=>t+(H-t-b)*(1-(v-lo)/(hi-lo));
-  let g='';for(let v=lo;v<=hi+1e-9;v+=step)g+=`<line x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${l-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">$${v.toFixed(2)}</text>`;
+  let g='';for(let v=lo;v<=hi+1e-9;v+=step)g+=`<line x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${l-6}" y="${Y(v)+4}" text-anchor="end" font-size="13" fill="var(--mute)">$${v.toFixed(2)}</text>`;
   const lab=monthLabels(ks,X,W,H);
   // A gap of more than 3 months with no fill-ups of that grade breaks the line instead of drawing across it.
   const paths=lines.map(L=>`<path d="${L.pts.map((p,j)=>(j&&p.i-L.pts[j-1].i<=3?'L':'M')+X(p.i).toFixed(1)+' '+Y(p.v).toFixed(1)).join(' ')}" fill="none" stroke="${GRADES[L.g][1]}" stroke-width="2.5" stroke-linejoin="round"/>`+(L.pts.length?`<circle cx="${X(L.pts.at(-1).i)}" cy="${Y(L.pts.at(-1).v)}" r="5" fill="${GRADES[L.g][1]}" stroke="var(--card)" stroke-width="2"/>`:'')).join('');
@@ -1675,7 +1683,7 @@ function drawCityPrices(cars,pre,per='all'){
   const all=lines.flatMap(L=>L.pts.map(p=>p.v)),W=svg.clientWidth||600,H=200,l=48,r=24,t=14,b=26;
   const step=niceStep(Math.max(...all)-Math.min(...all)||0.4,4),lo=Math.floor((Math.min(...all)-step*.3)/step)*step,hi=Math.ceil((Math.max(...all)+step*.3)/step)*step;
   const X=i=>ks.length<2?(l+W-r)/2:l+(W-l-r)*i/(ks.length-1),Y=v=>t+(H-t-b)*(1-(v-lo)/(hi-lo));
-  let g='';for(let v=lo;v<=hi+1e-9;v+=step)g+=`<line x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${l-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">$${v.toFixed(2)}</text>`;
+  let g='';for(let v=lo;v<=hi+1e-9;v+=step)g+=`<line x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${l-6}" y="${Y(v)+4}" text-anchor="end" font-size="13" fill="var(--mute)">$${v.toFixed(2)}</text>`;
   const lab=monthLabels(ks,X,W,H);
   const paths=lines.map(L=>(L.pts.length>1?`<path d="${L.pts.map((p,j)=>(j?'L':'M')+X(p.i).toFixed(1)+' '+Y(p.v).toFixed(1)).join(' ')}" fill="none" stroke="${L.col}" stroke-width="2" stroke-linejoin="round"/>`:'')+L.pts.map(p=>`<circle cx="${X(p.i)}" cy="${Y(p.v)}" r="4.5" fill="${L.col}" stroke="var(--card)" stroke-width="2"/>`).join('')).join('');
   const cw=(W-l-r)/Math.max(1,ks.length),hits=ks.map((k,i)=>`<rect x="${X(i)-cw/2}" y="${t}" width="${cw}" height="${H-t-b}" fill="transparent" data-tip="${MN[+k.slice(5)-1]} ${k.slice(0,4)}: ${esc(lines.filter(L=>by[L.ci][k]).map(L=>L.ci.split(',')[0]+' $'+(by[L.ci][k].c/by[L.ci][k].g).toFixed(3)).join(' · '))}"/>`).join('');
