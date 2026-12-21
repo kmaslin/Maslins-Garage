@@ -1320,16 +1320,40 @@ $('#chips').addEventListener('change',e=>{const v=e.target.value;if(!v)return;if
 $('#chips').addEventListener('click',e=>{const ch=e.target.closest('[data-chip]');if(ch){if(combo){combo=null;ls.set(COMBO_ON,false);go('fill')}return switchCar(ch.dataset.chip)}if(e.target.closest('#carBtn'))garage();if(e.target.closest('#comboBtn'))comboPicker()});
 // EPA ratings from fueleconomy.gov (looked up by the Apps Script). One match fills in by itself;
 // several (e.g. manual vs automatic) are offered as a list, with the first used until you pick.
+// EPA ratings straight from fueleconomy.gov in the browser (same matching as the Apps Script's lookup). Tried first,
+// because fueleconomy.gov sometimes doesn't answer requests from Google's servers; the script is the fallback.
+async function epaDirect(year,make,model){
+  const FE='https://www.fueleconomy.gov/ws/rest/vehicle/',get=async p=>{const ac=new AbortController(),t=setTimeout(()=>ac.abort(),8000);
+    try{const r=await fetch(FE+p,{headers:{Accept:'application/json'},signal:ac.signal});if(!r.ok)throw new Error('http '+r.status);return await r.json()}finally{clearTimeout(t)}};
+  const items=j=>{const m=j&&j.menuItem;return !m?[]:Array.isArray(m)?m:[m]},words=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().split(' ').filter(Boolean);
+  const mk=items(await get('menu/make?year='+year)).map(x=>String(x.value));if(!mk.length)throw new Error('no makes');
+  const mkHit=mk.find(x=>x.toLowerCase()===String(make).trim().toLowerCase())||mk.find(x=>x.toLowerCase().startsWith(String(make).trim().toLowerCase()));
+  if(!mkHit)return {ok:true,make:'',list:[]};
+  const want=words(model),models=items(await get('menu/model?year='+year+'&make='+encodeURIComponent(mkHit))).map(x=>String(x.value)),freq={};
+  models.forEach(m=>words(m).forEach(w=>freq[w]=(freq[w]||0)+1));
+  const sc=models.map(m=>{const w=words(m);let v=0;w.forEach(x=>{v+=want.includes(x)?1/freq[x]:-.1});if(want.join('')===w.join(''))v+=5;return {m,s:v}}).filter(x=>x.s>0).sort((a,b)=>b.s-a.s);
+  const list=[];
+  for(const t of sc.filter(x=>x.s>=sc[0].s-.05).slice(0,3))
+    for(const o of items(await get('menu/options?year='+year+'&make='+encodeURIComponent(mkHit)+'&model='+encodeURIComponent(t.m))).slice(0,6)){
+      const v=await get(String(o.value));if(v&&+v.comb08)list.push({text:t.m+' · '+o.text,city:+v.city08,hwy:+v.highway08,comb:+v.comb08,id:String(o.value)})}
+  return {ok:true,make:mkHit,list};
+}
 async function lookupEPA(c,auto){
   if(auto)toast('Car added. Looking up EPA ratings…');
-  let r;try{r=await api({action:'epa',pw:ls.get(PWKEY)||'',year:c.year,make:c.make,model:[c.model,c.trim].filter(Boolean).join(' ')})}catch(e){r={ok:false,error:'offline'}}
+  const model=[c.model,c.trim].filter(Boolean).join(' ');let r=null,direct='';
+  try{r=await epaDirect(c.year,c.make,model);if(!r.list.length&&!r.make)r=null}catch(e){direct=String(e.message||e);r=null}
+  if(!r||(!r.list.length&&r.make)){ // phone couldn't reach it, or found the make but no model: ask the script too
+    let s;try{s=await api({action:'epa',pw:ls.get(PWKEY)||'',year:c.year,make:c.make,model})}catch(e){s={ok:false,error:'offline'}}
+    if(!r||(s.ok&&Array.isArray(s.list)&&s.list.length))r=s;
+    if(!r.ok&&direct&&r.error!=='offline')r.error='both';
+  }
   if(r.error==='offline'&&navigator.onLine)r.error='script';
-  if(!r.ok||!Array.isArray(r.list)){toast(r.error==='offline'?'Couldn’t look up EPA ratings while offline. Use the pencil on the car to try again.':(String(r.error).startsWith('epa')||r.error==='script'?'EPA lookup didn’t work: the Apps Script needs permission to reach fueleconomy.gov (run “authorize” once in the script editor).':'EPA lookup needs the updated Apps Script.')+' You can type the ratings with the pencil on the car.');return}
+  if(!r.ok||!Array.isArray(r.list)){toast(r.error==='both'?`fueleconomy.gov didn’t answer your phone or the sheet’s script. It may be down; try again later from the pencil on the car.`:r.error==='offline'?'Couldn’t look up EPA ratings while offline. Use the pencil on the car to try again.':(String(r.error).startsWith('epa')||r.error==='script'?'EPA lookup didn’t work: the Apps Script needs permission to reach fueleconomy.gov (run “authorize” once in the script editor).':'EPA lookup needs the updated Apps Script.')+' You can type the ratings with the pencil on the car.');return}
   if(!r.list.length){toast(r.make?`No EPA match for ${fullName(c)}. You can type the ratings with the pencil on the car.`:`fueleconomy.gov didn’t answer (it may be down for maintenance). Try the lookup again later from the pencil on the car.`);return}
   const set=o=>{c.epa=o.comb;c.epaCity=o.city;c.epaHwy=o.hwy;save();render()};
   const same=r.list.every(o=>o.city===r.list[0].city&&o.hwy===r.list[0].hwy&&o.comb===r.list[0].comb);
-  set(r.list[0]);
-  if(same){toast(`EPA ${r.list[0].city} city / ${r.list[0].hwy} hwy / ${r.list[0].comb} combined, from fueleconomy.gov`);return}
+  // Only save straight away when every version has the same ratings; otherwise wait for a tap.
+  if(same){set(r.list[0]);toast(`EPA ${r.list[0].city} city / ${r.list[0].hwy} hwy / ${r.list[0].comb} combined, from fueleconomy.gov`);return}
   $('#toast')?.classList.remove('on');
   sheet(hd('Which version?')+`<p class="sm">fueleconomy.gov lists ${r.list.length} versions of the ${esc(fullName(c))}. Tap yours.</p><div class="slist">${r.list.map((o,i)=>`<button class="carrow" data-e="${i}" style="width:100%;text-align:left"><span style="flex:1"><b>${o.city} city · ${o.hwy} hwy · ${o.comb} combined</b><br><span class="sm mute">${esc(o.text)}</span></span></button>`).join('')}</div>`);
   $('#sheet').querySelectorAll('[data-e]').forEach(b=>b.addEventListener('click',()=>{const o=r.list[+b.dataset.e];set(o);close();toast(`EPA set to ${o.city} / ${o.hwy} / ${o.comb}`)}));
