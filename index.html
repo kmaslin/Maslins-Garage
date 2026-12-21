@@ -346,6 +346,7 @@ body:has(#ov.on) .toast{top:calc(env(safe-area-inset-top) + 10px);bottom:auto}
   padding:10px 12px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -12px 30px -12px #0009;transform:translateY(105%);transition:transform .18s ease-out;
   --k1:light-dark(#ffffff,#1d2537);--k2:light-dark(#eef1f6,#131926);--kline:light-dark(#d3d9e4,#29334a);--ledge:light-dark(#b9c1cf,#05070c);--ktop:light-dark(#ffffffcc,#ffffff12)}
 .npad.on{transform:none}
+.npad:not(.on){visibility:hidden;transition:transform .18s ease-out,visibility 0s .18s}
 .npad .g{max-width:520px;margin:0 auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.15fr);grid-auto-rows:clamp(46px,6.4dvh,56px);gap:8px}
 .npad button{display:flex;align-items:center;justify-content:center;font:600 26px "Barlow Condensed",sans-serif;color:var(--ink);padding:0;-webkit-user-select:none;user-select:none;touch-action:manipulation}
 .npad button:active,.npad button.hit{transform:translateY(3px);box-shadow:0 1px 0 var(--ledge)}
@@ -410,7 +411,7 @@ const days=(a,b)=>Math.round((b-a)/864e5);
 const CONFIG={api:'https://script.google.com/macros/s/AKfycbyMyTjA8z9T_YuYobmyYqTR6KZGIzJHj-hApdKI6k9vY1plyrrYvaAQ-QgAr4gLvDe8/exec'};
 const LASTSYNC='maslingarage.lastSync',PWKEY='maslingarage.familyPassword',CACHE='maslingarage.cache',PEND='maslingarage.pending';
 const COLS={
-  Cars:['id','name','year','make','model','color','since','mode','cost','odoAdj','odoSet','city','factory','fuel','status','epa','photo','epaCity','epaHwy','trim'],
+  Cars:['id','name','year','make','model','color','since','mode','cost','odoAdj','odoSet','city','factory','fuel','status','epa','photo','epaCity','epaHwy','trim','owner'],
   Fuel:['id','car','kind','date','odo','miles','gal','price','city','partial','missed','brand','note','cost','t','grade','station','stationAddr','areaCity','areaState','areaZip','lat','lon','est','estMi'],
   Service:['id','car','item','name','date','odo','cost','note','group'],
   Schedule:['key','car','id','name','mi','mo','use','soft','oem','rec','order']};
@@ -513,6 +514,27 @@ async function load(){
       // the Pilot's green and the GTI's white (including for colorblind viewers) on every chart.
       if(!ls.get('maslingarage.mig.firstfill')){let n=0;for(const c of S.cars){const f=S.fuel.filter(x=>x.car===c.id&&x.kind==='fuel').sort((a,b)=>a.date.localeCompare(b.date)||(a.odo||0)-(b.odo||0));if(f[0]?.missed){f[0].missed=0;n++}}if(n)save();ls.set('maslingarage.mig.firstfill',1)}
       {const r=estimateMissed();if(r.made.length||r.cleared.length){save();toast(`Missed fill-ups: added ${r.made.length} estimated${r.cleared.length?` · ${r.cleared.length} weren’t really missed`:''}`)}}
+      // One-time: Dad's 2026 Subaru Outback XT with Subaru's factory schedule (added Dec 2026). Fixed id, so a second
+      // phone that runs this before syncing writes the same rows instead of a duplicate car.
+      if(!S.cars.some(c=>c.id==='outback26')&&!ls.get('maslingarage.seed.outback26')){
+        const sch=[
+          {id:'oil',name:'Engine oil & filter',mi:6000,mo:6,oem:'Subaru: every 6,000 mi or 6 months. 0W-20 synthetic.',rec:'Follow Subaru. It is already a short interval, and the 2.4 turbo is hard on oil in Texas heat. Check the dipstick once a month.'},
+          {id:'rot',name:'Tire rotation',mi:6000,mo:6,oem:'Subaru: with every 6,000-mile oil service.',rec:'Rotate at every oil change. AWD needs all four tires worn evenly; replace tires as a set of four.'},
+          {id:'brk',name:'Brake & chassis inspection',mi:12000,mo:12,soft:1,oem:'Subaru: every 12,000 mi or 12 months — inspect brake pads, rotors, lines, parking brake, steering and suspension.',rec:'Have it done with every other oil change.'},
+          {id:'cab',name:'Cabin A/C filter',mi:12000,mo:12,oem:'Subaru: replace every 12,000 mi or 12 months.',rec:'Replace it each spring before pollen season.'},
+          {id:'air',name:'Engine air filter',mi:30000,mo:30,use:15000,oem:'Subaru: replace every 30,000 mi or 30 months.',rec:'Check it at 15,000 mi and replace it if dirty. Dusty roads clog it faster, and the turbo needs clean air.'},
+          {id:'bfl',name:'Brake fluid',mi:30000,mo:30,oem:'Subaru: replace every 30,000 mi or 30 months.',rec:'Follow Subaru.'},
+          {id:'dif',name:'Differential & transfer gear oil',mi:30000,mo:30,soft:1,oem:'Subaru: inspect front and rear differential oil every 30,000 mi or 30 months.',rec:'Have the rear differential oil changed at 30,000 mi rather than just inspected. It is inexpensive, and towing or heat wears it faster.'},
+          {id:'cvt',name:'CVT fluid',mi:'',mo:'',use:60000,oem:'Subaru: inspect at 36,000 mi, then every 30,000 mi (no set change interval).',rec:'Have it changed at about 60,000 mi. The turbo pairs with a high-torque CVT, and fresh fluid is cheap insurance.'},
+          {id:'plug',name:'Spark plugs',mi:60000,mo:60,oem:'Subaru: replace every 60,000 mi or 60 months.',rec:'Follow Subaru. Direct-injected turbo engines are hard on plugs.'},
+          {id:'cool',name:'Engine coolant',mi:137500,mo:132,oem:'Subaru: first change at 137,500 mi or 11 years, then every 75,000 mi or 6 years. Subaru Super Coolant.',rec:'Follow Subaru, and have the hoses checked at each 30,000-mile service.'},
+          {id:'wipe',name:'Wiper blades',mi:'',mo:12,soft:1,oem:'Replace as needed.',rec:'Replace yearly. Texas sun dries out the rubber.'},
+          {id:'bat',name:'Battery',mi:'',mo:48,soft:1,oem:'Replace as needed.',rec:'Have it tested yearly after year 3. Texas heat usually ends a battery around 3–5 years.'},
+          {id:'tire',name:'Tires',mi:'',mo:72,soft:1,oem:'Replace at 4/32" tread, or at 6 years old regardless of tread.',rec:'Check tread at each rotation. Replace all four together on AWD.'}
+        ].map(x=>({mi:'',mo:'',use:'',soft:'',...x}));
+        S.cars.push({id:'outback26',name:'Outback',owner:'Dad',year:2026,make:'Subaru',model:'Outback',trim:'XT',color:'#2d6a4f',since:today(),mode:'odo',cost:'ppg',odoSet:false,odoAdj:0,city:50,factory:1,fuel:'regular',status:'owned',schedule:sch});
+        ls.set('maslingarage.seed.outback26',1);save();const nc=S.cars.find(c=>c.id==='outback26');lookupEPA(nc,true);
+      }
       if(!ls.get('maslingarage.mig.retcol2')){const C={cx9:'#7a5cff',uvvua9zk:'#e07b28',eb89c9lg:'#f2c14e','5kjonhng':'#0a9396',k00thajs:'#f72585',tmlv7nmr:'#4dd0e1'};let n=0;for(const c of S.cars)if(C[c.id]&&c.color!==C[c.id]){c.color=C[c.id];n++}ls.set('maslingarage.mig.retcol2',1);if(n)save()}
       const EPA0={bluesteel:[26,23,30],nessie:[20,18,23],cx9:[24,22,28]};let add=false;for(const c of S.cars){const e=EPA0[c.id];if(!e)continue;if(!c.epa){c.epa=e[0];add=true}if(!c.epaCity&&!c.epaHwy){c.epaCity=e[1];c.epaHwy=e[2];add=true}}if(add)save()}
     else if(d.error==='bad password'){showLogin(true);return}
@@ -821,14 +843,14 @@ async function flushPhotos(){const q=ls.get(PHQ)||{};for(const id of Object.keys
 const PEN_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M14 6l4 4"/></svg>';
 function renderCarCard(c){
   const d=photoData(c);fetchPhoto(c);
-  $('#carCard').innerHTML=`<div class="cimg ${d?'':'none'}" ${d?`style="background-image:url('${d}')"`:''}>${d?'':CAR_SVG}</div><div class="cinfo"><b>${esc(c.name)}</b><span>${esc(fullName(c))}${retired(c)?' · Retired':''} · ${GRADES[grade(c)][0]}${c.epa?` · EPA ${c.epa} mpg`:''}</span></div><button class="pen" id="editCar" aria-label="Edit ${esc(c.name)}">${PEN_SVG}</button>`;
+  $('#carCard').innerHTML=`<div class="cimg ${d?'':'none'}" ${d?`style="background-image:url('${d}')"`:''}>${d?'':CAR_SVG}</div><div class="cinfo"><b>${esc(c.name)}</b><span>${esc(fullName(c))}${c.owner?' · '+esc(c.owner)+'’s':''}${retired(c)?' · Retired':''} · ${GRADES[grade(c)][0]}${c.epa?` · EPA ${c.epa} mpg`:''}</span></div><button class="pen" id="editCar" aria-label="Edit ${esc(c.name)}">${PEN_SVG}</button>`;
 }
 document.addEventListener('click',e=>{if(e.target.closest('#editCar'))editCar(car())});
 function editCar(c){
   const st=stats(c);let newPhoto=null,removePhoto=false;
   sheet(hd('Edit '+esc(c.name))+`<form id="ecF"><label>Photo</label><div class="photoPrev" id="ecPrev" style="${photoData(c)?`background-image:url('${photoData(c)}')`:''}">${photoData(c)?'':'No photo'}</div>
   <div class="row"><label class="btn photoBtn">${photoData(c)?'Change photo':'Choose photo'}<input type="file" id="ecFile" accept="image/*" style="display:none"></label><button type="button" class="btn photoBtn" id="ecRm" ${photoData(c)?'':'hidden'}>Remove photo</button></div>
-  <label>Nickname<input id="ecN" value="${esc(c.name)}" required></label>
+  <div class="row"><label>Nickname<input id="ecN" value="${esc(c.name)}" required></label><label>Owner<input id="ecOw" value="${esc(c.owner||'')}" placeholder="e.g. Dad"></label></div>
   <div class="row"><label>Year<input id="ecY" inputmode="numeric" value="${esc(c.year||'')}"></label><label>Make<input id="ecMk" value="${esc(c.make||'')}"></label></div>
   <div class="row"><label>Model<input id="ecMd" value="${esc(c.model||'')}" placeholder="Golf R, Pilot"></label><label>Trim<input id="ecTr" value="${esc(c.trim||'')}" placeholder="TrailSport, Limited"></label></div>
   <div class="row"><label>Theme color<input id="ecC" type="color" value="${esc(c.color||'#1e40af')}" style="padding:4px;height:44px"></label><label>Fuel grade<select id="ecG">${Object.entries(GRADES).map(([k,v])=>`<option value="${k}" ${grade(c)===k?'selected':''}>${v[0]}</option>`).join('')}</select></label></div>
@@ -850,7 +872,7 @@ function editCar(c){
       const q=ls.get(PHQ)||{};if(up)delete q[c.id];else q[c.id]=v;ls.set(PHQ,q);
       if(!up)setTimeout(()=>toast(why==='offline'?'Photo saved on this phone. It uploads when you’re back online.':'Photo saved on this phone only. It uploads to the sheet once the updated Apps Script is deployed.'),400)}
     if(removePhoto)c.photo='';
-    Object.assign(c,{name:$('#ecN').value.trim()||c.name,year:num($('#ecY').value),make:$('#ecMk').value.trim(),model:$('#ecMd').value.trim(),trim:$('#ecTr').value.trim(),color:$('#ecC').value,fuel:$('#ecG').value,status:$('#ecS').value,epa:num($('#ecE').value),epaCity:num($('#ecEc').value),epaHwy:num($('#ecEh').value)});
+    Object.assign(c,{owner:$('#ecOw').value.trim(),name:$('#ecN').value.trim()||c.name,year:num($('#ecY').value),make:$('#ecMk').value.trim(),model:$('#ecMd').value.trim(),trim:$('#ecTr').value.trim(),color:$('#ecC').value,fuel:$('#ecG').value,status:$('#ecS').value,epa:num($('#ecE').value),epaCity:num($('#ecEc').value),epaHwy:num($('#ecEh').value)});
     const o=num($('#ecO').value);if(o!=null&&Math.round(o)!==Math.round(st.odo)){c.odoAdj=o-st.miles;c.odoSet=true}
     fillGrade=null;save();close();render();toast('Car updated');
   });
@@ -1041,7 +1063,7 @@ function renderLog(c,st){
 
 function renderSvc(c,st){
   $('#svcBanner').innerHTML=c.factory
-    ?`<b>${esc(fullName(c))}</b> · VW factory schedule, with your Fuelly service history loaded. Countdowns use my recommended interval where it’s shorter than VW’s. <span class="mute">“No record” means nothing is logged since new. If it was done, tap <b>Done</b> and enter when.</span>`
+    ?`<b>${esc(fullName(c))}</b> · ${esc(c.make||'Factory')} factory schedule${S.svc.some(r=>r.car===c.id)?', with your service history loaded':''}. Countdowns use my recommended interval where it’s shorter than ${esc(c.make||'the factory')}’s. <span class="mute">“No record” means nothing is logged since new. If it was done, tap <b>Done</b> and enter when.</span>`
     :`<b>${esc(c.name)}</b> is on a generic placeholder schedule. Ask Claude to load the factory schedule for the ${esc(fullName(c))}.`;
   const order={over:0,norec:1,soon:2,unknown:3,ok:4};
   const list=c.schedule.map(it=>({it,s:svcStatus(c,it,st.odo)})).sort((a,b)=>order[a.s.state]-order[b.s.state]);
