@@ -514,27 +514,8 @@ async function load(){
       // the Pilot's green and the GTI's white (including for colorblind viewers) on every chart.
       if(!ls.get('maslingarage.mig.firstfill')){let n=0;for(const c of S.cars){const f=S.fuel.filter(x=>x.car===c.id&&x.kind==='fuel').sort((a,b)=>a.date.localeCompare(b.date)||(a.odo||0)-(b.odo||0));if(f[0]?.missed){f[0].missed=0;n++}}if(n)save();ls.set('maslingarage.mig.firstfill',1)}
       {const r=estimateMissed();if(r.made.length||r.cleared.length){save();toast(`Missed fill-ups: added ${r.made.length} estimated${r.cleared.length?` · ${r.cleared.length} weren’t really missed`:''}`)}}
-      // One-time: Dad's 2026 Subaru Outback XT with Subaru's factory schedule (added Dec 2026). Fixed id, so a second
-      // phone that runs this before syncing writes the same rows instead of a duplicate car.
-      if(!S.cars.some(c=>c.id==='outback26')&&!ls.get('maslingarage.seed.outback26')){
-        const sch=[
-          {id:'oil',name:'Engine oil & filter',mi:6000,mo:6,oem:'Subaru: every 6,000 mi or 6 months. 0W-20 synthetic.',rec:'Follow Subaru. It is already a short interval, and the 2.4 turbo is hard on oil in Texas heat. Check the dipstick once a month.'},
-          {id:'rot',name:'Tire rotation',mi:6000,mo:6,oem:'Subaru: with every 6,000-mile oil service.',rec:'Rotate at every oil change. AWD needs all four tires worn evenly; replace tires as a set of four.'},
-          {id:'brk',name:'Brake & chassis inspection',mi:12000,mo:12,soft:1,oem:'Subaru: every 12,000 mi or 12 months — inspect brake pads, rotors, lines, parking brake, steering and suspension.',rec:'Have it done with every other oil change.'},
-          {id:'cab',name:'Cabin A/C filter',mi:12000,mo:12,oem:'Subaru: replace every 12,000 mi or 12 months.',rec:'Replace it each spring before pollen season.'},
-          {id:'air',name:'Engine air filter',mi:30000,mo:30,use:15000,oem:'Subaru: replace every 30,000 mi or 30 months.',rec:'Check it at 15,000 mi and replace it if dirty. Dusty roads clog it faster, and the turbo needs clean air.'},
-          {id:'bfl',name:'Brake fluid',mi:30000,mo:30,oem:'Subaru: replace every 30,000 mi or 30 months.',rec:'Follow Subaru.'},
-          {id:'dif',name:'Differential & transfer gear oil',mi:30000,mo:30,soft:1,oem:'Subaru: inspect front and rear differential oil every 30,000 mi or 30 months.',rec:'Have the rear differential oil changed at 30,000 mi rather than just inspected. It is inexpensive, and towing or heat wears it faster.'},
-          {id:'cvt',name:'CVT fluid',mi:'',mo:'',use:60000,oem:'Subaru: inspect at 36,000 mi, then every 30,000 mi (no set change interval).',rec:'Have it changed at about 60,000 mi. The turbo pairs with a high-torque CVT, and fresh fluid is cheap insurance.'},
-          {id:'plug',name:'Spark plugs',mi:60000,mo:60,oem:'Subaru: replace every 60,000 mi or 60 months.',rec:'Follow Subaru. Direct-injected turbo engines are hard on plugs.'},
-          {id:'cool',name:'Engine coolant',mi:137500,mo:132,oem:'Subaru: first change at 137,500 mi or 11 years, then every 75,000 mi or 6 years. Subaru Super Coolant.',rec:'Follow Subaru, and have the hoses checked at each 30,000-mile service.'},
-          {id:'wipe',name:'Wiper blades',mi:'',mo:12,soft:1,oem:'Replace as needed.',rec:'Replace yearly. Texas sun dries out the rubber.'},
-          {id:'bat',name:'Battery',mi:'',mo:48,soft:1,oem:'Replace as needed.',rec:'Have it tested yearly after year 3. Texas heat usually ends a battery around 3–5 years.'},
-          {id:'tire',name:'Tires',mi:'',mo:72,soft:1,oem:'Replace at 4/32" tread, or at 6 years old regardless of tread.',rec:'Check tread at each rotation. Replace all four together on AWD.'}
-        ].map(x=>({mi:'',mo:'',use:'',soft:'',...x}));
-        S.cars.push({id:'outback26',name:'Outback',owner:'Dad',year:2026,make:'Subaru',model:'Outback',trim:'XT',color:'#2d6a4f',since:today(),mode:'odo',cost:'ppg',odoSet:false,odoAdj:0,city:50,factory:1,fuel:'regular',status:'owned',schedule:sch});
-        ls.set('maslingarage.seed.outback26',1);save();const nc=S.cars.find(c=>c.id==='outback26');lookupEPA(nc,true);
-      }
+      // One-time: EPA ratings for the 2026 Outback XT (fueleconomy.gov: 21 city / 29 hwy / 24 combined; the automatic lookup missed it)
+      {const ob=S.cars.find(c=>c.id==='outback26');if(ob&&!ob.epa){Object.assign(ob,{epa:24,epaCity:21,epaHwy:29});save()}}
       if(!ls.get('maslingarage.mig.retcol2')){const C={cx9:'#7a5cff',uvvua9zk:'#e07b28',eb89c9lg:'#f2c14e','5kjonhng':'#0a9396',k00thajs:'#f72585',tmlv7nmr:'#4dd0e1'};let n=0;for(const c of S.cars)if(C[c.id]&&c.color!==C[c.id]){c.color=C[c.id];n++}ls.set('maslingarage.mig.retcol2',1);if(n)save()}
       const EPA0={bluesteel:[26,23,30],nessie:[20,18,23],cx9:[24,22,28]};let add=false;for(const c of S.cars){const e=EPA0[c.id];if(!e)continue;if(!c.epa){c.epa=e[0];add=true}if(!c.epaCity&&!c.epaHwy){c.epaCity=e[1];c.epaHwy=e[2];add=true}}if(add)save()}
     else if(d.error==='bad password'){showLogin(true);return}
