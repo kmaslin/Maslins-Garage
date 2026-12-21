@@ -1348,8 +1348,12 @@ async function lookupEPA(c,auto){
     if(!r.ok&&direct&&r.error!=='offline')r.error='both';
   }
   if(r.error==='offline'&&navigator.onLine)r.error='script';
-  if(!r.ok||!Array.isArray(r.list)){toast(r.error==='both'?`fueleconomy.gov didn’t answer your phone or the sheet’s script. It may be down; try again later from the pencil on the car.`:r.error==='offline'?'Couldn’t look up EPA ratings while offline. Use the pencil on the car to try again.':(String(r.error).startsWith('epa')||r.error==='script'?'EPA lookup didn’t work: the Apps Script needs permission to reach fueleconomy.gov (run “authorize” once in the script editor).':'EPA lookup needs the updated Apps Script.')+' You can type the ratings with the pencil on the car.');return}
-  if(!r.list.length){toast(r.make?`No EPA match for ${fullName(c)}. You can type the ratings with the pencil on the car.`:`fueleconomy.gov didn’t answer (it may be down for maintenance). Try the lookup again later from the pencil on the car.`);return}
+  // fueleconomy.gov's data service doesn't let other web pages read it, and often refuses Google's servers.
+  // When neither route works, open its own page for this car so the ratings can be read off and typed in.
+  const feOpen=['Open site',()=>window.open(`https://www.fueleconomy.gov/feg/PowerSearch.do?action=noform&path=1&year1=${c.year}&year2=${c.year}&make=${encodeURIComponent(c.make||'')}&baseModel=${encodeURIComponent(c.model||'')}&srchtyp=ymm`,'_blank')];
+  if(!r.ok||!Array.isArray(r.list)){if(r.error==='both'||r.error==='script'){toast(`fueleconomy.gov wouldn’t share its data with the app. Open its page for the ${fullName(c)}, then type the city / highway / combined numbers with the pencil on the car.`,null,feOpen);return}
+    toast(r.error==='both'?'':r.error==='offline'?'Couldn’t look up EPA ratings while offline. Use the pencil on the car to try again.':(String(r.error).startsWith('epa')||r.error==='script'?'EPA lookup didn’t work: the Apps Script needs permission to reach fueleconomy.gov (run “authorize” once in the script editor).':'EPA lookup needs the updated Apps Script.')+' You can type the ratings with the pencil on the car.');return}
+  if(!r.list.length){toast(r.make?`No EPA match for ${fullName(c)}. Open fueleconomy.gov to find it, then type the ratings with the pencil on the car.`:`fueleconomy.gov wouldn’t share its data with the app. Open its page for the ${fullName(c)}, then type the ratings with the pencil on the car.`,null,feOpen);return}
   const set=o=>{c.epa=o.comb;c.epaCity=o.city;c.epaHwy=o.hwy;save();render()};
   const same=r.list.every(o=>o.city===r.list[0].city&&o.hwy===r.list[0].hwy&&o.comb===r.list[0].comb);
   // Only save straight away when every version has the same ratings; otherwise wait for a tap.
