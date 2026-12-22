@@ -177,13 +177,15 @@ function savePic_(b64, name) {
 function gemini_(parts) {
   var props = PropertiesService.getScriptProperties(), key = props.getProperty('GEMINI_KEY');
   if (!key) throw new Error('no Gemini key: add GEMINI_KEY in Script properties');
-  var models = [props.getProperty('GEMINI_MODEL')].concat(GEMINI_MODELS).filter(String), last = '';
+  var models = [props.getProperty('GEMINI_MODEL')].concat(GEMINI_MODELS).filter(Boolean), last = '';
   for (var i = 0; i < models.length; i++) {
+    var t0 = Date.now();
     var r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + models[i] + ':generateContent', {
       method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': key }, muteHttpExceptions: true,
       payload: JSON.stringify({ contents: [{ parts: parts }], generationConfig: { temperature: 0, responseMimeType: 'application/json' } })
     });
     var code = r.getResponseCode(), txt = r.getContentText();
+    Logger.log(models[i] + ' → ' + code + ' in ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s');
     if (code === 200) {
       var j = JSON.parse(txt), c = j.candidates && j.candidates[0], out = '';
       ((c && c.content && c.content.parts) || []).forEach(function (p) { if (p.text && !p.thought) out += p.text; });
