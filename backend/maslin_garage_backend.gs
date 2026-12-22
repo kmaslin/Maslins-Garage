@@ -1,3 +1,9 @@
+// ============================================================
+// MASLIN GARAGE BACKEND · v5.5 · 2026-12-22 10:58 CT
+// (Flash-Lite first, version shown in the app's Settings)
+// ============================================================
+var SCRIPT_VERSION = 'v5.5 · 2026-12-22 10:58';
+
 /**
  * Maslin Garage — backend for the "Maslin Garage Backend" Google Sheet.
  * Bound script: open the sheet → Extensions → Apps Script, paste this file, Save.
@@ -86,7 +92,8 @@ function state_() {
     fuel: readTab_('Fuel'),
     service: readTab_('Service'),
     schedule: readTab_('Schedule'),
-    at: new Date().toISOString()
+    at: new Date().toISOString(),
+    script: SCRIPT_VERSION
   };
 }
 
@@ -246,7 +253,7 @@ function testGeminiAll() {
   });
 }
 /** Run once from the editor after adding GEMINI_KEY: checks the key works (look in the log). */
-function testGemini() { Logger.log(JSON.stringify(gemini_([{ text: 'Reply with JSON {"ok": true}' }]))); }
+function testGemini() { Logger.log('Script ' + SCRIPT_VERSION); Logger.log(JSON.stringify(gemini_([{ text: 'Reply with JSON {"ok": true}' }]))); }
 
 // ---------- EPA lookup (fueleconomy.gov, public US government data) ----------
 // Finds the EPA city / highway / combined ratings for a year, make and model. Model names rarely match
@@ -295,7 +302,7 @@ function doPost(e) {
   var body = {};
   try { body = JSON.parse(e.postData.contents || '{}'); } catch (err) { return json_({ ok: false, error: 'bad json' }); }
   if (!passwordOk_(body.pw)) return json_({ ok: false, error: 'bad password' });
-  if (body.action === 'checkpw') return json_({ ok: true });
+  if (body.action === 'checkpw') return json_({ ok: true, script: SCRIPT_VERSION });
   if (body.action === 'state') return json_(state_());
   if (body.action === 'getphoto') return json_(getPhoto_(String(body.car || '')));
   if (body.action === 'readpump') { try { return json_(readPump_(body)); } catch (err) { return json_({ ok: false, error: String(err.message || err) }); } }

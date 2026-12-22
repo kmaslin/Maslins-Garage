@@ -505,7 +505,7 @@ async function load(){
   if(!ls.get(PWKEY)){showLogin();return}
   if(pending.length)await flush();
   try{
-    const seq0=saveSeq;let d=await api({action:'state',pw:ls.get(PWKEY)});
+    const seq0=saveSeq;let d=await api({action:'state',pw:ls.get(PWKEY)});if(d&&d.ok)ls.set('maslingarage.script',d.script||'v4 or older');
     if(!d.ok&&d.error!=='bad password')d=await(await fetch(CONFIG.api,{cache:'no-store'})).json(); // older script without password-protected reads
     // If an edit sheet is open, wait until it closes: replacing the data under an open sheet made its Save edit a
     // copy that was then thrown away. If that edit was saved, it's now queued, so the download doesn't replace it.
@@ -1647,7 +1647,7 @@ $('#gearBtn').addEventListener('click',()=>{
    <div class="acts"><button type="button" class="btn pri" id="stRef">Refresh app and data</button></div>
    <h3>Cars</h3><div class="acts"><button type="button" class="btn" id="stGar">Manage cars</button></div>
    <h3>Location</h3><p class="sm mute">After you tap Save, the app uses your location once to find the gas station and area. Only the station name and address are stored, never your coordinates. To stop iPhone asking each time, set Settings → Apps → Safari → Location to Allow, or open the app from its home-screen icon.</p>
-   <p class="sm mute" style="margin-top:16px">Maslin’s Garage · build ${BUILD} · data in the “Maslin Garage Backend” Google Sheet</p></div>`);
+   <p class="sm mute" style="margin-top:16px">Maslin’s Garage · build ${BUILD} · sheet script ${esc(ls.get('maslingarage.script')||'not checked yet')} · data in the “Maslin Garage Backend” Google Sheet</p></div>`);
   $('#stPw').addEventListener('click',()=>{close();askPw()});
   $('#stOut').addEventListener('click',()=>{try{localStorage.removeItem(PWKEY)}catch(x){}close();showLogin()});
   $('#stRef').addEventListener('click',()=>{close();hardRefresh()});
