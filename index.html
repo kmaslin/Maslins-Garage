@@ -1398,7 +1398,7 @@ async function shotRead(){
   const d=r.read||{};
   if(d.swapped){if(send.length===2){[shot.pump,shot.odo]=[shot.odo,shot.pump]}else{const k=send[0],o=k==='pump'?'odo':'pump';[shot[k],shot[o]]=[shot[o],shot[k]];send=[o]}}
   for(const k of send)shot.sent[k]=true;
-  const prev=shot.read||{};shot.read={...prev};for(const k in d)if(d[k]!=null&&d[k]!=='')shot.read[k]=d[k];
+  const prev={...(shot.read||{})};if(send.includes('pump'))['gallons','price','total','grade','brand'].forEach(k=>delete prev[k]);if(send.includes('odo'))delete prev.odometer;shot.read={...prev};for(const k in d)if(d[k]!=null&&d[k]!=='')shot.read[k]=d[k];
   for(const k in r.files||{})if(r.files[k])shot.files[k]=r.files[k];
   const R=shot.read,has=v=>+v>0,gotPump=['gallons','price','total'].filter(k=>has(R[k])).length>=2,badOdo=has(R.odometer)&&!okOdo(+R.odometer,st),gotOdo=has(R.odometer)&&!badOdo;
   if(badOdo){d.odo_issue='not_odo';shot.sent.odo=false}
@@ -1412,11 +1412,17 @@ async function shotRead(){
 const okOdo=(v,st)=>!v?null:!st.odo||(v>st.odo&&v-st.odo<3000)?v:null;
 function applyRead(d,c,st){
   const n=v=>{const x=+String(v??'').replace(/[^0-9.]/g,'');return x>0?x:null};
-  const g=n(d.gallons),p=n(d.price),t=n(d.total),got=[];
+  let g=n(d.gallons),p=n(d.price),t=n(d.total);const got=[];
+  // Sort the numbers by what they can be: a price per gallon is $1–10, and the sale total is more than the gallons.
+  if(p&&(p>10||p<1)){if(!t||Math.abs(t-p)<.01)t=p;p=null}
+  if(t&&t<=10&&!p&&g&&g>3&&t>=1){p=t;t=null}
+  if(g&&t&&!p&&g>t){[g,t]=[t,g]}
+  if(g&&t&&p&&Math.abs(g*p-t)>.05&&Math.abs(t/g-p)>.02){const q=t/g;if(q>=1&&q<=10)p=+q.toFixed(3)}
   const put=(k,v)=>{$(PF[k]).value=v.toFixed(PLACES[k]);$(PF[k]).dataset.raw='';$(PW[k]).classList.remove('auto');got.push(k)};
   // Two of the three are enough; gallons and price are the most exact, total is worked out from them.
   edits=[];for(const k in PW)$(PW[k]).classList.remove('auto');['#iTotal','#iGal','#iPrice'].forEach(s=>$(s).value='');
-  const pick=g&&p?{g,p}:g&&t?{t,g}:p&&t?{t,p}:{g,p,t};
+  // Most pump screens show the total and the gallons; use those two and work out the price.
+  const pick=g&&t?{t,g}:g&&p?{g,p}:p&&t?{t,p}:{g,p,t};
   for(const k of ['t','g','p'])if(pick[k]){put(k,pick[k]);edits.push(k)}
   if(edits.length>2)edits=edits.slice(-2);
   if(edits.length)pump(edits[edits.length-1]);

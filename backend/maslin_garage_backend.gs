@@ -1,8 +1,8 @@
 // ============================================================
-// MASLIN GARAGE BACKEND · v5.6 · 2026-12-22 11:05 CT
-// (odometer only: never the trip meter)
+// MASLIN GARAGE BACKEND · v5.7 · 2026-12-22 11:14 CT
+// (pump: total and gallons are the usual pair; total never goes in price)
 // ============================================================
-var SCRIPT_VERSION = 'v5.6 · 2026-12-22 11:05';
+var SCRIPT_VERSION = 'v5.7 · 2026-12-22 11:14';
 
 /**
  * Maslin Garage — backend for the "Maslin Garage Backend" Google Sheet.
@@ -223,6 +223,8 @@ function readPump_(b) {
     '"odometer": number|null, "swapped": boolean, "pump_issue": string|null, "odo_issue": string|null, "notes": string}\n' +
     'The photos are labelled pump / odometer, but the person may have taken them the other way round: read each photo for what it actually shows, and set swapped=true if the "pump" photo is really the odometer (or the other way round). ' +
     'pump_issue is about whichever photo actually shows the pump, odo_issue about whichever shows the odometer: null when it was read fine or no such photo was sent; otherwise ONE of "glare", "blurry", "dark", "cut_off", "wrong_subject", "display_off" describing why numbers could not be read from it. ' +
+    'Most pump screens show only the sale TOTAL (labelled Sale, Total, $ or Amount) and the GALLONS (Gallons, Volume, Gal); the price per gallon is often on a separate sign or not in the photo at all, so it is usually null. ' +
+    'The total is the dollar amount and is larger than the price per gallon; a price per gallon is always between $1 and $10. Never put the sale total in price. ' +
     'gallons = volume dispensed (3 decimals if shown). price = price per gallon in dollars (e.g. 2.799; a trailing 9/10 means .9 of a cent: 2.79 9/10 -> 2.799). ' +
     'total = sale amount in dollars. grade = the selected/lit fuel grade or its octane (e.g. "87", "Premium 93", "Diesel"). ' +
     'brand = the gas station brand if a logo or name is visible (e.g. "Shell", "Buc-ee\'s", "H-E-B"), else null. ' +
