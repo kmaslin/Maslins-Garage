@@ -752,11 +752,14 @@ function live(){
   $('#saveBtn').disabled=!ok;
   const h=$('#odoHint');
   if(mode!=='odo')h.textContent='';
+  const first=mode==='odo'&&!st.odo&&!st.f?.length;   // no reading yet: this one is the starting point
+  if(mode==='odo'&&odo&&first)h.innerHTML=`Odometer <b>${n0(odo.full)}</b> · first reading`;
   else if(odo)h.innerHTML=(m>0?`Odometer <b>${n0(odo.full)}</b> · ${n0(m)} mi trip`:`<span style="color:var(--bad)">That’s below the current ${n0(st.odo)} mi. Check the reading or set the odometer.</span>`)+(m>900?' <span style="color:var(--warn)">— check this, it’s a long trip</span>':'');
   else h.innerHTML=c.odoSet?`Last reading ${n0(st.odo)} mi`:`Odometer not set yet · tap <b>Set odometer</b>`;
   const partial=$('#iPartial').checked;
   const missed=$('#iMissed').checked,lastM=st.m?.[st.m.length-1]?.mpg;
-  if(m>0&&g>0&&!partial&&!missed){const mpg=m/g,d=st.avg?mpg-st.avg:null;
+  if(first&&m>0)drawGauge(c,st,null,'FIRST FILL-UP',['MPG starts with the next fill']);
+  else if(m>0&&g>0&&!partial&&!missed){const mpg=m/g,d=st.avg?mpg-st.avg:null;
     drawGauge(c,st,mpg,'THIS TANK',d!=null?[`mpg · `,[d>=0?'up':'dn',`${d>=0?'▲':'▼'} ${Math.abs(d).toFixed(1)}`],` vs ${st.avg.toFixed(1)} avg`]:['mpg'])}
   else if(partial)drawGauge(c,st,null,'PARTIAL FILL',['MPG comes with the next full tank'])
   else if(missed)drawGauge(c,st,null,'MISSED A FILL-UP',['No MPG for this tank'])
@@ -1330,7 +1333,8 @@ function fillIssues(c,m,g,p,short){
 }
 $('#fillForm').addEventListener('submit',e=>{
   e.preventDefault();const {m,g,p,odo}=calc();if(!(m>0&&g>0&&p>0))return;
-  const iss=e.submitter?.dataset.ok?{list:[]}:fillIssues(car(),m,g,p,odo?.short);
+  const st1=stats(car()),firstRead=(car().mode||'odo')==='odo'&&!st1.odo&&!st1.f?.length;
+  const iss=e.submitter?.dataset.ok||firstRead?{list:[]}:fillIssues(car(),m,g,p,odo?.short);
   if(iss.list.length){
     sheet(hd('Double-check this fill-up')+`<ul style="padding-left:18px;margin:0">${iss.list.map(t=>`<li style="margin:6px 0">${esc(t)}</li>`).join('')}</ul><div class="acts" style="flex-wrap:wrap"><button type="button" class="btn" id="ckFix">Fix it</button>${iss.trip?'<button type="button" class="btn" id="ckMiss">Missed a fill-up</button>':''}<button type="button" class="btn pri" id="ckOk">Save anyway</button></div>${iss.trip?'<p class="sm mute">“Missed a fill-up” saves it without counting MPG for this tank.</p>':''}`);
     $('#ckFix').addEventListener('click',close);
@@ -1348,11 +1352,13 @@ function saveFill(){
   const x={id:uid(),car:c.id,kind:'fuel',grade:gsel,station:'',stationAddr:'',brand:'',odo:o?o.full:null,date:$('#iDate').value||today(),miles:+m.toFixed(1),gal:+g.toFixed(3),price:+p.toFixed(3),city:+$('#iCity').value,partial:$('#iPartial').checked,missed:$('#iMissed').checked,note:$('#iNote').value.trim(),t:Date.now()};
   if(shot.read&&shot.car===c.id){if(shot.files.pump)x.pumpPhoto=shot.files.pump;if(shot.files.odo)x.odoPhoto=shot.files.odo;if(shot.read.brand){x.photoBrand=shot.read.brand;x.brand=shot.read.brand}}
   shotReset();
+  // A car's first reading only sets its odometer: no trip miles yet (MPG starts with the next fill-up).
+  const st0=stats(c);if((c.mode||'odo')==='odo'&&!st0.odo&&!st0.f?.length&&o){x.miles=0;c.odoAdj=o.full;c.odoSet=true}
   S.fuel.push(x);save();
   ['#iMiles','#iGal','#iTotal','#iPrice','#iNote'].forEach(s=>{$(s).value=''});edits=[];for(const k in PW)$(PW[k]).classList.remove('auto');delete $('#iCity').dataset.touched;$('#iPartial').checked=$('#iMissed').checked=false;$('#iDate').value=today();
   document.activeElement?.blur();render();
   const mp=fills(c).find(f=>f.id===x.id)?.mpg;
-  const head=`Saved · ${mp!=null?mp.toFixed(1)+' mpg':'partial fill'} · ${money(x.gal*x.price)}`,undo=()=>{S.fuel=S.fuel.filter(f=>f.id!==x.id);save();render()};
+  const head=`Saved · ${mp!=null?mp.toFixed(1)+' mpg':x.partial?'partial fill':'first fill-up · odometer set'} · ${money(x.gal*x.price)}`,undo=()=>{S.fuel=S.fuel.filter(f=>f.id!==x.id);save();render()};
   toast(head,undo);stationForFill(x,head,undo);
 }
 
@@ -1430,7 +1436,14 @@ function applyRead(d,c,st){
   // total; if none does, a digit was probably misread, so say so.
   let nine='';
   if(g&&t){const base=Math.floor(t/g*100)/100,hit=[base-.001,base+.009,base+.019].find(c=>c>=1&&Math.abs(g*c-t)<=.011);
-    if(hit){$('#iPrice').value=hit.toFixed(3);p=hit}else{p=t/g;nine=`\n$${(t/g).toFixed(3)}/gal doesn’t end in 9 · check total and gallons`}}
+    if(hit){$('#iPrice').value=hit.toFixed(3);p=hit}
+    else{
+      // No …9 price gives that exact total. Gallons have 3 decimals and are read more reliably than the total's last
+      // digit (often cut off or blurred), so use the nearest …9 price and fix the total, if it's only a few cents off.
+      const near=[base-.001,base+.009,base+.019].filter(c=>c>=1).sort((a,b)=>Math.abs(g*a-t)-Math.abs(g*b-t))[0],t2=Math.round(g*near*100)/100;
+      if(near&&Math.abs(t2-t)<=.1){p=near;$('#iTotal').value=t2.toFixed(2);$('#iPrice').value=near.toFixed(3);$(PW.t).classList.remove('auto');$(PW.p).classList.add('auto');edits=['t','g'];
+        nine=`\nTotal read as $${t.toFixed(2)} · set to $${t2.toFixed(2)} so the price is $${near.toFixed(3)} · check it`;t=t2}
+      else{p=t/g;nine=`\n$${(t/g).toFixed(3)}/gal doesn’t end in 9 · check total and gallons`}}}
   else if(p&&Math.round(p*1000)%10!==9)nine=`\n$${p.toFixed(3)}/gal doesn’t end in 9 · check it`;
   // Odometer: the full reading (no last-3-digit guessing). In trip mode, use the trip meter or the difference.
   // Only the odometer is used, never a trip meter. In trip mode the trip is the odometer minus the last reading.
