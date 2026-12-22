@@ -8,6 +8,9 @@
  * the first time you deploy this version).
  * Car photos are kept privately in a "Photos" tab, split across cells (a cell holds 50,000 characters).
  *
+ * Pump & odometer photos: the app sends them here; they're saved to Drive ("Maslin Garage Photos") and read by
+ * Google Gemini. Needs Script Properties → GEMINI_KEY (a key from aistudio.google.com). Optional GEMINI_MODEL.
+ *
  * Tabs: Cars, Fuel, Service, Schedule. Row 1 is the header; the first column is the key.
  */
 
@@ -19,6 +22,7 @@ var COLS = {
 };
 var DATE_COLS = { since: 1, date: 1 };
 var BACKUP_FOLDER = 'Maslin Garage Backups';
+var PHOTO_FOLDER = 'Maslin Garage Photos';
 var BACKUPS_KEPT = 8;
 
 // ---------- helpers ----------
@@ -159,6 +163,61 @@ function getPhoto_(car) {
   return { ok: true, car: car, v: String(head[1]), data: data };
 }
 
+// ---------- pump & odometer photos (saved to Drive, read by Gemini) ----------
+var GEMINI_MODELS = ['gemini-flash-latest', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'];
+function photoFolder_() {
+  var it = DriveApp.getFoldersByName(PHOTO_FOLDER);
+  return it.hasNext() ? it.next() : DriveApp.createFolder(PHOTO_FOLDER);
+}
+function savePic_(b64, name) {
+  if (!b64) return '';
+  var f = photoFolder_().createFile(Utilities.newBlob(Utilities.base64Decode(b64), 'image/jpeg', name + '.jpg'));
+  return f.getId();
+}
+function gemini_(parts) {
+  var props = PropertiesService.getScriptProperties(), key = props.getProperty('GEMINI_KEY');
+  if (!key) throw new Error('no Gemini key: add GEMINI_KEY in Script properties');
+  var models = [props.getProperty('GEMINI_MODEL')].concat(GEMINI_MODELS).filter(String), last = '';
+  for (var i = 0; i < models.length; i++) {
+    var r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + models[i] + ':generateContent', {
+      method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': key }, muteHttpExceptions: true,
+      payload: JSON.stringify({ contents: [{ parts: parts }], generationConfig: { temperature: 0, responseMimeType: 'application/json' } })
+    });
+    var code = r.getResponseCode(), txt = r.getContentText();
+    if (code === 200) {
+      var j = JSON.parse(txt), c = j.candidates && j.candidates[0], out = '';
+      ((c && c.content && c.content.parts) || []).forEach(function (p) { if (p.text && !p.thought) out += p.text; });
+      out = out.replace(/^```(json)?|```$/g, '').trim();
+      return { model: models[i], data: JSON.parse(out || '{}') };
+    }
+    last = models[i] + ' ' + code + ': ' + txt.slice(0, 160);
+    if (code === 400 || code === 401 || code === 403) break;   // bad key or request: another model won't help
+  }
+  throw new Error('Gemini: ' + last);
+}
+function readPump_(b) {
+  var stamp = String(b.date || '') + ' ' + String(b.name || b.car || '') + ' ' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'HHmmss');
+  var files = { pump: savePic_(b.pump, stamp + ' pump'), odo: savePic_(b.odo, stamp + ' odometer') };
+  var parts = [{ text:
+    'You read gas-station fuel pump displays and car odometers for a fuel log. Reply with JSON only, exactly these keys:\n' +
+    '{"gallons": number|null, "price": number|null, "total": number|null, "grade": string|null, "brand": string|null, ' +
+    '"odometer": number|null, "trip": number|null, "notes": string}\n' +
+    'gallons = volume dispensed (3 decimals if shown). price = price per gallon in dollars (e.g. 2.799; a trailing 9/10 means .9 of a cent: 2.79 9/10 -> 2.799). ' +
+    'total = sale amount in dollars. grade = the selected/lit fuel grade or its octane (e.g. "87", "Premium 93", "Diesel"). ' +
+    'brand = the gas station brand if a logo or name is visible (e.g. "Shell", "Buc-ee\'s", "H-E-B"), else null. ' +
+    'odometer = total vehicle miles from the odometer (whole number, NOT a trip meter, NOT the outside temperature or range). ' +
+    'trip = trip meter miles if separately shown, else null. Use null for anything you cannot read with confidence; never guess. ' +
+    (b.lastOdo ? 'For context, this car\'s previous odometer reading was ' + b.lastOdo + ' miles, so the new reading should be a bit higher. ' : '') +
+    (b.lastPrice ? 'Last fill-up price was about $' + b.lastPrice + '/gal. ' : '') +
+    'notes = a few words on anything unclear.' }];
+  if (b.pump) parts.push({ text: 'Photo 1: the fuel pump.' }, { inline_data: { mime_type: 'image/jpeg', data: b.pump } });
+  if (b.odo) parts.push({ text: (b.pump ? 'Photo 2' : 'Photo') + ': the instrument cluster / odometer.' }, { inline_data: { mime_type: 'image/jpeg', data: b.odo } });
+  var g = gemini_(parts);
+  return { ok: true, read: g.data, model: g.model, files: files };
+}
+/** Run once from the editor after adding GEMINI_KEY: checks the key works (look in the log). */
+function testGemini() { Logger.log(JSON.stringify(gemini_([{ text: 'Reply with JSON {"ok": true}' }]))); }
+
 // ---------- EPA lookup (fueleconomy.gov, public US government data) ----------
 // Finds the EPA city / highway / combined ratings for a year, make and model. Model names rarely match
 // fueleconomy.gov exactly ("Golf GTI" is listed as "GTI", "Pilot TrailSport" as "Pilot TrailSport AWD"),
@@ -209,6 +268,7 @@ function doPost(e) {
   if (body.action === 'checkpw') return json_({ ok: true });
   if (body.action === 'state') return json_(state_());
   if (body.action === 'getphoto') return json_(getPhoto_(String(body.car || '')));
+  if (body.action === 'readpump') { try { return json_(readPump_(body)); } catch (err) { return json_({ ok: false, error: String(err.message || err) }); } }
   if (body.action === 'epa') { try { return json_(epa_(body.year, body.make, body.model)); } catch (err) { return json_({ ok: false, error: 'epa: ' + String(err.message || err) }); } }
 
   var lock = LockService.getScriptLock();
