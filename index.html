@@ -186,6 +186,7 @@ h2{font-size:24px;margin:0 0 10px}
       <div class="grades" id="gradeSeg" role="radiogroup" aria-label="Fuel grade"></div>
       <div class="saveRow"><button type="button" class="key cam" id="camBtn" aria-label="Read pump and odometer photos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg></button><button class="save" id="saveBtn" disabled>Save fill-up</button></div>
       <input type="file" id="camIn" accept="image/*" capture="environment" hidden>
+      <input type="file" id="libIn" accept="image/*" multiple hidden>
       <details class="more"><summary class="key">Date (<span id="fillDate">today</span>) · city % · partial fill · note</summary>
       <div class="opts">
         <label class="sm mute">Date<input type="date" id="iDate"></label>
@@ -1224,6 +1225,8 @@ function grabPos(){if(!navigator.geolocation)return;earlyPos={p:null,t:Date.now(
 function stationForFill(x,head,undo){
   if(!navigator.geolocation)return;
   const ep=earlyPos;earlyPos=null;
+  if(ep?.none){toast(`${head}\nNo location in the photo · add the station`,$('#toast').classList.contains('on')?undo:null,['Add',()=>stationPicker(x,[],null)]);return}
+  if(ep?.photo)return gotPos(ep.p);
   const fresh=ep&&Date.now()-ep.t<20*60e3;
   if(fresh&&!ep.p){const t0=Date.now();const w=setInterval(()=>{if(ep.p){clearInterval(w);gotPos(ep.p)}else if(Date.now()-t0>20000){clearInterval(w);ask()}},300);return}  // still finding it: wait for that one
   if(fresh)return gotPos(ep.p);
@@ -1359,7 +1362,7 @@ function saveFill(){
   const gsel=fillGrade||grade(c);if(c.fuel!==gsel)c.fuel=gsel;
   const x={id:uid(),car:c.id,kind:'fuel',grade:gsel,station:'',stationAddr:'',brand:'',odo:o?o.full:null,date:$('#iDate').value||today(),miles:+m.toFixed(1),gal:+g.toFixed(3),price:+p.toFixed(3),city:+$('#iCity').value,partial:$('#iPartial').checked,missed:$('#iMissed').checked,note:$('#iNote').value.trim(),t:Date.now()};
   if(shot.read&&shot.car===c.id){if(shot.files.pump)x.pumpPhoto=shot.files.pump;if(shot.files.odo)x.odoPhoto=shot.files.odo;if(shot.read.brand){x.photoBrand=shot.read.brand;x.brand=shot.read.brand}}
-  shotReset();
+  shot=newShot();   // (not shotReset: a location read from the photo is still needed for the station lookup)
   // A car's first reading only sets its odometer: no trip miles yet (MPG starts with the next fill-up).
   const st0=stats(c);if((c.mode||'odo')==='odo'&&!st0.odo&&!st0.f?.length&&o){x.miles=0;c.odoAdj=o.full;c.odoSet=true}
   S.fuel.push(x);save();
@@ -1375,7 +1378,7 @@ function saveFill(){
 // The photos are kept in your Google Drive ("Maslin Garage Photos") and linked from the fill-up.
 const newShot=()=>({pump:null,odo:null,read:null,files:{},sent:{},bad:{},car:null});
 let shot=newShot(),shotWant=null;
-function shotReset(){shot=newShot()}
+function shotReset(){shot=newShot();if(earlyPos?.photo||earlyPos?.none)earlyPos=null}
 const ISSUE={glare:k=>`Glare on the ${k}. Block the light with your hand or step to one side, then retake.`,
   blurry:k=>`The ${k} photo is blurry. Hold still a second, then retake.`,
   dark:k=>k==='odometer'?'The odometer is too dark. Turn the car on so the dash lights up, then retake.':'The pump display is too dark. Retake it closer.',
@@ -1387,9 +1390,33 @@ function shrink(file,max=1600){return new Promise((ok,bad)=>{const u=URL.createO
   im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);
     cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);URL.revokeObjectURL(u);ok(cv.toDataURL('image/jpeg',.82))};
   im.onerror=()=>{URL.revokeObjectURL(u);bad(new Error('not an image'))};im.src=u})}
+// Reads the place and time a photo was taken from its EXIF data (JPEG). iPhones may leave the location out when a
+// photo is shared or picked, so either can be missing.
+async function photoMeta(file){try{
+  const b=new DataView(await file.slice(0,262144).arrayBuffer());if(b.getUint16(0)!==0xFFD8)return {};
+  let o=2;while(o+4<b.byteLength){const m=b.getUint16(o),len=b.getUint16(o+2);if(m===0xFFE1&&b.getUint32(o+4)===0x45786966){o+=10;break}if((m&0xFF00)!==0xFF00)return {};o+=2+len}
+  if(o+8>=b.byteLength)return {};const le=b.getUint16(o)===0x4949,u16=i=>b.getUint16(o+i,le),u32=i=>b.getUint32(o+i,le);
+  const ifd=at=>{const n=u16(at),t={};for(let i=0;i<n;i++){const e=at+2+i*12;t[u16(e)]={type:u16(e+2),count:u32(e+4),off:e+8}}return t};
+  const val=x=>x.type===5?[...Array(x.count)].map((_,i)=>{const q=u32(x.off)+i*8;return u32(q)/(u32(q+4)||1)}):x.type===2?(()=>{const q=x.count>4?u32(x.off):x.off;let r='';for(let i=0;i<x.count-1;i++)r+=String.fromCharCode(b.getUint8(o+q+i));return r})():x.type===3?u16(x.off):u32(x.off);
+  const t0=ifd(u32(4)),out={};
+  if(t0[0x8769]){const ex=ifd(val(t0[0x8769]));const d=ex[0x9003]&&val(ex[0x9003]);if(d&&/^\d{4}:\d\d:\d\d/.test(d))out.date=d.slice(0,10).replace(/:/g,'-')}
+  if(t0[0x8825]){const g=ifd(val(t0[0x8825]));if(g[2]&&g[4]){const dm=a=>a[0]+a[1]/60+a[2]/3600;let la=dm(val(g[2])),lo=dm(val(g[4]));
+    if(g[1]&&val(g[1])==='S')la=-la;if(g[3]&&val(g[3])==='W')lo=-lo;if(Math.abs(la)>0.01||Math.abs(lo)>0.01){out.lat=la;out.lon=lo}}}
+  return out}catch(e){return {}}}
+// Photos picked from the library (e.g. sent by someone else): their place and date are used, not this phone's.
+$('#libIn').addEventListener('change',async e=>{const fs=[...e.target.files||[]].slice(0,2);if(!fs.length)return;
+  const keys=fs.length===2?['pump','odo']:[shotWant||'pump'];let meta={};
+  for(let i=0;i<fs.length;i++){const m=await photoMeta(fs[i]);if(!meta.lat&&m.lat)meta={...meta,lat:m.lat,lon:m.lon};if(!meta.date&&m.date)meta.date=m.date;
+    try{shot[keys[i]]=await shrink(fs[i]);shot.sent[keys[i]]=false;delete shot.bad[keys[i]]}catch(err){}}
+  shot.lib=true;const notes=[];
+  if(meta.lat){earlyPos={p:{coords:{latitude:meta.lat,longitude:meta.lon}},t:Date.now(),photo:true};notes.push('Location from the photo ✓')}
+  else{earlyPos={none:true};notes.push('No location in this photo (the station can be added after saving).')}
+  if(meta.date&&meta.date!==($('#iDate').value||today())&&meta.date<=today()){$('#iDate').value=meta.date;$('#iDate').dispatchEvent(new Event('change'));notes.push(`Date set to ${fd(meta.date)}, when it was taken.`)}
+  shotSheet(notes.join('<br>'))});
 function shotSheet(msg){
   const tile=(k,label)=>`<button type="button" class="shot ${shot[k]?'':'empty'} ${shot.bad[k]?'bad':''}" data-shot="${k}">${shot[k]?`<img src="${shot[k]}" alt="">`:''}<span>${shot[k]?(shot.bad[k]?'Retake '+label.toLowerCase():label+' ✓ · retake'):'Tap for '+label.toLowerCase()}</span></button>`;
-  sheet(hd('Photos')+`<p class="sm mute" style="margin-top:0">The pump display (gallons, price, total) and the odometer. Either one works alone.</p><div class="shots">${tile('pump','Pump')}${tile('odo','Odometer')}</div><p class="sm" id="shotMsg">${msg||''}</p><div class="acts"><button type="button" class="btn pri" id="shotGo" ${shot.pump||shot.odo?'':'disabled'}>Read photos</button></div>`);
+  sheet(hd('Photos')+`<p class="sm mute" style="margin-top:0">The pump display (gallons, price, total) and the odometer. Either one works alone.</p><div class="shots">${tile('pump','Pump')}${tile('odo','Odometer')}</div><p class="sm" id="shotMsg">${msg||''}</p><div class="acts"><button type="button" class="btn" id="shotLib">Choose from library</button><button type="button" class="btn pri" id="shotGo" ${shot.pump||shot.odo?'':'disabled'}>Read photos</button></div>`);
+  $('#shotLib').addEventListener('click',()=>{if(!shotWant)shotWant='pump';$('#libIn').value='';$('#libIn').click()});
   $('#sheet').querySelectorAll('[data-shot]').forEach(b=>b.addEventListener('click',()=>{shotWant=b.dataset.shot;$('#camIn').value='';$('#camIn').click()}));
   $('#shotGo').addEventListener('click',shotRead);
 }
