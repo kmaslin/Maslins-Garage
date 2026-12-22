@@ -179,12 +179,19 @@ function gemini_(parts) {
   if (!key) throw new Error('no Gemini key: add GEMINI_KEY in Script properties');
   var models = [props.getProperty('GEMINI_MODEL')].concat(GEMINI_MODELS).filter(Boolean), last = '';
   for (var i = 0; i < models.length; i++) {
-    var t0 = Date.now();
-    var r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + models[i] + ':generateContent', {
-      method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': key }, muteHttpExceptions: true,
-      payload: JSON.stringify({ contents: [{ parts: parts }], generationConfig: { temperature: 0, responseMimeType: 'application/json' } })
-    });
-    var code = r.getResponseCode(), txt = r.getContentText();
+    // Reading a display needs little "thinking", and thinking is most of the wait: ask for the low setting.
+    // If a model doesn't accept that setting (400), ask the same model again without it.
+    var t0 = Date.now(), r, code, txt;
+    for (var low = 1; low >= 0; low--) {
+      var cfg = { temperature: 0, responseMimeType: 'application/json' };
+      if (low) cfg.thinkingConfig = { thinkingLevel: 'low' };
+      r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + models[i] + ':generateContent', {
+        method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': key }, muteHttpExceptions: true,
+        payload: JSON.stringify({ contents: [{ parts: parts }], generationConfig: cfg })
+      });
+      code = r.getResponseCode(); txt = r.getContentText();
+      if (!(low && code === 400 && /thinking/i.test(txt))) break;
+    }
     Logger.log(models[i] + ' → ' + code + ' in ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s');
     if (code === 200) {
       var j = JSON.parse(txt), c = j.candidates && j.candidates[0], out = '';
