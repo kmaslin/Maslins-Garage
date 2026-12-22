@@ -581,6 +581,33 @@ function estimateMissed(){
   }
   return {made,cleared};
 }
+
+// After a fill-up is edited, re-fit the estimates on each side of it so they sit evenly between the nearest real
+// readings (the edited fill-up counts as real). Keeps the number of estimates; recomputes their odometer, miles,
+// gallons (from the MPG of the real tanks on either side), price and date, and the trip of the fill-up after them.
+function reEstimateAround(c,x){
+  const f=fills(c),i=f.indexOf(x);if(i<0)return;
+  // a tank's MPG only counts when both its ends are real readings (it isn't an estimate and doesn't follow one)
+  const solid=k=>{const y=f[k],p=f[k-1];return y&&!y.est&&!y.partial&&y.mpg>0&&p&&!p.est&&y!==x&&p!==x};
+  const realMpg=(from,step)=>{for(let k=from;k>=0&&k<f.length;k+=step)if(solid(k))return f[k].mpg};
+  const fit=(L,run,R)=>{
+    if(!run.length||!L?.odo||!R?.odo||R.odo<=L.odo)return;
+    const seg=(R.odo-L.odo)/(run.length+1),li=f.indexOf(L),ri=f.indexOf(R);
+    const mm=[realMpg(li,-1),realMpg(ri,1)].filter(Boolean),mpg=mm.length?mm.reduce((a,b)=>a+b,0)/mm.length:null;
+    const price=+(((L.price||R.price)+(R.price||L.price))/2).toFixed(3),d0=pd(L.date),d1=pd(R.date);let prev=L;
+    run.forEach((e,j)=>{e.odo=Math.round(L.odo+seg*(j+1));e.miles=e.odo-prev.odo;if(mpg)e.gal=+(e.miles/mpg).toFixed(3);e.price=price;
+      e.date=isoD(new Date(d0.getTime()+(d1-d0)*(e.odo-L.odo)/(R.odo-L.odo)));prev=e});
+    R.miles=R.odo-prev.odo;R.estMi=1;
+  };
+  // estimates just before x (between the last real fill-up and x)
+  let a=i-1;const before=[];while(a>=0&&f[a].est){before.unshift(f[a]);a--}
+  fit(f[a],before,x);
+  // estimates just after x (between x and the next real fill-up)
+  let b=i+1;const after=[];while(b<f.length&&f[b].est){after.push(f[b]);b++}
+  if(after.length)fit(x,after,f[b]);
+  // x's own trip: estimated if it's measured from an estimate, real if from a real reading
+  const pv=f[i-1];if(pv&&x.odo&&pv.odo&&!x.missed&&!x.partial){if(!before.length)x.estMi=pv.est?1:0}
+}
 function prior(c,f){
   return c.fuelly||{count:0,miles:0,gal:0,spent:0};
 }
@@ -1413,7 +1440,7 @@ function editEntry(id){
       if(nx?.odo&&nx.odo>odo&&!nx.missed&&(!oldOdo||nx.miles===nx.odo-oldOdo)){nx.miles=nx.odo-odo;nx.estMi=0}}
     Object.assign(x,{odo:odo||x.odo||'',date:$('#eD').value,miles:num($('#eM').value)||0,gal:num($('#eG').value)||0,price:num($('#eP').value)||0,city:num($('#eC').value)??50,grade:$('#eGr').value,station:$('#eSt').value.trim(),brand:$('#eBr').value.trim()||$('#eSt').value.trim(),stationAddr:$('#eSa').value.trim(),areaCity:$('#eCi').value.trim(),areaState:($('#eSs').value.trim().match(/[A-Za-z]{2}/)||[''])[0].toUpperCase(),areaZip:($('#eSz').value.match(/\d{5}/)||[''])[0],note:$('#eN').value.trim(),partial:$('#eX').checked,missed:$('#eMs').checked,est:0});
     // An edited estimate is a real fill-up now: drop the automatic note too.
-    if(x.note==='Estimated: missed fill-up')x.note='';save();close();render();toast('Fill-up updated')});
+    if(x.note==='Estimated: missed fill-up')x.note='';reEstimateAround(car(),x);save();close();render();toast('Fill-up updated')});
   $('#eDel').addEventListener('click',()=>{const i=S.fuel.indexOf(x);S.fuel.splice(i,1);save();close();render();toast('Fill-up deleted',()=>{S.fuel.splice(i,0,x);save();render()})});
 }
 function noteSheet(x){
