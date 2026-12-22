@@ -767,8 +767,10 @@ function live(){
   else h.innerHTML=c.odoSet?`Last reading ${n0(st.odo)} mi`:`Odometer not set yet · tap <b>Set odometer</b>`;
   const partial=$('#iPartial').checked;
   const missed=$('#iMissed').checked,lastM=st.m?.[st.m.length-1]?.mpg;
+  const lp=!partial&&!missed&&!first&&looksPartial(c,m,g);
   if(first&&m>0)drawGauge(c,st,null,'FIRST FILL-UP',['MPG starts with the next fill']);
-  else if(m>0&&g>0&&!partial&&!missed){const mpg=m/g,d=st.avg?mpg-st.avg:null;
+  else if(lp)drawGauge(c,st,null,'LOOKS LIKE A PARTIAL FILL',[`${g.toFixed(1)} gal · usually about ${lp.gmed.toFixed(1)}`]);
+  else if(m>0&&g>0&&!partial&&!missed){const tk=tankSoFar(st),mpg=(m+tk.am)/(g+tk.ag),d=st.avg?mpg-st.avg:null;
     drawGauge(c,st,mpg,'THIS TANK',d!=null?[`mpg · `,[d>=0?'up':'dn',`${d>=0?'▲':'▼'} ${Math.abs(d).toFixed(1)}`],` vs ${st.avg.toFixed(1)} avg`]:['mpg'])}
   else if(partial)drawGauge(c,st,null,'PARTIAL FILL',['MPG comes with the next full tank'])
   else if(missed)drawGauge(c,st,null,'MISSED A FILL-UP',['No MPG for this tank'])
@@ -1329,6 +1331,17 @@ $('#iTotal').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault
 $('#iGal').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#iMiles').focus()}});
 $('#modeBtn').addEventListener('click',()=>{const c=car();c.mode=(c.mode||'odo')==='odo'?'trip':'odo';$('#iMiles').value='';save();render();padOpen?padOpen($('#iMiles')):$('#iMiles').focus()});
 // Typo check: compares a new fill-up with this car's recent history before saving.
+// A partial fill looks like this: far fewer gallons than the car usually takes, a normal-length trip, so the MPG
+// comes out much too high. (A missed fill-up is the other way round: normal gallons, a very long trip.)
+const tankSoFar=st=>{let am=0,ag=0;for(let i=st.f.length-1;i>=0&&st.f[i].partial&&!st.f[i].missed;i--){am+=st.f[i].miles;ag+=st.f[i].gal}return {am,ag}};
+function looksPartial(c,m,g){
+  const st=stats(c),full=st.f.filter(x=>!x.missed&&!x.partial&&!x.est&&x.miles>0).slice(-30);
+  if(full.length<5||!st.avg||!(m>0&&g>0))return null;
+  const srt=a=>[...a].sort((x,y)=>x-y),gs=srt(full.map(x=>x.gal)),gmed=gs[Math.floor(gs.length/2)],tr=srt(full.map(x=>x.miles)),tp90=tr[Math.floor(tr.length*.9)];
+  // Partial fills just before this one belong to the same tank: count them in.
+  const {am,ag}=tankSoFar(st),M=m+am,G=g+ag;
+  return M/G>st.avg*1.3&&G<gmed*.75&&M<=tp90*1.15?{gmed,avg:st.avg}:null;
+}
 function fillIssues(c,m,g,p,short){
   const st=stats(c),full=st.f.filter(x=>!x.missed&&!x.partial&&x.miles>0).slice(-30);
   if(full.length<5)return {list:[]};
@@ -1344,17 +1357,19 @@ function fillIssues(c,m,g,p,short){
 }
 $('#fillForm').addEventListener('submit',e=>{
   e.preventDefault();const {m,g,p,odo}=calc();if(!(m>0&&g>0&&p>0))return;
+  if(!$('#iPartial').checked&&!$('#iMissed').checked&&looksPartial(car(),m,g)){$('#iPartial').checked=true;autoPartial=true}
   const st1=stats(car()),firstRead=(car().mode||'odo')==='odo'&&!st1.odo&&!st1.f?.length;
   const iss=e.submitter?.dataset.ok||firstRead?{list:[]}:fillIssues(car(),m,g,p,odo?.short);
   if(iss.list.length){
     sheet(hd('Double-check this fill-up')+`<ul style="padding-left:18px;margin:0">${iss.list.map(t=>`<li style="margin:6px 0">${esc(t)}</li>`).join('')}</ul><div class="acts" style="flex-wrap:wrap"><button type="button" class="btn" id="ckFix">Fix it</button>${iss.trip?'<button type="button" class="btn" id="ckMiss">Missed a fill-up</button>':''}<button type="button" class="btn pri" id="ckOk">Save anyway</button></div>${iss.trip?'<p class="sm mute">“Missed a fill-up” saves it without counting MPG for this tank.</p>':''}`);
-    $('#ckFix').addEventListener('click',close);
+    $('#ckFix').addEventListener('click',()=>{close();if(autoPartial){$('#iPartial').checked=false;autoPartial=false;live()}});
     $('#ckMiss')?.addEventListener('click',()=>{close();$('#iMissed').checked=true;saveFill()});
     $('#ckOk').addEventListener('click',()=>{close();saveFill()});
     return;
   }
   saveFill();
 });
+let autoPartial=false;
 function saveFill(){
   const {m,g,p}=calc();if(!(m>0&&g>0&&p>0))return;
   const c=car();
@@ -1369,7 +1384,7 @@ function saveFill(){
   ['#iMiles','#iGal','#iTotal','#iPrice','#iNote'].forEach(s=>{$(s).value=''});edits=[];for(const k in PW)$(PW[k]).classList.remove('auto');delete $('#iCity').dataset.touched;$('#iPartial').checked=$('#iMissed').checked=false;$('#iDate').value=today();
   document.activeElement?.blur();render();
   const mp=fills(c).find(f=>f.id===x.id)?.mpg;
-  const head=`Saved · ${mp!=null?mp.toFixed(1)+' mpg':x.partial?'partial fill':'first fill-up · odometer set'} · ${money(x.gal*x.price)}`,undo=()=>{S.fuel=S.fuel.filter(f=>f.id!==x.id);save();render()};
+  const head=`Saved · ${mp!=null?mp.toFixed(1)+' mpg':x.partial?(autoPartial?'partial fill (fewer gallons than usual · change in the Log)':'partial fill'):'first fill-up · odometer set'} · ${money(x.gal*x.price)}`;autoPartial=false;const undo=()=>{S.fuel=S.fuel.filter(f=>f.id!==x.id);save();render()};
   toast(head,undo);stationForFill(x,head,undo);
 }
 
