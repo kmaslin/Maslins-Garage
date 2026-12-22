@@ -1426,6 +1426,12 @@ function applyRead(d,c,st){
   for(const k of ['t','g','p'])if(pick[k]){put(k,pick[k]);edits.push(k)}
   if(edits.length>2)edits=edits.slice(-2);
   if(edits.length)pump(edits[edits.length-1]);
+  // US pump prices end in 9 (tenths of a cent: $3.159). With total and gallons, find the …9 price that gives that
+  // total; if none does, a digit was probably misread, so say so.
+  let nine='';
+  if(g&&t){const base=Math.floor(t/g*100)/100,hit=[base-.001,base+.009,base+.019].find(c=>c>=1&&Math.abs(g*c-t)<=.011);
+    if(hit){$('#iPrice').value=hit.toFixed(3);p=hit}else{p=t/g;nine=`\n$${(t/g).toFixed(3)}/gal doesn’t end in 9 · check total and gallons`}}
+  else if(p&&Math.round(p*1000)%10!==9)nine=`\n$${p.toFixed(3)}/gal doesn’t end in 9 · check it`;
   // Odometer: the full reading (no last-3-digit guessing). In trip mode, use the trip meter or the difference.
   // Only the odometer is used, never a trip meter. In trip mode the trip is the odometer minus the last reading.
   const odo=okOdo(n(d.odometer),st),mode=c.mode||'odo';let mi=null;
@@ -1439,7 +1445,7 @@ function applyRead(d,c,st){
   for(const k of got){const w=k==='m'?$('#iMiles').closest('.win'):$(PW[k]);w.classList.remove('ai');void w.offsetWidth;w.classList.add('ai')}
   const miss=[!got.some(k=>k!=='m')&&'pump numbers',!got.includes('m')&&'odometer'].filter(Boolean);
   const off=g&&p&&t&&Math.abs(g*p-t)>.05?`\nPump total $${t.toFixed(2)} doesn’t match gallons × price · check them`:'';
-  toast(got.length?`Read from ${shot.pump&&shot.odo?'photos':'the photo'}${d.brand?' · '+d.brand:''} · check, then Save`+off:'Couldn’t read anything in the photos · type the numbers');
+  toast(got.length?`Read from ${shot.pump&&shot.odo?'photos':'the photo'}${d.brand?' · '+d.brand:''} · check, then Save`+(off||nine):'Couldn’t read anything in the photos · type the numbers');
 }
 
 // ---- Toast / tooltip ----
