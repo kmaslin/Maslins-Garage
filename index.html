@@ -176,6 +176,7 @@ h2{font-size:24px;margin:0 0 10px}
           <text class="gsub" id="liveSub" x="125" y="147" text-anchor="middle"></text>
         </svg>
         <p class="hint" id="odoHint"></p>
+        <p class="hint" id="stHint" hidden></p>
       </div>
       <div class="pgrid">
         <label class="win key" id="wT"><span class="kl">Total<span class="tag">calculated</span></span><span class="kv"><em>$</em><input id="iTotal" inputmode="decimal" enterkeyhint="next" placeholder="0.00"></span></label>
@@ -1222,8 +1223,20 @@ const areaTxt=x=>[x.areaCity,[x.areaState,x.areaZip].filter(Boolean).join(' ')].
 // Location is taken when you tap the camera (you're standing at the pump), or at Save for a typed fill-up.
 // A camera-time position up to 20 minutes old is used for the save, so walking away first doesn't matter.
 let earlyPos=null;
+// The station is looked up as soon as there's a position (camera tap or a photo's location) and shown on the fill-up
+// screen before saving; Save reuses the same answer.
+const placeCache=new Map();
+function placeForC(lat,lon,skip){const k=lat.toFixed(4)+','+lon.toFixed(4),h=placeCache.get(k);if(h&&Date.now()-h.t<30*60e3)return h.pr;
+  const pr=placeFor(lat,lon,skip);placeCache.set(k,{pr,t:Date.now()});pr.catch(()=>placeCache.delete(k));return pr}
+let stSeq=0;
+function stHint(html){const el=$('#stHint');if(!el)return;el.hidden=!html;el.innerHTML=html||''}
+async function previewStation(lat,lon){const my=++stSeq;stHint('📍 Finding the station…');
+  try{const pl=await placeForC(lat,lon,null);if(my!==stSeq)return;const a=pl.area,where=a?[a.city,a.state].filter(Boolean).join(', '):'';
+    if(pl.pick){const br=learnedBrand(pl.pick.name,pl.pick.addr||'',null)||pl.pick.brand;stHint(`📍 <b>${esc(stLabel(pl.pick.name,br))}</b>${pl.pick.addr?' · '+esc(pl.pick.addr):where?' · '+esc(where):''}`)}
+    else stHint(`📍 ${pl.unnamed?'Station has no name on the map':'No station found'}${where?' · near '+esc(where):''} · you can add it after saving`)}
+  catch(e){if(my===stSeq)stHint(`📍 Station lookup busy · will try again after saving`)}}
 function grabPos(){if(!navigator.geolocation)return;earlyPos={p:null,t:Date.now()};const mine=earlyPos;
-  navigator.geolocation.getCurrentPosition(p=>{mine.p=p},()=>{if(earlyPos===mine)earlyPos=null},{enableHighAccuracy:true,timeout:20000,maximumAge:60000})}
+  navigator.geolocation.getCurrentPosition(p=>{mine.p=p;if(earlyPos===mine)previewStation(p.coords.latitude,p.coords.longitude)},()=>{if(earlyPos===mine)earlyPos=null},{enableHighAccuracy:true,timeout:20000,maximumAge:60000})}
 function stationForFill(x,head,undo){
   if(!navigator.geolocation)return;
   const ep=earlyPos;earlyPos=null;
@@ -1237,7 +1250,7 @@ function stationForFill(x,head,undo){
   async function gotPos(p){
     const lat=p.coords.latitude,lon=p.coords.longitude;
     if(S.fuel.includes(x)){x.lat=+lat.toFixed(5);x.lon=+lon.toFixed(5);save()}
-    let pl;try{pl=await placeFor(lat,lon,x)}catch(e){
+    let pl;try{pl=await placeForC(lat,lon,x)}catch(e){
       // Servers busy or offline: keep the position on this phone and retry; save the area now if we got it.
       const q=ls.get(GEOQ)||{};q[x.id]={lat,lon};ls.set(GEOQ,q);
       if(e.area&&S.fuel.includes(x)&&!x.areaCity){applyArea(x,e.area);save();render()}
@@ -1377,6 +1390,7 @@ function saveFill(){
   const gsel=fillGrade||grade(c);if(c.fuel!==gsel)c.fuel=gsel;
   const x={id:uid(),car:c.id,kind:'fuel',grade:gsel,station:'',stationAddr:'',brand:'',odo:o?o.full:null,date:$('#iDate').value||today(),miles:+m.toFixed(1),gal:+g.toFixed(3),price:+p.toFixed(3),city:+$('#iCity').value,partial:$('#iPartial').checked,missed:$('#iMissed').checked,note:$('#iNote').value.trim(),t:Date.now()};
   if(shot.read&&shot.car===c.id){if(shot.files.pump)x.pumpPhoto=shot.files.pump;if(shot.files.odo)x.odoPhoto=shot.files.odo;if(shot.read.brand){x.photoBrand=shot.read.brand;x.brand=shot.read.brand}}
+  stSeq++;stHint('');
   shot=newShot();   // (not shotReset: a location read from the photo is still needed for the station lookup)
   // A car's first reading only sets its odometer: no trip miles yet (MPG starts with the next fill-up).
   const st0=stats(c);if((c.mode||'odo')==='odo'&&!st0.odo&&!st0.f?.length&&o){x.miles=0;c.odoAdj=o.full;c.odoSet=true}
@@ -1393,7 +1407,7 @@ function saveFill(){
 // The photos are kept in your Google Drive ("Maslin Garage Photos") and linked from the fill-up.
 const newShot=()=>({pump:null,odo:null,read:null,files:{},sent:{},bad:{},car:null});
 let shot=newShot(),shotWant=null;
-function shotReset(){shot=newShot();if(earlyPos?.photo||earlyPos?.none)earlyPos=null}
+function shotReset(){shot=newShot();stSeq++;stHint('');if(earlyPos?.photo||earlyPos?.none)earlyPos=null}
 const ISSUE={glare:k=>`Glare on the ${k}. Block the light with your hand or step to one side, then retake.`,
   blurry:k=>`The ${k} photo is blurry. Hold still a second, then retake.`,
   dark:k=>k==='odometer'?'The odometer is too dark. Turn the car on so the dash lights up, then retake.':'The pump display is too dark. Retake it closer.',
@@ -1424,8 +1438,8 @@ $('#libIn').addEventListener('change',async e=>{const fs=[...e.target.files||[]]
   for(let i=0;i<fs.length;i++){const m=await photoMeta(fs[i]);if(!meta.lat&&m.lat)meta={...meta,lat:m.lat,lon:m.lon};if(!meta.date&&m.date)meta.date=m.date;
     try{shot[keys[i]]=await shrink(fs[i]);shot.sent[keys[i]]=false;delete shot.bad[keys[i]]}catch(err){}}
   shot.lib=true;const notes=[];
-  if(meta.lat){earlyPos={p:{coords:{latitude:meta.lat,longitude:meta.lon}},t:Date.now(),photo:true};notes.push('Location from the photo ✓')}
-  else{earlyPos={none:true};notes.push('No location in this photo (the station can be added after saving).')}
+  if(meta.lat){earlyPos={p:{coords:{latitude:meta.lat,longitude:meta.lon}},t:Date.now(),photo:true};notes.push('Location from the photo ✓');previewStation(meta.lat,meta.lon)}
+  else{earlyPos={none:true};stSeq++;stHint('📍 No location in the photo · you can add the station after saving');notes.push('No location in this photo (the station can be added after saving).')}
   if(meta.date&&meta.date!==($('#iDate').value||today())&&meta.date<=today()){$('#iDate').value=meta.date;$('#iDate').dispatchEvent(new Event('change'));notes.push(`Date set to ${fd(meta.date)}, when it was taken.`)}
   shotSheet(notes.join('<br>'))});
 function shotSheet(msg){
