@@ -1,8 +1,8 @@
 // ============================================================
-// MASLIN GARAGE BACKEND · v5.5 · 2026-12-22 10:58 CT
-// (Flash-Lite first, version shown in the app's Settings)
+// MASLIN GARAGE BACKEND · v5.6 · 2026-12-22 11:05 CT
+// (odometer only: never the trip meter)
 // ============================================================
-var SCRIPT_VERSION = 'v5.5 · 2026-12-22 10:58';
+var SCRIPT_VERSION = 'v5.6 · 2026-12-22 11:05';
 
 /**
  * Maslin Garage — backend for the "Maslin Garage Backend" Google Sheet.
@@ -220,14 +220,15 @@ function readPump_(b) {
   var parts = [{ text:
     'You read gas-station fuel pump displays and car odometers for a fuel log. Reply with JSON only, exactly these keys:\n' +
     '{"gallons": number|null, "price": number|null, "total": number|null, "grade": string|null, "brand": string|null, ' +
-    '"odometer": number|null, "trip": number|null, "swapped": boolean, "pump_issue": string|null, "odo_issue": string|null, "notes": string}\n' +
+    '"odometer": number|null, "swapped": boolean, "pump_issue": string|null, "odo_issue": string|null, "notes": string}\n' +
     'The photos are labelled pump / odometer, but the person may have taken them the other way round: read each photo for what it actually shows, and set swapped=true if the "pump" photo is really the odometer (or the other way round). ' +
     'pump_issue is about whichever photo actually shows the pump, odo_issue about whichever shows the odometer: null when it was read fine or no such photo was sent; otherwise ONE of "glare", "blurry", "dark", "cut_off", "wrong_subject", "display_off" describing why numbers could not be read from it. ' +
     'gallons = volume dispensed (3 decimals if shown). price = price per gallon in dollars (e.g. 2.799; a trailing 9/10 means .9 of a cent: 2.79 9/10 -> 2.799). ' +
     'total = sale amount in dollars. grade = the selected/lit fuel grade or its octane (e.g. "87", "Premium 93", "Diesel"). ' +
     'brand = the gas station brand if a logo or name is visible (e.g. "Shell", "Buc-ee\'s", "H-E-B"), else null. ' +
-    'odometer = total vehicle miles from the odometer (whole number, NOT a trip meter, NOT the outside temperature or range). ' +
-    'trip = trip meter miles if separately shown, else null. Use null for anything you cannot read with confidence; never guess. ' +
+    'odometer = the car\'s TOTAL lifetime miles, usually labelled ODO: a whole number, normally 5 or 6 digits. ' +
+    'Never report a trip meter (TRIP, TRIP A/B, often with a decimal), miles to empty/range, outside temperature, speed or fuel economy as the odometer. ' +
+    'If the only mileage shown is a trip meter, set odometer to null and odo_issue to "wrong_subject". Use null for anything you cannot read with confidence; never guess. ' +
     (b.lastOdo ? 'For context, this car\'s previous odometer reading was ' + b.lastOdo + ' miles, so the new reading should be a bit higher. ' : '') +
     (b.lastPrice ? 'Last fill-up price was about $' + b.lastPrice + '/gal. ' : '') +
     'notes = a few words on anything unclear.' }];

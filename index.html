@@ -1367,7 +1367,8 @@ const ISSUE={glare:k=>`Glare on the ${k}. Block the light with your hand or step
   dark:k=>k==='odometer'?'The odometer is too dark. Turn the car on so the dash lights up, then retake.':'The pump display is too dark. Retake it closer.',
   display_off:k=>k==='odometer'?'The dash is off. Turn the car on (no need to start it), then retake.':'The pump display looks blank. Retake before it times out.',
   cut_off:k=>`Part of the ${k} numbers is cut off. Step back a little and retake.`,
-  wrong_subject:k=>`That doesn’t look like the ${k}. Retake it.`};
+  wrong_subject:k=>k==='odometer'?'Couldn’t find the odometer. Switch the display to ODO (not TRIP), then retake.':`That doesn’t look like the ${k}. Retake it.`,
+  not_odo:k=>`That reading doesn’t fit this car’s odometer (it may be a trip meter). Switch the display to ODO, then retake.`};
 function shrink(file,max=1600){return new Promise((ok,bad)=>{const u=URL.createObjectURL(file),im=new Image();
   im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);
     cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);URL.revokeObjectURL(u);ok(cv.toDataURL('image/jpeg',.82))};
@@ -1399,13 +1400,16 @@ async function shotRead(){
   for(const k of send)shot.sent[k]=true;
   const prev=shot.read||{};shot.read={...prev};for(const k in d)if(d[k]!=null&&d[k]!=='')shot.read[k]=d[k];
   for(const k in r.files||{})if(r.files[k])shot.files[k]=r.files[k];
-  const R=shot.read,has=v=>+v>0,gotPump=['gallons','price','total'].filter(k=>has(R[k])).length>=2,gotOdo=has(R.odometer)||has(R.trip);
+  const R=shot.read,has=v=>+v>0,gotPump=['gallons','price','total'].filter(k=>has(R[k])).length>=2,badOdo=has(R.odometer)&&!okOdo(+R.odometer,st),gotOdo=has(R.odometer)&&!badOdo;
+  if(badOdo){d.odo_issue='not_odo';shot.sent.odo=false}
   shot.bad={};const tips=[];
   if(shot.pump&&!gotPump){shot.bad.pump=1;tips.push((ISSUE[d.pump_issue]||(k=>`Couldn’t read the ${k}. Try a straighter, closer shot.`))('pump'))}
   if(shot.odo&&!gotOdo){shot.bad.odo=1;tips.push((ISSUE[d.odo_issue]||(k=>`Couldn’t read the ${k}. Try a straighter, closer shot.`))('odometer'))}
   applyRead(R,c,st);
   if(tips.length)shotSheet(tips.map(esc).join('<br>')+'<br><span class="mute">Anything already read is filled in. Retake, or close this and type it.</span>');else close();
 }
+// A reading that's below the last one, or thousands of miles past it, isn't this car's odometer (a trip meter, range…).
+const okOdo=(v,st)=>!v?null:!st.odo||(v>st.odo&&v-st.odo<3000)?v:null;
 function applyRead(d,c,st){
   const n=v=>{const x=+String(v??'').replace(/[^0-9.]/g,'');return x>0?x:null};
   const g=n(d.gallons),p=n(d.price),t=n(d.total),got=[];
@@ -1417,9 +1421,10 @@ function applyRead(d,c,st){
   if(edits.length>2)edits=edits.slice(-2);
   if(edits.length)pump(edits[edits.length-1]);
   // Odometer: the full reading (no last-3-digit guessing). In trip mode, use the trip meter or the difference.
-  const odo=n(d.odometer),trip=n(d.trip),mode=c.mode||'odo';let mi=null;
+  // Only the odometer is used, never a trip meter. In trip mode the trip is the odometer minus the last reading.
+  const odo=okOdo(n(d.odometer),st),mode=c.mode||'odo';let mi=null;
   if(mode==='odo'&&odo)mi=String(Math.round(odo));
-  else if(mode==='trip')mi=trip?String(trip):odo&&st.odo&&odo>st.odo?String(Math.round((odo-st.odo)*10)/10):null;
+  else if(mode==='trip'&&odo&&st.odo)mi=String(Math.round((odo-st.odo)*10)/10);
   if(mi){$('#iMiles').value=mi;odoPre();got.push('m')}
   const gr=String(d.grade||'').toLowerCase(),oct=+(gr.match(/\d{2}/)||[0])[0];
   const gk=/diesel/.test(gr)?'diesel':oct>=91||/prem|super|ultra|plus 9[13]/.test(gr)?'premium':oct===89||oct===88||oct===90||/mid|plus/.test(gr)?'midgrade':oct===87||oct===86||oct===85||/reg|unlead/.test(gr)?'regular':null;
