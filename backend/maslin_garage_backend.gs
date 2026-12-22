@@ -164,7 +164,9 @@ function getPhoto_(car) {
 }
 
 // ---------- pump & odometer photos (saved to Drive, read by Gemini) ----------
-var GEMINI_MODELS = ['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-3.1-flash-lite'];
+// Flash-Lite first: in testing (Dec 2026) it answered in 1–5 s while the full Flash models took 100+ s or were
+// turned away as "high demand". The full model is the last resort. Set GEMINI_MODEL to put one first.
+var GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.6-flash'];
 var THINK = { 'gemini-3.6-flash': 'minimal', 'gemini-3-flash-preview': 'minimal' };   // lowest setting each model allows; others 'low'
 function photoFolder_() {
   var it = DriveApp.getFoldersByName(PHOTO_FOLDER);
