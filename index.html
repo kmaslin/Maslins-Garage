@@ -1235,6 +1235,11 @@ async function previewStation(lat,lon){const my=++stSeq;stHint('📍 Finding the
     if(pl.pick){const br=learnedBrand(pl.pick.name,pl.pick.addr||'',null)||pl.pick.brand;stHint(`📍 <b>${esc(stLabel(pl.pick.name,br))}</b>${pl.pick.addr?' · '+esc(pl.pick.addr):where?' · '+esc(where):''}`)}
     else stHint(`📍 ${pl.unnamed?'Station has no name on the map':'No station found'}${where?' · near '+esc(where):''} · you can add it after saving`)}
   catch(e){if(my===stSeq)stHint(`📍 Station lookup busy · will try again after saving`)}}
+// Start finding the location as soon as a new fill-up is begun (first tap on a box or a grade), so it's ready, and
+// the station is showing, long before Save. A photo's own location (picked from the library) is never replaced.
+function startGeo(){if(earlyPos?.photo||earlyPos?.none)return;if(earlyPos&&Date.now()-earlyPos.t<10*60e3)return;grabPos()}
+document.addEventListener('pointerdown',e=>{if(e.target.closest?.('#fillForm .win,#gradeSeg'))startGeo()},true);
+['#iTotal','#iGal','#iPrice','#iMiles'].forEach(q=>$(q).addEventListener('input',startGeo));
 function grabPos(){if(!navigator.geolocation)return;earlyPos={p:null,t:Date.now()};const mine=earlyPos;
   navigator.geolocation.getCurrentPosition(p=>{mine.p=p;if(earlyPos===mine)previewStation(p.coords.latitude,p.coords.longitude)},()=>{if(earlyPos===mine)earlyPos=null},{enableHighAccuracy:true,timeout:20000,maximumAge:60000})}
 function stationForFill(x,head,undo){
@@ -1449,7 +1454,7 @@ function shotSheet(msg){
   $('#sheet').querySelectorAll('[data-shot]').forEach(b=>b.addEventListener('click',()=>{shotWant=b.dataset.shot;$('#camIn').value='';$('#camIn').click()}));
   $('#shotGo').addEventListener('click',shotRead);
 }
-$('#camBtn').addEventListener('click',()=>{const c=car();if(!c)return;grabPos();if(shot.car&&shot.car!==c.id)shotReset();shot.car=c.id;
+$('#camBtn').addEventListener('click',()=>{const c=car();if(!c)return;if(earlyPos?.photo||earlyPos?.none)earlyPos=null;startGeo();if(shot.car&&shot.car!==c.id)shotReset();shot.car=c.id;
   if(!shot.pump&&!shot.odo){shotWant='pump';$('#camIn').value='';$('#camIn').click();shotSheet()}else shotSheet()});
 $('#camIn').addEventListener('change',async e=>{const f=e.target.files?.[0];if(!f||!shotWant)return;
   try{shot[shotWant]=await shrink(f);shot.sent[shotWant]=false;delete shot.bad[shotWant]}catch(err){return shotSheet('That file isn’t a photo.')}
