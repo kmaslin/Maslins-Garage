@@ -1403,15 +1403,17 @@ function editEntry(id){
   <label>Note<input id="eN" value="${esc(x.note)}"></label>
   <label class="chk"><input type="checkbox" id="eX" ${x.partial?'checked':''}>Partial fill</label>
   <label class="chk"><input type="checkbox" id="eMs" ${x.missed?'checked':''}>Missed the fill-up before this</label>
-  ${x.est?'<label class="chk"><input type="checkbox" id="eEs" checked>Estimated (not a real receipt)</label>':''}
+  ${x.est?'<p class="sm mute" style="margin:8px 0 0">This is an estimated fill-up. Saving your changes makes it a regular fill-up.</p>':''}
   <div class="acts efoot"><button type="button" class="btn del" id="eDel">Delete</button><button type="submit" class="btn pri">Save</button></div></form>`);
   $('#eF').addEventListener('submit',e=>{e.preventDefault();document.activeElement?.blur();
     // A changed odometer reading moves trip miles too: this fill-up's (from the one before) and the next one's.
     const odo=num($('#eO').value)||null,oldOdo=x.odo||null,tripTyped=num($('#eM').value)!==x.miles;
     if(odo&&odo!==oldOdo){const list=fills(car()),i=list.indexOf(x),pv=list[i-1],nx=list[i+1];
       if(!tripTyped&&pv?.odo&&odo>pv.odo&&!x.missed)$('#eM').value=odo-pv.odo;
-      if(nx?.odo&&nx.odo>odo&&!nx.missed&&(!oldOdo||nx.miles===nx.odo-oldOdo))nx.miles=nx.odo-odo}
-    Object.assign(x,{odo:odo||x.odo||'',date:$('#eD').value,miles:num($('#eM').value)||0,gal:num($('#eG').value)||0,price:num($('#eP').value)||0,city:num($('#eC').value)??50,grade:$('#eGr').value,station:$('#eSt').value.trim(),brand:$('#eBr').value.trim()||$('#eSt').value.trim(),stationAddr:$('#eSa').value.trim(),areaCity:$('#eCi').value.trim(),areaState:($('#eSs').value.trim().match(/[A-Za-z]{2}/)||[''])[0].toUpperCase(),areaZip:($('#eSz').value.match(/\d{5}/)||[''])[0],note:$('#eN').value.trim(),partial:$('#eX').checked,missed:$('#eMs').checked,...($('#eEs')?{est:$('#eEs').checked?1:0}:{})});save();close();render();toast('Fill-up updated')});
+      if(nx?.odo&&nx.odo>odo&&!nx.missed&&(!oldOdo||nx.miles===nx.odo-oldOdo)){nx.miles=nx.odo-odo;nx.estMi=0}}
+    Object.assign(x,{odo:odo||x.odo||'',date:$('#eD').value,miles:num($('#eM').value)||0,gal:num($('#eG').value)||0,price:num($('#eP').value)||0,city:num($('#eC').value)??50,grade:$('#eGr').value,station:$('#eSt').value.trim(),brand:$('#eBr').value.trim()||$('#eSt').value.trim(),stationAddr:$('#eSa').value.trim(),areaCity:$('#eCi').value.trim(),areaState:($('#eSs').value.trim().match(/[A-Za-z]{2}/)||[''])[0].toUpperCase(),areaZip:($('#eSz').value.match(/\d{5}/)||[''])[0],note:$('#eN').value.trim(),partial:$('#eX').checked,missed:$('#eMs').checked,est:0});
+    // An edited estimate is a real fill-up now: drop the automatic note too.
+    if(x.note==='Estimated: missed fill-up')x.note='';save();close();render();toast('Fill-up updated')});
   $('#eDel').addEventListener('click',()=>{const i=S.fuel.indexOf(x);S.fuel.splice(i,1);save();close();render();toast('Fill-up deleted',()=>{S.fuel.splice(i,0,x);save();render()})});
 }
 function noteSheet(x){
