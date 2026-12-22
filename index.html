@@ -144,6 +144,12 @@ h2{font-size:24px;margin:0 0 10px}
 .more{flex:none}.more summary{list-style:none;display:flex;align-items:center;justify-content:center;min-height:42px;padding:0 12px;font-size:14px;color:var(--mute);cursor:pointer;text-align:center}
 .more summary::-webkit-details-marker{display:none}
 .more[open] summary{margin-bottom:6px}
+.pics{display:flex;gap:8px;margin:2px 0 10px}.pic{width:84px;height:84px;border-radius:12px;border:1px solid var(--line);background:var(--k2,#0002) center/cover no-repeat;padding:0;position:relative;color:var(--mute);font-size:11px;display:grid;place-items:end center;overflow:hidden}
+.pic span{background:#000a;color:#fff;width:100%;padding:2px 0;font-size:11px}
+#pv{position:fixed;inset:0;z-index:60;background:#000;display:none;flex-direction:column}#pv.on{display:flex}
+#pv .pvimg{flex:1;min-height:0;display:grid;place-items:center;padding:calc(10px + env(safe-area-inset-top)) 8px 8px}#pv img{max-width:100%;max-height:100%;object-fit:contain}
+#pv .pvbar{display:flex;gap:10px;padding:10px 14px calc(12px + env(safe-area-inset-bottom));align-items:center}#pv .pvbar .btn{flex:1}#pv .pvcap{color:#ccc;font-size:13px;text-align:center;padding:0 10px}
+.phrow{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.phrow:first-child{border-top:0}.phrow .pics{margin:0}
 .saveRow{display:flex;gap:8px;flex:none}.saveRow .save{flex:1;width:auto}
 .cam{flex:none;width:clamp(52px,7.4dvh,62px);height:clamp(52px,7.4dvh,62px);margin:0 0 5px;border-radius:16px;display:grid;place-items:center;color:var(--ink,inherit)}
 .cam svg{width:26px;height:26px}.cam:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ledge)}
@@ -155,6 +161,7 @@ h2{font-size:24px;margin:0 0 10px}
 @media (max-height:720px){.cam{width:46px;height:46px}}
 @media (max-height:720px){.pump{gap:6px}.gauge{min-height:150px;padding:8px 12px 4px}.gauge svg{min-height:96px;margin-top:-4px}.gtop b{font-size:15px}.gtop span{font-size:12.5px}.hint{font-size:12.5px}.win{height:56px;padding:5px 10px 3px}.win .kl{font-size:12.5px}.win input{font-size:28px}.win em{font-size:24px}.pgrid{gap:10px 8px}.grades button{height:36px;font-size:14px}.save{height:46px;font-size:18px}.more summary{min-height:34px;font-size:13px}}
 </style>
+<div id="pv" role="dialog" aria-label="Photo"><div class="pvimg"><img id="pvImg" alt=""></div><p class="pvcap" id="pvCap"></p><div class="pvbar"><button type="button" class="btn" id="pvSave">Save to Photos</button><button type="button" class="btn pri" id="pvClose">Close</button></div></div>
 <main>
 <section class="view on" id="v-fill">
   <div class="wrap" id="fillWrap">
@@ -290,6 +297,7 @@ td.note{text-align:left;color:var(--mute);font-size:13px}
     <input id="q" type="search" placeholder="Search date, note, price…" aria-label="Search log">
     <button class="btn" id="addNote">+ Note / expense</button>
     <button class="btn" id="ioBtn">Import / export</button>
+    <button class="btn" id="phBtn">Photos</button>
   </div>
   <div class="card scroll" style="padding:4px 8px;overflow-x:auto"><table><thead><tr><th>Date</th><th>Miles</th><th>Gal</th><th>MPG</th><th>$/gal</th><th>Total</th></tr></thead><tbody id="logBody"></tbody></table></div>
   <button class="btn more2" id="logMore">Show more</button>
@@ -1461,6 +1469,34 @@ function applyRead(d,c,st){
   toast(got.length?`Read from ${shot.pump&&shot.odo?'photos':'the photo'}${d.brand?' · '+d.brand:''} · check, then Save`+(off||nine):'Couldn’t read anything in the photos · type the numbers');
 }
 
+// ---- Fill-up photos: shown through the script (family password), so anyone in the family can see them ----
+const picCache=new Map();
+async function getPic(id,thumb){const k=id+(thumb?':t':'');if(picCache.has(k))return picCache.get(k);
+  const pr=api({action:'getpic',pw:ls.get(PWKEY)||'',id,thumb:thumb?1:0},40000).then(r=>{if(!r||!r.ok)throw new Error(r?.error||'no photo');return `data:${r.mime||'image/jpeg'};base64,${r.data}`});
+  picCache.set(k,pr);pr.catch(()=>picCache.delete(k));return pr}
+function picTiles(x){const t=[['pump',x.pumpPhoto,'Pump'],['odo',x.odoPhoto,'Odometer']].filter(a=>a[1]);
+  return t.length?`<div class="pics">${t.map(([k,id,l])=>`<button type="button" class="pic" data-pic="${esc(id)}" data-cap="${esc(fd(x.date)+' · '+l)}"><span>${l}</span></button>`).join('')}</div>`:''}
+// Previews load when they scroll into view; tapping one opens it full size.
+let picObs=null;
+function loadPics(root){picObs?.disconnect();
+  picObs=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){const b=e.target;picObs.unobserve(b);
+    getPic(b.dataset.pic,1).then(u=>{b.style.backgroundImage=`url("${u}")`}).catch(()=>{b.querySelector('span').textContent='No photo'})}},{root:null,rootMargin:'200px'});
+  root.querySelectorAll('[data-pic]').forEach(b=>picObs.observe(b))}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-pic]');if(!b)return;e.preventDefault();openPic(b.dataset.pic,b.dataset.cap)});
+let pvCur=null;
+async function openPic(id,cap){pvCur={id,cap};$('#pvImg').removeAttribute('src');$('#pvCap').textContent='Loading…';$('#pv').classList.add('on');
+  try{const u=await getPic(id,0);if(pvCur?.id!==id)return;$('#pvImg').src=u;$('#pvCap').textContent=cap||''}catch(err){$('#pvCap').textContent='Couldn’t load this photo · '+(navigator.onLine?'try again':'no signal')}}
+$('#pvClose').addEventListener('click',()=>{$('#pv').classList.remove('on');pvCur=null});
+// Save to Photos: the iPhone share sheet, where "Save Image" puts it in Photos. Falls back to a download.
+$('#pvSave').addEventListener('click',async()=>{const u=$('#pvImg').src;if(!u)return;
+  const blob=await(await fetch(u)).blob(),name=(((car()?.name||'')+' '+(pvCur?.cap||'photo')).replace(/\//g,'-').replace(/ · /g,' ').replace(/[^\w -]+/g,'').trim()||'photo')+'.jpg',file=new File([blob],name,{type:blob.type||'image/jpeg'});
+  try{if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file]});return}}catch(err){if(err.name==='AbortError')return}
+  const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove()});
+// A car's photo folder: every fill-up with photos, newest first.
+$('#phBtn').addEventListener('click',()=>{const c=car();const f=S.fuel.filter(x=>x.car===c.id&&(x.pumpPhoto||x.odoPhoto)).sort((a,b)=>b.date.localeCompare(a.date)||b.t-a.t);
+  sheet(hd(`${esc(c.name)} photos`)+(f.length?`<div>${f.map(x=>`<div class="phrow"><div><b>${fd(x.date)}</b><div class="sm mute">${x.odo?n0(x.odo)+' mi · ':''}${(+x.gal).toFixed(2)} gal · ${money(x.gal*x.price)}${x.brand?' · '+esc(x.brand):''}</div></div>${picTiles(x)}</div>`).join('')}</div><p class="sm mute">Kept in your Google Drive, in “Maslin Garage Photos” → ${esc(c.name)}.</p>`:'<p class="sm mute">No photos yet. Use the camera button when you fill up.</p>'));
+  loadPics($('#sheet'))});
+
 // ---- Toast / tooltip ----
 let tt,undoFn;
 let altFn;
@@ -1475,11 +1511,11 @@ $('#nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)g
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g)go(g.dataset.go)});
 
 // ---- Sheets ----
-function sheet(html){$('#sheet').innerHTML=html;$('#ov').classList.add('on')}
+function sheet(html){$('#sheet').innerHTML=html;$('#ov').classList.add('on');if($('#sheet').querySelector('[data-pic]'))setTimeout(()=>loadPics($('#sheet')),50)}
 let onSheetClose=null;
 function close(){$('#ov').classList.remove('on');if(onSheetClose){const f=onSheetClose;onSheetClose=null;setTimeout(f,0)}}
 $('#ov').addEventListener('click',e=>{if(e.target.id==='ov'||e.target.closest('.x'))close()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#pv').classList.contains('on'))$('#pv').classList.remove('on');else close()}});
 $('#odoHint').addEventListener('click',e=>{if(e.target.tagName==='B'&&!car().odoSet)$('#odoSet').click()});
 const hd=t=>`<h2>${t}<button class="x" aria-label="Close">×</button></h2>`;
 
@@ -1561,7 +1597,7 @@ function editEntry(id){
   <div class="row"><label>Station<input id="eSt" value="${esc(x.station||(x.brand&&!x.stationAddr?x.brand:''))}" placeholder="Buc-ee’s, H-E-B…"></label><label>Fuel brand<input id="eBr" value="${esc(x.brand||'')}" placeholder="Valero…"></label></div>
   <label>Street<input id="eSa" value="${esc(x.stationAddr||'')}"></label>
   <div class="row3"><label>City<input id="eCi" value="${esc(x.areaCity||'')}"></label><label>State<input id="eSs" value="${esc(x.areaState||'')}" placeholder="TX" maxlength="2" autocapitalize="characters"></label><label>ZIP<input id="eSz" value="${esc(x.areaZip||'')}" placeholder="78006" inputmode="numeric" maxlength="5"></label></div>
-  <label>Note<input id="eN" value="${esc(x.note)}"></label>${x.pumpPhoto||x.odoPhoto?`<p class="sm" style="margin:2px 0 8px">Photos: ${[x.pumpPhoto&&`<a href="https://drive.google.com/file/d/${encodeURIComponent(x.pumpPhoto)}/view" target="_blank" rel="noopener">pump</a>`,x.odoPhoto&&`<a href="https://drive.google.com/file/d/${encodeURIComponent(x.odoPhoto)}/view" target="_blank" rel="noopener">odometer</a>`].filter(Boolean).join(' · ')} <span class="mute">(in your Google Drive)</span></p>`:''}
+  <label>Note<input id="eN" value="${esc(x.note)}"></label>${picTiles(x)}
   <label class="chk"><input type="checkbox" id="eX" ${x.partial?'checked':''}>Partial fill</label>
   <label class="chk"><input type="checkbox" id="eMs" ${x.missed?'checked':''}>Missed the fill-up before this</label>
   ${x.est?'<p class="sm mute" style="margin:8px 0 0">This is an estimated fill-up. Saving your changes makes it a regular fill-up.</p>':''}

@@ -1,8 +1,8 @@
 // ============================================================
-// MASLIN GARAGE BACKEND · v5.7 · 2026-12-22 11:14 CT
-// (pump: total and gallons are the usual pair; total never goes in price)
+// MASLIN GARAGE BACKEND · v5.8 · 2026-12-22 11:32 CT
+// (photos in a folder per car; app can show them to the family)
 // ============================================================
-var SCRIPT_VERSION = 'v5.7 · 2026-12-22 11:14';
+var SCRIPT_VERSION = 'v5.8 · 2026-12-22 11:32';
 
 /**
  * Maslin Garage — backend for the "Maslin Garage Backend" Google Sheet.
@@ -179,9 +179,13 @@ function photoFolder_() {
   var it = DriveApp.getFoldersByName(PHOTO_FOLDER);
   return it.hasNext() ? it.next() : DriveApp.createFolder(PHOTO_FOLDER);
 }
-function savePic_(b64, name) {
+function carFolder_(name) {
+  var root = photoFolder_(), n = String(name || 'Other').replace(/[\\/:*?"<>|]/g, '').trim() || 'Other', it = root.getFoldersByName(n);
+  return it.hasNext() ? it.next() : root.createFolder(n);
+}
+function savePic_(b64, name, car) {
   if (!b64) return '';
-  var f = photoFolder_().createFile(Utilities.newBlob(Utilities.base64Decode(b64), 'image/jpeg', name + '.jpg'));
+  var f = carFolder_(car).createFile(Utilities.newBlob(Utilities.base64Decode(b64), 'image/jpeg', name + '.jpg'));
   return f.getId();
 }
 function gemini_(parts) {
@@ -216,7 +220,7 @@ function gemini_(parts) {
 }
 function readPump_(b) {
   var stamp = String(b.date || '') + ' ' + String(b.name || b.car || '') + ' ' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'HHmmss');
-  var files = { pump: savePic_(b.pump, stamp + ' pump'), odo: savePic_(b.odo, stamp + ' odometer') };
+  var files = { pump: savePic_(b.pump, stamp + ' pump', b.name), odo: savePic_(b.odo, stamp + ' odometer', b.name) };
   var parts = [{ text:
     'You read gas-station fuel pump displays and car odometers for a fuel log. Reply with JSON only, exactly these keys:\n' +
     '{"gallons": number|null, "price": number|null, "total": number|null, "grade": string|null, "brand": string|null, ' +
@@ -242,6 +246,32 @@ function readPump_(b) {
     try { if (files.pump) DriveApp.getFileById(files.pump).setName(stamp + ' pump.jpg'); if (files.odo) DriveApp.getFileById(files.odo).setName(stamp + ' odometer.jpg'); } catch (e) {}
   }
   return { ok: true, read: d, model: g.model, files: files };
+}
+// Sends one fill-up photo to the app (full size, or a small preview). Only files inside "Maslin Garage Photos"
+// are ever sent, so a file id can't be used to read anything else in the Drive.
+function inPhotoFolder_(file) {
+  var rootId = photoFolder_().getId(), seen = 0, q = [file.getParents()];
+  while (q.length && seen < 20) {
+    var it = q.shift();
+    while (it.hasNext()) { var f = it.next(); seen++; if (f.getId() === rootId) return true; q.push(f.getParents()); }
+  }
+  return false;
+}
+function getPic_(id, thumb) {
+  var f;
+  try { f = DriveApp.getFileById(String(id || '')); } catch (e) { return { ok: false, error: 'no such photo' }; }
+  if (f.isTrashed() || !inPhotoFolder_(f)) return { ok: false, error: 'not a fill-up photo' };
+  var blob = thumb ? (f.getThumbnail() || f.getBlob()) : f.getBlob();
+  return { ok: true, id: id, mime: blob.getContentType() || 'image/jpeg', data: Utilities.base64Encode(blob.getBytes()) };
+}
+/** Optional, run once: moves photos saved before v5.8 into a folder per car (uses the car name in the file name). */
+function sortPhotos() {
+  var root = photoFolder_(), it = root.getFiles(), names = readTab_('Cars').map(function (c) { return String(c.name); }), n = 0;
+  while (it.hasNext()) {
+    var f = it.next(), hit = names.filter(function (nm) { return nm && f.getName().indexOf(' ' + nm + ' ') >= 0; })[0];
+    if (hit) { f.moveTo(carFolder_(hit)); n++; }
+  }
+  Logger.log('Moved ' + n + ' photos');
 }
 /** Times each model once with a tiny question (look in the log). Shows which is quickest right now. */
 function testGeminiAll() {
@@ -308,6 +338,7 @@ function doPost(e) {
   if (body.action === 'checkpw') return json_({ ok: true, script: SCRIPT_VERSION });
   if (body.action === 'state') return json_(state_());
   if (body.action === 'getphoto') return json_(getPhoto_(String(body.car || '')));
+  if (body.action === 'getpic') return json_(getPic_(body.id, body.thumb));
   if (body.action === 'readpump') { try { return json_(readPump_(body)); } catch (err) { return json_({ ok: false, error: String(err.message || err) }); } }
   if (body.action === 'epa') { try { return json_(epa_(body.year, body.make, body.model)); } catch (err) { return json_({ ok: false, error: 'epa: ' + String(err.message || err) }); } }
 
