@@ -1,8 +1,8 @@
 // ============================================================
-// MASLIN GARAGE BACKEND · v5.9 · 2026-12-22 15:25 CT
-// (paid Gemini: sharper image reading, a second look by the full model when numbers don't add up, photos saved separately so reading is faster)
+// MASLIN GARAGE BACKEND · v6.0 · 2026-12-22 15:30 CT
+// (paid tier: full Gemini Flash reads first (1.2 s in testing), Flash-Lite as backup)
 // ============================================================
-var SCRIPT_VERSION = 'v5.9 · 2026-12-22 15:25';
+var SCRIPT_VERSION = 'v6.0 · 2026-12-22 15:30';
 
 /**
  * Maslin Garage — backend for the "Maslin Garage Backend" Google Sheet.
@@ -171,11 +171,11 @@ function getPhoto_(car) {
 }
 
 // ---------- pump & odometer photos (saved to Drive, read by Gemini) ----------
-// Flash-Lite reads first: it answers in a few seconds. If its numbers don't hold together (a photo left unread, or
-// no price ending in 9 gives the total), the full Flash model takes a second look (paid tier, so it isn't turned away
-// as "high demand" the way the free tier was). Set GEMINI_MODEL to put one model first.
-var GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.6-flash'];
-var GEMINI_SECOND = ['gemini-3.6-flash', 'gemini-3.5-flash'];
+// Paid tier (Dec 22 2026 timings): full Flash 1.2 s, Flash-Lite 0.5–1 s. The full model reads more accurately, so it
+// goes first; Flash-Lite is the backup if it's busy. If a Flash-Lite reading doesn't hold together, the full model
+// gets a second try. Set GEMINI_MODEL to put one model first.
+var GEMINI_MODELS = ['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+var GEMINI_SECOND = ['gemini-3.6-flash'];
 var THINK = { 'gemini-3.6-flash': 'minimal', 'gemini-3-flash-preview': 'minimal' };   // lowest setting each model allows; others 'low'
 function photoFolder_() {
   var it = DriveApp.getFoldersByName(PHOTO_FOLDER);
@@ -263,7 +263,7 @@ function readPump_(b) {
   if (b.pump) parts.push({ text: 'Photo 1: the fuel pump.' }, { inline_data: { mime_type: 'image/jpeg', data: b.pump } });
   if (b.odo) parts.push({ text: (b.pump ? 'Photo 2' : 'Photo') + ': the instrument cluster / odometer.' }, { inline_data: { mime_type: 'image/jpeg', data: b.odo } });
   var g = gemini_(parts), d = g.data || {};
-  if (!readOk_(b, d)) {   // second look by the full model; keep whichever reading holds together better
+  if (!readOk_(b, d) && GEMINI_SECOND.indexOf(g.model) < 0) {   // second look by the full model; keep whichever reading holds together better
     try {
       var g2 = gemini_(parts, GEMINI_SECOND), d2 = g2.data || {};
       var score = function (x) { return (readOk_(b, x) ? 10 : 0) + ['gallons', 'price', 'total', 'odometer'].filter(function (k) { return +x[k] > 0; }).length; };
