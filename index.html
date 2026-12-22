@@ -1204,9 +1204,20 @@ function applyPlace(x,c,area){
 }
 const areaTxt=x=>[x.areaCity,[x.areaState,x.areaZip].filter(Boolean).join(' ')].filter(Boolean).join(', ');
 // Runs after Save: gets the position once, finds the nearest station and the area, and adds them to that fill-up.
+// Location is taken when you tap the camera (you're standing at the pump), or at Save for a typed fill-up.
+// A camera-time position up to 20 minutes old is used for the save, so walking away first doesn't matter.
+let earlyPos=null;
+function grabPos(){if(!navigator.geolocation)return;earlyPos={p:null,t:Date.now()};const mine=earlyPos;
+  navigator.geolocation.getCurrentPosition(p=>{mine.p=p},()=>{if(earlyPos===mine)earlyPos=null},{enableHighAccuracy:true,timeout:20000,maximumAge:60000})}
 function stationForFill(x,head,undo){
   if(!navigator.geolocation)return;
-  navigator.geolocation.getCurrentPosition(async p=>{
+  const ep=earlyPos;earlyPos=null;
+  const fresh=ep&&Date.now()-ep.t<20*60e3;
+  if(fresh&&!ep.p){const t0=Date.now();const w=setInterval(()=>{if(ep.p){clearInterval(w);gotPos(ep.p)}else if(Date.now()-t0>20000){clearInterval(w);ask()}},300);return}  // still finding it: wait for that one
+  if(fresh)return gotPos(ep.p);
+  ask();
+  function ask(){navigator.geolocation.getCurrentPosition(gotPos,noPos,{enableHighAccuracy:true,timeout:15000,maximumAge:120000})}
+  async function gotPos(p){
     const lat=p.coords.latitude,lon=p.coords.longitude;
     if(S.fuel.includes(x)){x.lat=+lat.toFixed(5);x.lon=+lon.toFixed(5);save()}
     let pl;try{pl=await placeFor(lat,lon,x)}catch(e){
@@ -1219,10 +1230,11 @@ function stationForFill(x,head,undo){
     applyPlace(x,pl.pick,pl.area);save();render();
     if(!pl.pick){const q=ls.get(GEOQ)||{};q[x.id]={lat,lon};ls.set(GEOQ,q);const t=ls.get(GEOQ+'.tried')||{};t[x.id]=Date.now();ls.set(GEOQ+'.tried',t);toast(`${head}\n${pl.unnamed?'Station has no name on the map':'No station found'} · will keep looking · near ${x.stationAddr||areaTxt(x)||'your location'}`,live?undo:null,['Add',()=>stationPicker(x,pl.cands,pl.area)]);return}
     toast(`${head}\nat ${stLabel(x.station,x.brand)}${x.stationAddr?' · '+x.stationAddr:''}`,live?undo:null,['Change',()=>stationPicker(x,pl.cands,pl.area)]);
-  },err=>{
+  }
+  function noPos(err){
     // No position: say so instead of failing silently, and offer to add the station by hand.
     toast(`${head}\n${err.code===1?'Location is off for this app':'Couldn’t get your location'} · no station`,$('#toast').classList.contains('on')?undo:null,['Add',()=>stationPicker(x,[],null)]);
-  },{enableHighAccuracy:true,timeout:15000,maximumAge:120000});
+  }
 }
 function setStation(x,c,area){applyPlace(x,c,area);save();render()}
 function stationPicker(x,cands,area){
@@ -1365,7 +1377,7 @@ function shotSheet(msg){
   $('#sheet').querySelectorAll('[data-shot]').forEach(b=>b.addEventListener('click',()=>{shotWant=b.dataset.shot;$('#camIn').value='';$('#camIn').click()}));
   $('#shotGo').addEventListener('click',shotRead);
 }
-$('#camBtn').addEventListener('click',()=>{const c=car();if(!c)return;if(shot.car&&shot.car!==c.id)shotReset();shot.car=c.id;
+$('#camBtn').addEventListener('click',()=>{const c=car();if(!c)return;grabPos();if(shot.car&&shot.car!==c.id)shotReset();shot.car=c.id;
   if(!shot.pump&&!shot.odo){shotWant='pump';$('#camIn').value='';$('#camIn').click();shotSheet()}else shotSheet()});
 $('#camIn').addEventListener('change',async e=>{const f=e.target.files?.[0];if(!f||!shotWant)return;
   try{shot[shotWant]=await shrink(f);shot.sent[shotWant]=false;delete shot.bad[shotWant]}catch(err){return shotSheet('That file isn’t a photo.')}
