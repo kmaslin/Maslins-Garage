@@ -164,7 +164,8 @@ function getPhoto_(car) {
 }
 
 // ---------- pump & odometer photos (saved to Drive, read by Gemini) ----------
-var GEMINI_MODELS = ['gemini-flash-latest', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'];
+var GEMINI_MODELS = ['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-3.1-flash-lite'];
+var THINK = { 'gemini-3.6-flash': 'minimal', 'gemini-3-flash-preview': 'minimal' };   // lowest setting each model allows; others 'low'
 function photoFolder_() {
   var it = DriveApp.getFoldersByName(PHOTO_FOLDER);
   return it.hasNext() ? it.next() : DriveApp.createFolder(PHOTO_FOLDER);
@@ -184,7 +185,7 @@ function gemini_(parts) {
     var t0 = Date.now(), r, code, txt;
     for (var low = 1; low >= 0; low--) {
       var cfg = { temperature: 0, responseMimeType: 'application/json' };
-      if (low) cfg.thinkingConfig = { thinkingLevel: 'low' };
+      if (low) cfg.thinkingConfig = { thinkingLevel: THINK[models[i]] || 'low' };
       r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + models[i] + ':generateContent', {
         method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': key }, muteHttpExceptions: true,
         payload: JSON.stringify({ contents: [{ parts: parts }], generationConfig: cfg })
@@ -229,6 +230,18 @@ function readPump_(b) {
     try { if (files.pump) DriveApp.getFileById(files.pump).setName(stamp + ' pump.jpg'); if (files.odo) DriveApp.getFileById(files.odo).setName(stamp + ' odometer.jpg'); } catch (e) {}
   }
   return { ok: true, read: d, model: g.model, files: files };
+}
+/** Times each model once with a tiny question (look in the log). Shows which is quickest right now. */
+function testGeminiAll() {
+  var key = PropertiesService.getScriptProperties().getProperty('GEMINI_KEY');
+  GEMINI_MODELS.forEach(function (m) {
+    var t0 = Date.now(), cfg = { temperature: 0, responseMimeType: 'application/json', thinkingConfig: { thinkingLevel: THINK[m] || 'low' } };
+    var r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + m + ':generateContent', {
+      method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': key }, muteHttpExceptions: true,
+      payload: JSON.stringify({ contents: [{ parts: [{ text: 'Reply with JSON {"ok": true}' }] }], generationConfig: cfg })
+    });
+    Logger.log(m + ' → ' + r.getResponseCode() + ' in ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s' + (r.getResponseCode() === 200 ? '' : '  ' + r.getContentText().slice(0, 120)));
+  });
 }
 /** Run once from the editor after adding GEMINI_KEY: checks the key works (look in the log). */
 function testGemini() { Logger.log(JSON.stringify(gemini_([{ text: 'Reply with JSON {"ok": true}' }]))); }

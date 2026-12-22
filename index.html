@@ -482,8 +482,9 @@ const save=()=>{
   snap=now;ls.set(CACHE,S);ls.set(PEND,pending);saveSeq++;flush();
 };
 let saveSeq=0;
-async function api(body){
-  const r=await fetch(CONFIG.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});
+async function api(body,ms){
+  const ac=ms?new AbortController():null,tm=ms?setTimeout(()=>ac.abort(),ms):0;
+  const r=await fetch(CONFIG.api,{method:'POST',signal:ac?.signal,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)}).finally(()=>clearTimeout(tm));
   return r.json();
 }
 async function flush(){
@@ -1390,9 +1391,9 @@ async function shotRead(){
   // After a retake, only the new photo goes (the other one's numbers are already in hand).
   let send=['pump','odo'].filter(k=>shot[k]&&!shot.sent[k]);if(!send.length)send=['pump','odo'].filter(k=>shot[k]);
   let r;try{r=await api({action:'readpump',pw:ls.get(PWKEY)||'',car:c.id,name:c.name,date:$('#iDate').value||today(),pump:send.includes('pump')?b64(shot.pump):'',odo:send.includes('odo')?b64(shot.odo):'',
-    lastOdo:st.odo||0,lastPrice:st.f?.[st.f.length-1]?.price||0})}catch(err){r={ok:false,error:navigator.onLine?'no answer from the sheet':'no signal'}}
+    lastOdo:st.odo||0,lastPrice:st.f?.[st.f.length-1]?.price||0},35000)}catch(err){r={ok:false,error:err.name==='AbortError'?'slow':navigator.onLine?'no answer from the sheet':'no signal'}}
   if(!r||!r.ok){const why=String(r?.error||'');
-    return shotSheet(/unknown|bad action/.test(why)?'The sheet’s script needs the new version (see the chat).':/no Gemini key/.test(why)?'The script has no Gemini key yet (Script properties → GEMINI_KEY).':/API.key/i.test(why)?'Gemini didn’t accept the key. Check GEMINI_KEY in Script properties.':`Couldn’t read the photos: ${esc(why)}. Type the numbers instead.`)}
+    return shotSheet(/unknown|bad action/.test(why)?'The sheet’s script needs the new version (see the chat).':why==='slow'?'Gemini is slow right now (Google’s servers are busy). Tap Read to try again, or close this and type the numbers.':/no Gemini key/.test(why)?'The script has no Gemini key yet (Script properties → GEMINI_KEY).':/API.key/i.test(why)?'Gemini didn’t accept the key. Check GEMINI_KEY in Script properties.':`Couldn’t read the photos: ${esc(why)}. Type the numbers instead.`)}
   const d=r.read||{};
   if(d.swapped){if(send.length===2){[shot.pump,shot.odo]=[shot.odo,shot.pump]}else{const k=send[0],o=k==='pump'?'odo':'pump';[shot[k],shot[o]]=[shot[o],shot[k]];send=[o]}}
   for(const k of send)shot.sent[k]=true;
