@@ -186,8 +186,7 @@ h2{font-size:24px;margin:0 0 10px}
       </div>
       <div class="grades" id="gradeSeg" role="radiogroup" aria-label="Fuel grade"></div>
       <div class="saveRow"><button type="button" class="key cam" id="camBtn" aria-label="Read pump and odometer photos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg></button><button class="save" id="saveBtn" disabled>Save fill-up</button></div>
-      <input type="file" id="camIn" accept="image/*" capture="environment" hidden>
-      <input type="file" id="libIn" accept="image/*" multiple hidden>
+      <input type="file" id="camIn" accept="image/*" multiple hidden>
       <details class="more"><summary class="key">Date (<span id="fillDate">today</span>) · city % · partial fill · note</summary>
       <div class="opts">
         <label class="sm mute">Date<input type="date" id="iDate"></label>
@@ -1438,27 +1437,29 @@ async function photoMeta(file){try{
     if(g[1]&&val(g[1])==='S')la=-la;if(g[3]&&val(g[3])==='W')lo=-lo;if(Math.abs(la)>0.01||Math.abs(lo)>0.01){out.lat=la;out.lon=lo}}}
   return out}catch(e){return {}}}
 // Photos picked from the library (e.g. sent by someone else): their place and date are used, not this phone's.
-$('#libIn').addEventListener('change',async e=>{const fs=[...e.target.files||[]].slice(0,2);if(!fs.length)return;
-  const keys=fs.length===2?['pump','odo']:[shotWant||'pump'];let meta={};
+// One picker for everything: the iPhone offers Take Photo or Photo Library (pick both photos at once there).
+// A photo just taken uses this phone's location; an older one (e.g. sent by someone else) uses the place and
+// date it was taken, from the photo itself, and never this phone's location.
+$('#camIn').addEventListener('change',async e=>{const fs=[...e.target.files||[]].slice(0,2);if(!fs.length)return;
+  const want=shotWant||'pump',keys=fs.length===2?['pump','odo']:[want];let meta={},old=false;
   for(let i=0;i<fs.length;i++){const m=await photoMeta(fs[i]);if(!meta.lat&&m.lat)meta={...meta,lat:m.lat,lon:m.lon};if(!meta.date&&m.date)meta.date=m.date;
-    try{shot[keys[i]]=await shrink(fs[i]);shot.sent[keys[i]]=false;delete shot.bad[keys[i]]}catch(err){}}
-  shot.lib=true;const notes=[];
-  if(meta.lat){earlyPos={p:{coords:{latitude:meta.lat,longitude:meta.lon}},t:Date.now(),photo:true};notes.push('Location from the photo ✓');previewStation(meta.lat,meta.lon)}
-  else{earlyPos={none:true};stSeq++;stHint('📍 No location in the photo · you can add the station after saving');notes.push('No location in this photo (the station can be added after saving).')}
-  if(meta.date&&meta.date!==($('#iDate').value||today())&&meta.date<=today()){$('#iDate').value=meta.date;$('#iDate').dispatchEvent(new Event('change'));notes.push(`Date set to ${fd(meta.date)}, when it was taken.`)}
+    if(Date.now()-(fs[i].lastModified||Date.now())>15*60e3)old=true;
+    try{shot[keys[i]]=await shrink(fs[i]);shot.sent[keys[i]]=false;delete shot.bad[keys[i]]}catch(err){return shotSheet('That file isn’t a photo.')}}
+  const notes=[];
+  if(old){shot.lib=true;
+    if(meta.lat){earlyPos={p:{coords:{latitude:meta.lat,longitude:meta.lon}},t:Date.now(),photo:true};notes.push('Location from the photo ✓');previewStation(meta.lat,meta.lon)}
+    else if(!earlyPos?.photo){earlyPos={none:true};stSeq++;stHint('📍 No location in the photo · you can add the station after saving');notes.push('No location in this photo (the station can be added after saving).')}
+    if(meta.date&&meta.date!==($('#iDate').value||today())&&meta.date<=today()){$('#iDate').value=meta.date;$('#iDate').dispatchEvent(new Event('change'));notes.push(`Date set to ${fd(meta.date)}, when it was taken.`)}}
+  if(!(shot.pump&&shot.odo))notes.unshift(shot.pump?'Now the odometer, or tap Read. Either order is fine.':'Now the pump, or tap Read.');
   shotSheet(notes.join('<br>'))});
 function shotSheet(msg){
   const tile=(k,label)=>`<button type="button" class="shot ${shot[k]?'':'empty'} ${shot.bad[k]?'bad':''}" data-shot="${k}">${shot[k]?`<img src="${shot[k]}" alt="">`:''}<span>${shot[k]?(shot.bad[k]?'Retake '+label.toLowerCase():label+' ✓ · retake'):'Tap for '+label.toLowerCase()}</span></button>`;
-  sheet(hd('Photos')+`<p class="sm mute" style="margin-top:0">The pump display (gallons, price, total) and the odometer. Either one works alone.</p><div class="shots">${tile('pump','Pump')}${tile('odo','Odometer')}</div><p class="sm" id="shotMsg">${msg||''}</p><div class="acts"><button type="button" class="btn" id="shotLib">Choose from library</button><button type="button" class="btn pri" id="shotGo" ${shot.pump||shot.odo?'':'disabled'}>Read photos</button></div>`);
-  $('#shotLib').addEventListener('click',()=>{if(!shotWant)shotWant='pump';$('#libIn').value='';$('#libIn').click()});
+  sheet(hd('Photos')+`<p class="sm mute" style="margin-top:0">The pump display (total and gallons) and the odometer. Either works alone. Take them now, or choose both at once from Photo Library.</p><div class="shots">${tile('pump','Pump')}${tile('odo','Odometer')}</div><p class="sm" id="shotMsg">${msg||''}</p><div class="acts"><button type="button" class="btn pri" id="shotGo" ${shot.pump||shot.odo?'':'disabled'}>Read photos</button></div>`);
   $('#sheet').querySelectorAll('[data-shot]').forEach(b=>b.addEventListener('click',()=>{shotWant=b.dataset.shot;$('#camIn').value='';$('#camIn').click()}));
   $('#shotGo').addEventListener('click',shotRead);
 }
 $('#camBtn').addEventListener('click',()=>{const c=car();if(!c)return;if(earlyPos?.photo||earlyPos?.none)earlyPos=null;startGeo();if(shot.car&&shot.car!==c.id)shotReset();shot.car=c.id;
   if(!shot.pump&&!shot.odo){shotWant='pump';$('#camIn').value='';$('#camIn').click();shotSheet()}else shotSheet()});
-$('#camIn').addEventListener('change',async e=>{const f=e.target.files?.[0];if(!f||!shotWant)return;
-  try{shot[shotWant]=await shrink(f);shot.sent[shotWant]=false;delete shot.bad[shotWant]}catch(err){return shotSheet('That file isn’t a photo.')}
-  shotSheet(shotWant==='pump'&&!shot.odo?'Now the odometer, or tap Read. Either order is fine.':'')});
 async function shotRead(){
   const c=car(),st=stats(c),btn=$('#shotGo');
   if(!CONFIG.api)return shotSheet('Not connected to the sheet yet.');
