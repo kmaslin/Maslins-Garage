@@ -201,7 +201,9 @@ function readPump_(b) {
   var parts = [{ text:
     'You read gas-station fuel pump displays and car odometers for a fuel log. Reply with JSON only, exactly these keys:\n' +
     '{"gallons": number|null, "price": number|null, "total": number|null, "grade": string|null, "brand": string|null, ' +
-    '"odometer": number|null, "trip": number|null, "notes": string}\n' +
+    '"odometer": number|null, "trip": number|null, "swapped": boolean, "pump_issue": string|null, "odo_issue": string|null, "notes": string}\n' +
+    'The photos are labelled pump / odometer, but the person may have taken them the other way round: read each photo for what it actually shows, and set swapped=true if the "pump" photo is really the odometer (or the other way round). ' +
+    'pump_issue is about whichever photo actually shows the pump, odo_issue about whichever shows the odometer: null when it was read fine or no such photo was sent; otherwise ONE of "glare", "blurry", "dark", "cut_off", "wrong_subject", "display_off" describing why numbers could not be read from it. ' +
     'gallons = volume dispensed (3 decimals if shown). price = price per gallon in dollars (e.g. 2.799; a trailing 9/10 means .9 of a cent: 2.79 9/10 -> 2.799). ' +
     'total = sale amount in dollars. grade = the selected/lit fuel grade or its octane (e.g. "87", "Premium 93", "Diesel"). ' +
     'brand = the gas station brand if a logo or name is visible (e.g. "Shell", "Buc-ee\'s", "H-E-B"), else null. ' +
@@ -212,8 +214,12 @@ function readPump_(b) {
     'notes = a few words on anything unclear.' }];
   if (b.pump) parts.push({ text: 'Photo 1: the fuel pump.' }, { inline_data: { mime_type: 'image/jpeg', data: b.pump } });
   if (b.odo) parts.push({ text: (b.pump ? 'Photo 2' : 'Photo') + ': the instrument cluster / odometer.' }, { inline_data: { mime_type: 'image/jpeg', data: b.odo } });
-  var g = gemini_(parts);
-  return { ok: true, read: g.data, model: g.model, files: files };
+  var g = gemini_(parts), d = g.data || {};
+  if (d.swapped) {   // taken the other way round: fix the Drive names and the links
+    var tmp = files.pump; files.pump = files.odo; files.odo = tmp;
+    try { if (files.pump) DriveApp.getFileById(files.pump).setName(stamp + ' pump.jpg'); if (files.odo) DriveApp.getFileById(files.odo).setName(stamp + ' odometer.jpg'); } catch (e) {}
+  }
+  return { ok: true, read: d, model: g.model, files: files };
 }
 /** Run once from the editor after adding GEMINI_KEY: checks the key works (look in the log). */
 function testGemini() { Logger.log(JSON.stringify(gemini_([{ text: 'Reply with JSON {"ok": true}' }]))); }

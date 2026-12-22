@@ -151,7 +151,7 @@ h2{font-size:24px;margin:0 0 10px}
 .shots{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0 10px}
 .shot{position:relative;aspect-ratio:3/4;border-radius:14px;border:1px dashed var(--pline,#8886);display:grid;place-items:center;text-align:center;font-weight:600;overflow:hidden;background:none;color:inherit;padding:0}
 .shot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.shot span{position:relative;padding:6px 8px;border-radius:10px;background:#0008;color:#fff;font-size:14px}
-.shot.empty span{background:none;color:var(--mute)}
+.shot.empty span{background:none;color:var(--mute)}.shot.bad{border:2px solid var(--bad)}.shot.bad span{background:var(--bad)}
 @media (max-height:720px){.cam{width:46px;height:46px}}
 @media (max-height:720px){.pump{gap:6px}.gauge{min-height:150px;padding:8px 12px 4px}.gauge svg{min-height:96px;margin-top:-4px}.gtop b{font-size:15px}.gtop span{font-size:12.5px}.hint{font-size:12.5px}.win{height:56px;padding:5px 10px 3px}.win .kl{font-size:12.5px}.win input{font-size:28px}.win em{font-size:24px}.pgrid{gap:10px 8px}.grades button{height:36px;font-size:14px}.save{height:46px;font-size:18px}.more summary{min-height:34px;font-size:13px}}
 </style>
@@ -1346,14 +1346,21 @@ function saveFill(){
 // ---- Photos: pump + odometer, read by the Apps Script (Gemini) ----
 // Take one or both photos, tap Read: the numbers drop into the boxes (highlighted) and you check them and Save.
 // The photos are kept in your Google Drive ("Maslin Garage Photos") and linked from the fill-up.
-let shot={pump:null,odo:null,read:null,files:{},car:null},shotWant=null;
-function shotReset(){shot={pump:null,odo:null,read:null,files:{},car:null}}
+const newShot=()=>({pump:null,odo:null,read:null,files:{},sent:{},bad:{},car:null});
+let shot=newShot(),shotWant=null;
+function shotReset(){shot=newShot()}
+const ISSUE={glare:k=>`Glare on the ${k}. Block the light with your hand or step to one side, then retake.`,
+  blurry:k=>`The ${k} photo is blurry. Hold still a second, then retake.`,
+  dark:k=>k==='odometer'?'The odometer is too dark. Turn the car on so the dash lights up, then retake.':'The pump display is too dark. Retake it closer.',
+  display_off:k=>k==='odometer'?'The dash is off. Turn the car on (no need to start it), then retake.':'The pump display looks blank. Retake before it times out.',
+  cut_off:k=>`Part of the ${k} numbers is cut off. Step back a little and retake.`,
+  wrong_subject:k=>`That doesn’t look like the ${k}. Retake it.`};
 function shrink(file,max=1600){return new Promise((ok,bad)=>{const u=URL.createObjectURL(file),im=new Image();
   im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);
     cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);URL.revokeObjectURL(u);ok(cv.toDataURL('image/jpeg',.82))};
   im.onerror=()=>{URL.revokeObjectURL(u);bad(new Error('not an image'))};im.src=u})}
 function shotSheet(msg){
-  const tile=(k,label)=>`<button type="button" class="shot ${shot[k]?'':'empty'}" data-shot="${k}">${shot[k]?`<img src="${shot[k]}" alt="">`:''}<span>${shot[k]?label+' ✓ · retake':'Tap for '+label.toLowerCase()}</span></button>`;
+  const tile=(k,label)=>`<button type="button" class="shot ${shot[k]?'':'empty'} ${shot.bad[k]?'bad':''}" data-shot="${k}">${shot[k]?`<img src="${shot[k]}" alt="">`:''}<span>${shot[k]?(shot.bad[k]?'Retake '+label.toLowerCase():label+' ✓ · retake'):'Tap for '+label.toLowerCase()}</span></button>`;
   sheet(hd('Photos')+`<p class="sm mute" style="margin-top:0">The pump display (gallons, price, total) and the odometer. Either one works alone.</p><div class="shots">${tile('pump','Pump')}${tile('odo','Odometer')}</div><p class="sm" id="shotMsg">${msg||''}</p><div class="acts"><button type="button" class="btn pri" id="shotGo" ${shot.pump||shot.odo?'':'disabled'}>Read photos</button></div>`);
   $('#sheet').querySelectorAll('[data-shot]').forEach(b=>b.addEventListener('click',()=>{shotWant=b.dataset.shot;$('#camIn').value='';$('#camIn').click()}));
   $('#shotGo').addEventListener('click',shotRead);
@@ -1361,18 +1368,30 @@ function shotSheet(msg){
 $('#camBtn').addEventListener('click',()=>{const c=car();if(!c)return;if(shot.car&&shot.car!==c.id)shotReset();shot.car=c.id;
   if(!shot.pump&&!shot.odo){shotWant='pump';$('#camIn').value='';$('#camIn').click();shotSheet()}else shotSheet()});
 $('#camIn').addEventListener('change',async e=>{const f=e.target.files?.[0];if(!f||!shotWant)return;
-  try{shot[shotWant]=await shrink(f);shot.read=null}catch(err){return shotSheet('That file isn’t a photo.')}
-  shotSheet(shotWant==='pump'&&!shot.odo?'Now the odometer, or tap Read.':'')});
+  try{shot[shotWant]=await shrink(f);shot.sent[shotWant]=false;delete shot.bad[shotWant]}catch(err){return shotSheet('That file isn’t a photo.')}
+  shotSheet(shotWant==='pump'&&!shot.odo?'Now the odometer, or tap Read. Either order is fine.':'')});
 async function shotRead(){
   const c=car(),st=stats(c),btn=$('#shotGo');
   if(!CONFIG.api)return shotSheet('Not connected to the sheet yet.');
   btn.disabled=true;btn.textContent='Reading…';$('#shotMsg').textContent='';
   const b64=d=>d?d.split(',')[1]:'';
-  let r;try{r=await api({action:'readpump',pw:ls.get(PWKEY)||'',car:c.id,name:c.name,date:$('#iDate').value||today(),pump:b64(shot.pump),odo:b64(shot.odo),
+  // After a retake, only the new photo goes (the other one's numbers are already in hand).
+  let send=['pump','odo'].filter(k=>shot[k]&&!shot.sent[k]);if(!send.length)send=['pump','odo'].filter(k=>shot[k]);
+  let r;try{r=await api({action:'readpump',pw:ls.get(PWKEY)||'',car:c.id,name:c.name,date:$('#iDate').value||today(),pump:send.includes('pump')?b64(shot.pump):'',odo:send.includes('odo')?b64(shot.odo):'',
     lastOdo:st.odo||0,lastPrice:st.f?.[st.f.length-1]?.price||0})}catch(err){r={ok:false,error:navigator.onLine?'no answer from the sheet':'no signal'}}
   if(!r||!r.ok){const why=String(r?.error||'');
     return shotSheet(/unknown|bad action/.test(why)?'The sheet’s script needs the new version (see the chat).':/no Gemini key/.test(why)?'The script has no Gemini key yet (Script properties → GEMINI_KEY).':/API.key/i.test(why)?'Gemini didn’t accept the key. Check GEMINI_KEY in Script properties.':`Couldn’t read the photos: ${esc(why)}. Type the numbers instead.`)}
-  shot.read=r.read||{};shot.files=r.files||{};close();applyRead(shot.read,c,st);
+  const d=r.read||{};
+  if(d.swapped){if(send.length===2){[shot.pump,shot.odo]=[shot.odo,shot.pump]}else{const k=send[0],o=k==='pump'?'odo':'pump';[shot[k],shot[o]]=[shot[o],shot[k]];send=[o]}}
+  for(const k of send)shot.sent[k]=true;
+  const prev=shot.read||{};shot.read={...prev};for(const k in d)if(d[k]!=null&&d[k]!=='')shot.read[k]=d[k];
+  for(const k in r.files||{})if(r.files[k])shot.files[k]=r.files[k];
+  const R=shot.read,has=v=>+v>0,gotPump=['gallons','price','total'].filter(k=>has(R[k])).length>=2,gotOdo=has(R.odometer)||has(R.trip);
+  shot.bad={};const tips=[];
+  if(shot.pump&&!gotPump){shot.bad.pump=1;tips.push((ISSUE[d.pump_issue]||(k=>`Couldn’t read the ${k}. Try a straighter, closer shot.`))('pump'))}
+  if(shot.odo&&!gotOdo){shot.bad.odo=1;tips.push((ISSUE[d.odo_issue]||(k=>`Couldn’t read the ${k}. Try a straighter, closer shot.`))('odometer'))}
+  applyRead(R,c,st);
+  if(tips.length)shotSheet(tips.map(esc).join('<br>')+'<br><span class="mute">Anything already read is filled in. Retake, or close this and type it.</span>');else close();
 }
 function applyRead(d,c,st){
   const n=v=>{const x=+String(v??'').replace(/[^0-9.]/g,'');return x>0?x:null};
@@ -1395,7 +1414,8 @@ function applyRead(d,c,st){
   live();
   for(const k of got){const w=k==='m'?$('#iMiles').closest('.win'):$(PW[k]);w.classList.remove('ai');void w.offsetWidth;w.classList.add('ai')}
   const miss=[!got.some(k=>k!=='m')&&'pump numbers',!got.includes('m')&&'odometer'].filter(Boolean);
-  toast(got.length?`Read from ${shot.pump&&shot.odo?'photos':'the photo'}${d.brand?' · '+d.brand:''} · check, then Save`+(miss.length&&(shot.pump&&shot.odo)?`\nCouldn’t read the ${miss.join(' or ')}`:''):'Couldn’t read anything in the photos · type the numbers');
+  const off=g&&p&&t&&Math.abs(g*p-t)>.05?`\nPump total $${t.toFixed(2)} doesn’t match gallons × price · check them`:'';
+  toast(got.length?`Read from ${shot.pump&&shot.odo?'photos':'the photo'}${d.brand?' · '+d.brand:''} · check, then Save`+off:'Couldn’t read anything in the photos · type the numbers');
 }
 
 // ---- Toast / tooltip ----
