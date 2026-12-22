@@ -1,8 +1,8 @@
 // ============================================================
-// MASLIN GARAGE BACKEND · v5.8 · 2026-12-22 11:32 CT
-// (photos in a folder per car; app can show them to the family)
+// MASLIN GARAGE BACKEND · v5.9 · 2026-12-22 15:25 CT
+// (paid Gemini: sharper image reading, a second look by the full model when numbers don't add up, photos saved separately so reading is faster)
 // ============================================================
-var SCRIPT_VERSION = 'v5.8 · 2026-12-22 11:32';
+var SCRIPT_VERSION = 'v5.9 · 2026-12-22 15:25';
 
 /**
  * Maslin Garage — backend for the "Maslin Garage Backend" Google Sheet.
@@ -171,9 +171,11 @@ function getPhoto_(car) {
 }
 
 // ---------- pump & odometer photos (saved to Drive, read by Gemini) ----------
-// Flash-Lite first: in testing (Dec 2026) it answered in 1–5 s while the full Flash models took 100+ s or were
-// turned away as "high demand". The full model is the last resort. Set GEMINI_MODEL to put one first.
+// Flash-Lite reads first: it answers in a few seconds. If its numbers don't hold together (a photo left unread, or
+// no price ending in 9 gives the total), the full Flash model takes a second look (paid tier, so it isn't turned away
+// as "high demand" the way the free tier was). Set GEMINI_MODEL to put one model first.
 var GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.6-flash'];
+var GEMINI_SECOND = ['gemini-3.6-flash', 'gemini-3.5-flash'];
 var THINK = { 'gemini-3.6-flash': 'minimal', 'gemini-3-flash-preview': 'minimal' };   // lowest setting each model allows; others 'low'
 function photoFolder_() {
   var it = DriveApp.getFoldersByName(PHOTO_FOLDER);
@@ -188,23 +190,25 @@ function savePic_(b64, name, car) {
   var f = carFolder_(car).createFile(Utilities.newBlob(Utilities.base64Decode(b64), 'image/jpeg', name + '.jpg'));
   return f.getId();
 }
-function gemini_(parts) {
+function gemini_(parts, only) {
   var props = PropertiesService.getScriptProperties(), key = props.getProperty('GEMINI_KEY');
   if (!key) throw new Error('no Gemini key: add GEMINI_KEY in Script properties');
-  var models = [props.getProperty('GEMINI_MODEL')].concat(GEMINI_MODELS).filter(Boolean), last = '';
+  var models = only || [props.getProperty('GEMINI_MODEL')].concat(GEMINI_MODELS).filter(Boolean), last = '';
   for (var i = 0; i < models.length; i++) {
     // Reading a display needs little "thinking", and thinking is most of the wait: ask for the low setting.
     // If a model doesn't accept that setting (400), ask the same model again without it.
     var t0 = Date.now(), r, code, txt;
+    // High media resolution: the model looks at the photo in more detail (small seven-segment digits, dim dashes).
+    // If a model rejects these settings (400), it's asked again without them.
     for (var low = 1; low >= 0; low--) {
       var cfg = { temperature: 0, responseMimeType: 'application/json' };
-      if (low) cfg.thinkingConfig = { thinkingLevel: THINK[models[i]] || 'low' };
+      if (low) { cfg.thinkingConfig = { thinkingLevel: THINK[models[i]] || 'low' }; cfg.mediaResolution = 'MEDIA_RESOLUTION_HIGH'; }
       r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + models[i] + ':generateContent', {
         method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': key }, muteHttpExceptions: true,
         payload: JSON.stringify({ contents: [{ parts: parts }], generationConfig: cfg })
       });
       code = r.getResponseCode(); txt = r.getContentText();
-      if (!(low && code === 400 && /thinking/i.test(txt))) break;
+      if (!(low && code === 400 && /thinking|media/i.test(txt))) break;
     }
     Logger.log(models[i] + ' → ' + code + ' in ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s');
     if (code === 200) {
@@ -218,9 +222,27 @@ function gemini_(parts) {
   }
   throw new Error('Gemini: ' + last);
 }
+function picStamp_(b) { return String(b.date || '') + ' ' + String(b.name || b.car || '') + ' ' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'HHmmss'); }
+// Saves the photos to Drive. The app calls this separately, after the reading, so the reading comes back sooner.
+function savePics_(b) {
+  var stamp = picStamp_(b);
+  return { ok: true, files: { pump: savePic_(b.pump, stamp + ' pump', b.name), odo: savePic_(b.odo, stamp + ' odometer', b.name) } };
+}
+// Do the numbers hold together? (Something read from each photo sent, and a price ending in 9 that gives the total.)
+function readOk_(b, d) {
+  var has = function (v) { return +v > 0; }, g = +d.gallons, t = +d.total, p = +d.price;
+  if (b.pump && [d.gallons, d.price, d.total].filter(has).length < 2) return false;
+  if (b.odo && !has(d.odometer)) return false;
+  if (g > 0 && t > 0) {
+    if (p > 10) return false;
+    var base = Math.floor(t / g * 100) / 100, fit = [base - .001, base + .009, base + .019].some(function (c) { return c >= 1 && Math.abs(g * c - t) <= .011; });
+    if (!fit) return false;
+  }
+  return true;
+}
 function readPump_(b) {
-  var stamp = String(b.date || '') + ' ' + String(b.name || b.car || '') + ' ' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'HHmmss');
-  var files = { pump: savePic_(b.pump, stamp + ' pump', b.name), odo: savePic_(b.odo, stamp + ' odometer', b.name) };
+  var stamp = picStamp_(b);
+  var files = b.nosave ? {} : { pump: savePic_(b.pump, stamp + ' pump', b.name), odo: savePic_(b.odo, stamp + ' odometer', b.name) };
   var parts = [{ text:
     'You read gas-station fuel pump displays and car odometers for a fuel log. Reply with JSON only, exactly these keys:\n' +
     '{"gallons": number|null, "price": number|null, "total": number|null, "grade": string|null, "brand": string|null, ' +
@@ -241,9 +263,16 @@ function readPump_(b) {
   if (b.pump) parts.push({ text: 'Photo 1: the fuel pump.' }, { inline_data: { mime_type: 'image/jpeg', data: b.pump } });
   if (b.odo) parts.push({ text: (b.pump ? 'Photo 2' : 'Photo') + ': the instrument cluster / odometer.' }, { inline_data: { mime_type: 'image/jpeg', data: b.odo } });
   var g = gemini_(parts), d = g.data || {};
+  if (!readOk_(b, d)) {   // second look by the full model; keep whichever reading holds together better
+    try {
+      var g2 = gemini_(parts, GEMINI_SECOND), d2 = g2.data || {};
+      var score = function (x) { return (readOk_(b, x) ? 10 : 0) + ['gallons', 'price', 'total', 'odometer'].filter(function (k) { return +x[k] > 0; }).length; };
+      if (score(d2) >= score(d)) { g = g2; d = d2; }
+    } catch (e) { Logger.log('second look failed: ' + e.message); }
+  }
   if (d.swapped) {   // taken the other way round: fix the Drive names and the links
     var tmp = files.pump; files.pump = files.odo; files.odo = tmp;
-    try { if (files.pump) DriveApp.getFileById(files.pump).setName(stamp + ' pump.jpg'); if (files.odo) DriveApp.getFileById(files.odo).setName(stamp + ' odometer.jpg'); } catch (e) {}
+    if (!b.nosave) try { if (files.pump) DriveApp.getFileById(files.pump).setName(stamp + ' pump.jpg'); if (files.odo) DriveApp.getFileById(files.odo).setName(stamp + ' odometer.jpg'); } catch (e) {}
   }
   return { ok: true, read: d, model: g.model, files: files };
 }
@@ -338,6 +367,7 @@ function doPost(e) {
   if (body.action === 'checkpw') return json_({ ok: true, script: SCRIPT_VERSION });
   if (body.action === 'state') return json_(state_());
   if (body.action === 'getphoto') return json_(getPhoto_(String(body.car || '')));
+  if (body.action === 'savepics') return json_(savePics_(body));
   if (body.action === 'getpic') return json_(getPic_(body.id, body.thumb));
   if (body.action === 'readpump') { try { return json_(readPump_(body)); } catch (err) { return json_({ ok: false, error: String(err.message || err) }); } }
   if (body.action === 'epa') { try { return json_(epa_(body.year, body.make, body.model)); } catch (err) { return json_({ ok: false, error: 'epa: ' + String(err.message || err) }); } }

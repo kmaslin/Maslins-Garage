@@ -1393,6 +1393,7 @@ function saveFill(){
   const o=calc().odo;
   const gsel=fillGrade||grade(c);if(c.fuel!==gsel)c.fuel=gsel;
   const x={id:uid(),car:c.id,kind:'fuel',grade:gsel,station:'',stationAddr:'',brand:'',odo:o?o.full:null,date:$('#iDate').value||today(),miles:+m.toFixed(1),gal:+g.toFixed(3),price:+p.toFixed(3),city:+$('#iCity').value,partial:$('#iPartial').checked,missed:$('#iMissed').checked,note:$('#iNote').value.trim(),t:Date.now()};
+  if(shot.read&&shot.car===c.id&&shot.savePr){const pend=shot.savePr;pend.then(f=>{if(!f)return;let ch=0;if(f.pump&&!x.pumpPhoto){x.pumpPhoto=f.pump;ch=1}if(f.odo&&!x.odoPhoto){x.odoPhoto=f.odo;ch=1}if(ch&&S.fuel.includes(x))save()})}
   if(shot.read&&shot.car===c.id){if(shot.files.pump)x.pumpPhoto=shot.files.pump;if(shot.files.odo)x.odoPhoto=shot.files.odo;if(shot.read.brand){x.photoBrand=shot.read.brand;x.brand=shot.read.brand}}
   stSeq++;stHint('');
   shot=newShot();   // (not shotReset: a location read from the photo is still needed for the station lookup)
@@ -1468,7 +1469,7 @@ async function shotRead(){
   const b64=d=>d?d.split(',')[1]:'';
   // After a retake, only the new photo goes (the other one's numbers are already in hand).
   let send=['pump','odo'].filter(k=>shot[k]&&!shot.sent[k]);if(!send.length)send=['pump','odo'].filter(k=>shot[k]);
-  let r;try{r=await api({action:'readpump',pw:ls.get(PWKEY)||'',car:c.id,name:c.name,date:$('#iDate').value||today(),pump:send.includes('pump')?b64(shot.pump):'',odo:send.includes('odo')?b64(shot.odo):'',
+  let r;try{r=await api({action:'readpump',pw:ls.get(PWKEY)||'',car:c.id,name:c.name,date:$('#iDate').value||today(),nosave:1,pump:send.includes('pump')?b64(shot.pump):'',odo:send.includes('odo')?b64(shot.odo):'',
     lastOdo:st.odo||0,lastPrice:st.f?.[st.f.length-1]?.price||0},35000)}catch(err){r={ok:false,error:err.name==='AbortError'?'slow':navigator.onLine?'no answer from the sheet':'no signal'}}
   if(!r||!r.ok){const why=String(r?.error||'');
     return shotSheet(/unknown|bad action/.test(why)?'The sheet’s script needs the new version (see the chat).':why==='slow'?'Gemini is slow right now (Google’s servers are busy). Tap Read to try again, or close this and type the numbers.':/no Gemini key/.test(why)?'The script has no Gemini key yet (Script properties → GEMINI_KEY).':/API.key/i.test(why)?'Gemini didn’t accept the key. Check GEMINI_KEY in Script properties.':`Couldn’t read the photos: ${esc(why)}. Type the numbers instead.`)}
@@ -1477,6 +1478,12 @@ async function shotRead(){
   for(const k of send)shot.sent[k]=true;
   const prev={...(shot.read||{})};if(send.includes('pump'))['gallons','price','total','grade','brand'].forEach(k=>delete prev[k]);if(send.includes('odo'))delete prev.odometer;shot.read={...prev};for(const k in d)if(d[k]!=null&&d[k]!=='')shot.read[k]=d[k];
   for(const k in r.files||{})if(r.files[k])shot.files[k]=r.files[k];
+  // The photos go to Drive in a second call, after the reading, so the numbers come back sooner. If the fill-up is
+  // saved first, the photo links are added to it when this finishes.
+  if(!(r.files&&Object.keys(r.files).length)){const mine=shot,body={action:'savepics',pw:ls.get(PWKEY)||'',name:c.name,date:$('#iDate').value||today()};
+    for(const k of send)if(shot[k])body[k]=b64(shot[k]);
+    const pr=api(body,60000).then(q=>{if(q&&q.ok){for(const k in q.files||{})if(q.files[k])mine.files[k]=q.files[k];return mine.files}return null}).catch(()=>null);
+    mine.savePr=Promise.all([mine.savePr,pr]).then(()=>mine.files)}
   const R=shot.read,has=v=>+v>0,gotPump=['gallons','price','total'].filter(k=>has(R[k])).length>=2,badOdo=has(R.odometer)&&!okOdo(+R.odometer,st),gotOdo=has(R.odometer)&&!badOdo;
   if(badOdo){d.odo_issue='not_odo';shot.sent.odo=false}
   shot.bad={};const tips=[];
