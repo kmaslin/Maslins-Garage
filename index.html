@@ -156,6 +156,10 @@ h2{font-size:24px;margin:0 0 10px}
 .tires .tl{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.08em;flex-basis:100%;margin-bottom:-6px}
 .si .parts{margin-top:4px;color:var(--ink);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 #svcDue{display:none;margin:0 0 8px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:14px;line-height:1.3;cursor:pointer;flex:none}#svcDue.on{display:block}#svcDue b{color:var(--warn)}#svcDue.over b{color:var(--bad)}
+#svcSafety h2{margin:0 0 6px}#svcSafety .rc{border-top:1px solid var(--line);padding:10px 0}#svcSafety .rc:first-of-type{border-top:0}
+#svcSafety .rc b{font-size:15px}#svcSafety .tag{display:inline-block;font-size:11px;font-weight:700;padding:1px 6px;border-radius:6px;background:var(--bad);color:#fff;margin-right:6px;vertical-align:1px}
+#svcSafety details summary{cursor:pointer;color:var(--mute);font-size:13px;margin-top:4px}#svcSafety details p{font-size:14px;margin:6px 0 0}
+#svcSafety .links{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}#svcSafety .links .btn{flex:1 1 auto}
 .saveRow{display:flex;gap:8px;flex:none}.saveRow .save{flex:1;width:auto}
 .cam{flex:none;width:clamp(52px,7.4dvh,62px);height:clamp(52px,7.4dvh,62px);margin:0 0 5px;border-radius:16px;display:grid;place-items:center;color:var(--ink,inherit)}
 .cam svg{width:26px;height:26px}.cam:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ledge)}
@@ -329,6 +333,7 @@ td.note{text-align:left;color:var(--mute);font-size:13px}
   <div class="card tires" id="svcTires"></div>
   <div class="banner" id="svcBanner"></div>
   <div class="svc" id="svcList"></div>
+  <div class="card" id="svcSafety" style="margin-top:12px"></div>
   <div class="tools" style="margin-top:12px"><button class="btn" id="addSvcItem">+ Custom reminder</button><button class="btn" id="addSvcRec">+ Log other service</button></div>
   <div class="card hist"><h2>Service history</h2><div id="svcHist"></div></div>
 </div></section>
@@ -544,6 +549,7 @@ async function load(){
       {const r=estimateMissed();if(r.made.length||r.cleared.length){save();toast(`Missed fill-ups: added ${r.made.length} estimated${r.cleared.length?` · ${r.cleared.length} weren’t really missed`:''}`)}}
       // One-time: EPA ratings for the 2026 Outback XT (fueleconomy.gov: 21 city / 29 hwy / 24 combined; the automatic lookup missed it)
       {const ob=S.cars.find(c=>c.id==='outback26');if(ob&&!ob.epa){Object.assign(ob,{epa:24,epaCity:21,epaHwy:29});save()}}
+      setTimeout(()=>loadSafety(),1500);   // recalls for the banner (at most every 6 hours)
       // One-time (Dec 2026): the stored odometer offset had drifted from the real readings on most cars (a leftover from
       // first fill-ups being reset to 0 miles), so it now matches each car's latest reading.
       if(!ls.get('maslingarage.mig.odofix')){for(const c of S.cars){const st=stats(c),lf=[...st.f].reverse().find(x=>x.odo>0);
@@ -1179,14 +1185,35 @@ const ymdL=d=>d instanceof Date?`${d.getFullYear()}-${String(d.getMonth()+1).pad
 function renderDue(c,st){const el=$('#svcDue');if(!el)return;
   const due=(c.schedule||[]).map(it=>({it,s:svcStatus(c,it,st.odo)})).filter(({s})=>s.last&&(s.state==='over'||(s.remMi!=null&&s.remMi<=500)||(s.remD!=null&&s.remD<=31)))
     .sort((a,b)=>Math.min(a.s.remMi??1e9,(a.s.remD??1e9)*30)-Math.min(b.s.remMi??1e9,(b.s.remD??1e9)*30));
+  const nr=(safety[c.id]?.recalls||[]).filter(isNewRecall);
+  if(nr.length){el.className='on over';el.innerHTML=`⚠ <b>New recall</b> for the ${esc(c.model||c.name)} · ${esc(titleCase(String(nr[0].component).split(':')[0]))}${nr.length>1?` <span class="mute">· +${nr.length-1} more</span>`:''}`;return}
   if(!due.length){el.className='';el.innerHTML='';return}
   const {it,s}=due[0],over=s.state==='over',bits=[];
   if(over){if(s.remD!=null&&s.remD<=0)bits.push(`since ${fd(ymdL(s.dueDate))}`);if(s.remMi!=null&&s.remMi<=0)bits.push(`${n0(-s.remMi)} mi past`)}
   else{if(s.remMi!=null)bits.push(`in ${n0(Math.max(0,s.remMi))} mi`);if(s.remD!=null)bits.push(`by ${fd(ymdL(s.dueDate))}`)}
   el.className='on'+(over?' over':'');el.innerHTML=`🔧 <b>${esc(it.name)}</b> ${over?'overdue':'due'} ${bits.join(over?' · ':' or ')}${due.length>1?` <span class="mute">· +${due.length-1} more</span>`:''}`}
 $('#svcDue').addEventListener('click',()=>{const b=document.querySelector('#nav [data-v=svc]');b?.click()});
+// ---- Recalls & owner complaints: checked weekly by the sheet's script (NHTSA data, by year / make / model) ----
+const SAFEK='maslingarage.safety';let safety=ls.get(SAFEK)||{},safetyAt=0;
+const isNewRecall=r=>r.first&&days(pd(r.first),pd(today()))<=60;
+async function loadSafety(check){if(!CONFIG.api)return;if(!check&&Date.now()-safetyAt<6*36e5)return;safetyAt=Date.now();
+  try{const r=await api({action:'safety',pw:ls.get(PWKEY)||'',check:check||''},check?60000:20000);if(r&&r.ok&&r.safety){safety=r.safety;ls.set(SAFEK,safety);render()}
+    else if(check)toast(/unknown|bad action/.test(r?.error||'')?'The sheet’s script needs v6.1 for recall checks':'Couldn’t check recalls right now')}
+  catch(e){if(check)toast('Couldn’t check recalls right now')}}
+const slugCar=c=>`${c.year}-${c.make}-${c.model}`.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+function renderSafety(c){const el=$('#svcSafety');if(!el)return;const d=safety[c.id];
+  const links=`<div class="links">${c.vin?`<a class="btn" href="https://www.nhtsa.gov/recalls?vin=${encodeURIComponent(c.vin)}" target="_blank" rel="noopener">Open recalls on this VIN</a>`:''}<a class="btn" href="https://www.autosafety.org/vehicle-safety-check/${slugCar(c)}" target="_blank" rel="noopener">Service bulletins</a><button type="button" class="btn" id="sfNow">Check now</button></div>`;
+  if(!d){el.innerHTML=`<h2>Recalls &amp; known issues</h2><p class="sm mute">Not checked yet. The sheet checks NHTSA every week once it’s on script v6.1.</p>${c.vin?'':'<p class="sm mute">Add the VIN in Edit car to check whether recalls were done on this exact car.</p>'}${links}`;}
+  else{const rs=d.recalls||[],cp=d.complaints||{};
+    el.innerHTML=`<h2>Recalls &amp; known issues</h2><p class="sm mute" style="margin-top:0">${esc(fullName(c))} · NHTSA, checked ${fd(String(d.at).slice(0,10))}</p>
+    ${rs.length?rs.map(r=>`<div class="rc">${isNewRecall(r)?'<span class="tag">NEW</span>':''}<b>${esc(titleCase(String(r.component).split(':')[0]))}</b> <span class="sm mute">· ${r.date?fd(r.date):''} · #${esc(r.id)}</span>
+      ${r.park?'<p class="sm" style="color:var(--bad);margin:4px 0 0">⚠ The maker advises not driving or parking indoors until it’s fixed.</p>':''}
+      <details><summary>What it is and the fix</summary><p>${esc(r.summary)}</p>${r.remedy?`<p><b>Fix:</b> ${esc(r.remedy)}</p>`:''}</details></div>`).join(''):'<p class="sm">No recalls for this model year. ✓</p>'}
+    ${cp.count!=null?`<p class="sm" style="margin:10px 0 0">${n0(cp.count)} owner complaint${cp.count===1?'':'s'} to NHTSA for this model year${cp.top?.length?' · most about '+cp.top.map(t=>`${esc(titleCase(t[0]))} (${t[1]})`).join(', '):''}.</p>`:''}
+    ${rs.length&&c.vin?'<p class="sm mute" style="margin:6px 0 0">Recalls are listed for every car of this model. Tap “Open recalls on this VIN” to see which still need doing on yours.</p>':''}${links}`}
+  $('#sfNow').addEventListener('click',()=>{$('#sfNow').textContent='Checking…';$('#sfNow').disabled=true;loadSafety(c.id)})}
 function renderSvc(c,st){
-  renderTires(c);
+  renderTires(c);renderSafety(c);loadSafety();
   $('#svcBanner').innerHTML=c.factory
     ?`<b>${esc(fullName(c))}</b>${c.plate||c.vin?`<span class="sm" style="display:block;margin:2px 0 4px;font-variant-numeric:tabular-nums">${c.plate?'Plate <b>'+esc(c.plate)+'</b>':''}${c.plate&&c.vin?' · ':''}${c.vin?'VIN <b>'+esc(c.vin)+'</b>':''}${c.vinInfo?'<br><span class="mute">'+esc(c.vinInfo)+'</span>':''}</span>`:''} ${esc(c.make||'Factory')} factory schedule${S.svc.some(r=>r.car===c.id)?', with your service history loaded':''}. Countdowns use my recommended interval where it’s shorter than ${esc(c.make||'the factory')}’s. <span class="mute">“No record” means nothing is logged since new. If it was done, tap <b>Done</b> and enter when.</span>`
     :`<b>${esc(c.name)}</b> is on a generic placeholder schedule. Ask Claude to load the factory schedule for the ${esc(fullName(c))}.`;

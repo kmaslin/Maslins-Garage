@@ -1,8 +1,8 @@
 // ============================================================
-// MASLIN GARAGE BACKEND · v6.0 · 2026-12-22 15:30 CT
-// (paid tier: full Gemini Flash reads first (1.2 s in testing), Flash-Lite as backup)
+// MASLIN GARAGE BACKEND · v6.1 · 2026-12-22 23:58 CT
+// (weekly NHTSA recall + complaint check for each car, shown in the app; run setupWeekly once)
 // ============================================================
-var SCRIPT_VERSION = 'v6.0 · 2026-12-22 15:30';
+var SCRIPT_VERSION = 'v6.1 · 2026-12-22 23:58';
 
 /**
  * Maslin Garage — backend for the "Maslin Garage Backend" Google Sheet.
@@ -302,6 +302,56 @@ function sortPhotos() {
   }
   Logger.log('Moved ' + n + ' photos');
 }
+// ---------- Recalls & owner complaints (NHTSA's free data, by year / make / model) ----------
+// Kept in Script Properties per car ("safety_<id>") and shown on the app's Service tab. No email: it all lives in the app.
+function nhtsa_(path) {
+  var r = UrlFetchApp.fetch('https://api.nhtsa.gov/' + path, { muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) throw new Error('NHTSA ' + r.getResponseCode());
+  var j = JSON.parse(r.getContentText()); return j.results || j.Results || [];
+}
+function dmy_(s, dayFirst) {   // NHTSA dates: recalls DD/MM/YYYY, complaints MM/DD/YYYY
+  var m = String(s || '').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); if (!m) return '';
+  var d = dayFirst ? m[1] : m[2], mo = dayFirst ? m[2] : m[1];
+  return m[3] + '-' + ('0' + mo).slice(-2) + '-' + ('0' + d).slice(-2);
+}
+function checkSafety_(c) {
+  var q = 'make=' + encodeURIComponent(c.make) + '&model=' + encodeURIComponent(c.model) + '&modelYear=' + encodeURIComponent(c.year);
+  var props = PropertiesService.getScriptProperties(), key = 'safety_' + c.id, old = {};
+  try { old = JSON.parse(props.getProperty(key) || '{}'); } catch (e) {}
+  var seen = {}; (old.recalls || []).forEach(function (r) { seen[r.id] = r.first; });
+  var today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  var recalls = nhtsa_('recalls/recallsByVehicle?' + q).map(function (r) {
+    return { id: r.NHTSACampaignNumber, date: dmy_(r.ReportReceivedDate, true), component: r.Component || '', summary: String(r.Summary || '').slice(0, 700),
+      remedy: String(r.Remedy || '').slice(0, 400), park: !!(r.parkIt || r.parkOutSide), first: seen[r.NHTSACampaignNumber] || (old.at ? today : '') };
+  }).sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
+  var comp = nhtsa_('complaints/complaintsByVehicle?' + q), tally = {};
+  comp.forEach(function (x) { String(x.components || 'Other').split(',').forEach(function (k) { k = k.trim(); if (k) tally[k] = (tally[k] || 0) + 1; }); });
+  var top = Object.keys(tally).map(function (k) { return [k, tally[k]]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 4);
+  var out = { at: new Date().toISOString(), recalls: recalls, complaints: { count: comp.length, top: top } };
+  var txt = JSON.stringify(out);
+  while (txt.length > 8500 && out.recalls.some(function (r) { return r.summary.length > 200; })) {   // property size limit
+    out.recalls.forEach(function (r) { r.summary = r.summary.slice(0, Math.max(200, r.summary.length - 150)); }); txt = JSON.stringify(out);
+  }
+  props.setProperty(key, txt);
+  return out;
+}
+/** Weekly: checks every owned car. Set it up by running setupWeekly once. */
+function weeklySafety() {
+  readTab_('Cars').filter(function (c) { return c.status !== 'retired' && c.year && c.make && c.model; })
+    .forEach(function (c) { try { checkSafety_(c); } catch (e) { Logger.log(c.name + ': ' + e.message); } });
+}
+/** Run once: adds the weekly check (Mondays, ~6 am) and runs it now. */
+function setupWeekly() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'weeklySafety') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('weeklySafety').timeBased().onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(6).create();
+  weeklySafety(); Logger.log('Weekly recall check set up and run once.');
+}
+function getSafety_(b) {
+  var props = PropertiesService.getScriptProperties(), out = {};
+  readTab_('Cars').forEach(function (c) { var v = props.getProperty('safety_' + c.id); if (v) try { out[c.id] = JSON.parse(v); } catch (e) {} });
+  if (b.check) { var c = readTab_('Cars').filter(function (x) { return x.id === b.check; })[0]; if (c && c.year && c.make && c.model) out[c.id] = checkSafety_(c); }
+  return { ok: true, safety: out };
+}
 /** Times each model once with a tiny question (look in the log). Shows which is quickest right now. */
 function testGeminiAll() {
   var key = PropertiesService.getScriptProperties().getProperty('GEMINI_KEY');
@@ -367,6 +417,7 @@ function doPost(e) {
   if (body.action === 'checkpw') return json_({ ok: true, script: SCRIPT_VERSION });
   if (body.action === 'state') return json_(state_());
   if (body.action === 'getphoto') return json_(getPhoto_(String(body.car || '')));
+  if (body.action === 'safety') { try { return json_(getSafety_(body)); } catch (err) { return json_({ ok: false, error: String(err.message || err) }); } }
   if (body.action === 'savepics') return json_(savePics_(body));
   if (body.action === 'getpic') return json_(getPic_(body.id, body.thumb));
   if (body.action === 'readpump') { try { return json_(readPump_(body)); } catch (err) { return json_({ ok: false, error: String(err.message || err) }); } }
