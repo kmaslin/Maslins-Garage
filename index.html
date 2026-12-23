@@ -150,6 +150,10 @@ h2{font-size:24px;margin:0 0 10px}
 #pv .pvimg{flex:1;min-height:0;display:grid;place-items:center;padding:calc(10px + env(safe-area-inset-top)) 8px 8px}#pv img{max-width:100%;max-height:100%;object-fit:contain}
 #pv .pvbar{display:flex;gap:10px;padding:10px 14px calc(12px + env(safe-area-inset-bottom));align-items:center}#pv .pvbar .btn{flex:1}#pv .pvcap{color:#ccc;font-size:13px;text-align:center;padding:0 10px}
 .phrow{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.phrow:first-child{border-top:0}.phrow .pics{margin:0}
+.tires{display:flex;align-items:center;gap:14px;padding:14px 16px;margin-bottom:12px;cursor:pointer}.tires .tp{row-gap:4px!important}.tires .sedit{width:40px;height:44px;border:0;background:none;display:flex;align-items:center;justify-content:center;color:var(--mute)}.tires .sedit svg{width:18px;height:18px;fill:none;stroke:var(--mute);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tires .tp{display:flex;gap:18px;flex:1;flex-wrap:wrap}.tires .tv{display:flex;flex-direction:column}.tires .tv b{font-size:30px;line-height:1.05;font-variant-numeric:tabular-nums}
+.tires .tv span{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}.tires .tn{font-size:12px;color:var(--mute);margin-top:4px;flex-basis:100%}
+.tires .tl{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.08em;flex-basis:100%;margin-bottom:-6px}
 .saveRow{display:flex;gap:8px;flex:none}.saveRow .save{flex:1;width:auto}
 .cam{flex:none;width:clamp(52px,7.4dvh,62px);height:clamp(52px,7.4dvh,62px);margin:0 0 5px;border-radius:16px;display:grid;place-items:center;color:var(--ink,inherit)}
 .cam svg{width:26px;height:26px}.cam:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ledge)}
@@ -319,6 +323,7 @@ td.note{text-align:left;color:var(--mute);font-size:13px}
 .hist{margin-top:16px}
 </style>
 <section class="view" id="v-svc"><div class="wrap">
+  <div class="card tires" id="svcTires"></div>
   <div class="banner" id="svcBanner"></div>
   <div class="svc" id="svcList"></div>
   <div class="tools" style="margin-top:12px"><button class="btn" id="addSvcItem">+ Custom reminder</button><button class="btn" id="addSvcRec">+ Log other service</button></div>
@@ -430,11 +435,11 @@ const days=(a,b)=>Math.round((b-a)/864e5);
 const CONFIG={api:'https://script.google.com/macros/s/AKfycbyMyTjA8z9T_YuYobmyYqTR6KZGIzJHj-hApdKI6k9vY1plyrrYvaAQ-QgAr4gLvDe8/exec'};
 const LASTSYNC='maslingarage.lastSync',PWKEY='maslingarage.familyPassword',CACHE='maslingarage.cache',PEND='maslingarage.pending';
 const COLS={
-  Cars:['id','name','year','make','model','color','since','mode','cost','odoAdj','odoSet','city','factory','fuel','status','epa','photo','epaCity','epaHwy','trim','owner'],
+  Cars:['id','name','year','make','model','color','since','mode','cost','odoAdj','odoSet','city','factory','fuel','status','epa','photo','epaCity','epaHwy','trim','owner','tireF','tireR','tireSpare','tireNote'],
   Fuel:['id','car','kind','date','odo','miles','gal','price','city','partial','missed','brand','note','cost','t','grade','station','stationAddr','areaCity','areaState','areaZip','lat','lon','est','estMi','pumpPhoto','odoPhoto','photoBrand'],
   Service:['id','car','item','name','date','odo','cost','note','group'],
   Schedule:['key','car','id','name','mi','mo','use','soft','oem','rec','order']};
-const NUMS=new Set(['lat','lon','est','estMi','epa','year','odoAdj','city','odo','miles','gal','price','cost','t','mi','mo','use','order']);
+const NUMS=new Set(['tireF','tireR','tireSpare','lat','lon','est','estMi','epa','year','odoAdj','city','odo','miles','gal','price','cost','t','mi','mo','use','order']);
 const BOOLS=new Set(['odoSet','factory','partial','missed','soft']);
 const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
@@ -536,6 +541,11 @@ async function load(){
       {const r=estimateMissed();if(r.made.length||r.cleared.length){save();toast(`Missed fill-ups: added ${r.made.length} estimated${r.cleared.length?` · ${r.cleared.length} weren’t really missed`:''}`)}}
       // One-time: EPA ratings for the 2026 Outback XT (fueleconomy.gov: 21 city / 29 hwy / 24 combined; the automatic lookup missed it)
       {const ob=S.cars.find(c=>c.id==='outback26');if(ob&&!ob.epa){Object.assign(ob,{epa:24,epaCity:21,epaHwy:29});save()}}
+      // One-time: recommended cold tire pressures (door-sticker spec for the original tire size). [front, rear, spare, note]
+      for(const [id,t] of Object.entries({'bluesteel':[39,39,'','235/35R19'],'nessie':[35,35,35,'265/60R18 · full-size spare'],'outback26':[35,33,'','225/55R19 · check the door sticker on this new model'],
+        'cx9':[34,34,60,'255/50R20 · compact spare'],'n53okm2t':[37,37,'','225/40R18'],'uvvua9zk':[36,42,'','120/70ZR17 front · 190/50ZR17 rear'],'eb89c9lg':[30,30,60,'225/65R17 · compact spare'],
+        '5kjonhng':[36,36,60,'225/55R19 · compact spare'],'k00thajs':[35,35,60,'235/65R18 · compact spare'],'tmlv7nmr':[35,35,'','P265/70R17']})){
+        const c=S.cars.find(x=>x.id===id);if(c&&!c.tireF&&!c.tireR){Object.assign(c,{tireF:t[0],tireR:t[1],tireSpare:t[2],tireNote:t[3]});save()}}
       // One-time: EPA ratings for cars that had none (fueleconomy.gov was down; versions picked by each car's real MPG)
       for(const [id,e] of Object.entries({'eb89c9lg':[20,27,23],'5kjonhng':[26,33,29],'k00thajs':[18,25,21],'tmlv7nmr':[12,16,14]})){
         const c=S.cars.find(x=>x.id===id);if(c&&!c.epa){Object.assign(c,{epaCity:e[0],epaHwy:e[1],epa:e[2]});save()}}
@@ -1107,7 +1117,18 @@ function renderLog(c,st){
     :`<tr data-id="${x.id}"${x.est?' class="est"':''}><td>${fd(x.date)}${x.note&&!x.est?' <span class="mute sm">✎</span>':''}${x.est?'<br><span class="mute" style="font-size:12px">Estimated</span>':''}${!x.est&&(x.station||x.brand||x.areaCity)?`<br><span class="mute" style="font-size:12px">${esc(stLabel(x.station,x.brand))}${(x.station||x.brand)&&x.areaCity?', ':''}${esc(x.areaCity||'')}</span>`:''}</td><td>${x.miles}</td><td>${x.gal.toFixed(3)}</td><td>${x.mpg!=null?(x.est?'~':'')+x.mpg.toFixed(2):x.partial?(x.tankMpg!=null?`<span class="mute" title="partial fill · MPG of its tank">${x.tankMpg.toFixed(2)}ᵖ</span>`:'partial'):x.first?'<span class="mute" title="No earlier fill-up to measure from">first</span>':'—'}</td><td>${x.price.toFixed(3)}</td><td>${money(x.gal*x.price)}</td></tr>`).join('')||'<tr><td colspan="6" class="mute">Nothing matches.</td></tr>';
 }
 
+// Recommended cold tire pressures, at the top of Service (the door-sticker numbers). Tap to change.
+function renderTires(c){const el=$('#svcTires');if(!el)return;
+  if(!c.tireF&&!c.tireR){el.innerHTML=`<div class="tp"><span class="tl">Tire pressure</span><span class="sm mute">Not set yet. Tap to add the numbers from the driver’s door sticker.</span></div><button class="sedit" data-tires aria-label="Set tire pressures">${PEN_SVG}</button>`;return}
+  const v=(n,l)=>n?`<div class="tv"><b>${n}</b><span>${l} psi</span></div>`:'';
+  el.innerHTML=`<div class="tp"><span class="tl">Tire pressure · cold</span>${c.tireF===c.tireR?v(c.tireF,'Front & rear'):v(c.tireF,'Front')+v(c.tireR,'Rear')}${v(c.tireSpare,'Spare')}${c.tireNote?`<span class="tn">${esc(c.tireNote)}</span>`:''}</div><button class="sedit" data-tires aria-label="Edit tire pressures">${PEN_SVG}</button>`}
+document.addEventListener('click',e=>{if(!e.target.closest('[data-tires],#svcTires'))return;const c=car();if(!c)return;
+  sheet(hd('Tire pressure')+`<p class="sm mute" style="margin-top:0">Cold pressures from the sticker on the driver’s door frame (not the max on the tire).</p>
+  <div class="row3" style="grid-template-columns:1fr 1fr 1fr"><label>Front psi<input id="tF" inputmode="numeric" value="${c.tireF||''}"></label><label>Rear psi<input id="tR" inputmode="numeric" value="${c.tireR||''}"></label><label>Spare psi<input id="tS" inputmode="numeric" value="${c.tireSpare||''}" placeholder="—"></label></div><label>Note (tire size etc.)<input id="tN" value="${esc(c.tireNote||'')}"></label>
+  <div class="acts"><button class="btn pri" id="tSave">Save</button></div>`);
+  $('#tSave').addEventListener('click',()=>{const n=q=>{const x=parseInt($(q).value,10);return x>0&&x<100?x:''};c.tireF=n('#tF');c.tireR=n('#tR');c.tireSpare=n('#tS');c.tireNote=$('#tN').value.trim();save();close();renderTires(c)})});
 function renderSvc(c,st){
+  renderTires(c);
   $('#svcBanner').innerHTML=c.factory
     ?`<b>${esc(fullName(c))}</b> · ${esc(c.make||'Factory')} factory schedule${S.svc.some(r=>r.car===c.id)?', with your service history loaded':''}. Countdowns use my recommended interval where it’s shorter than ${esc(c.make||'the factory')}’s. <span class="mute">“No record” means nothing is logged since new. If it was done, tap <b>Done</b> and enter when.</span>`
     :`<b>${esc(c.name)}</b> is on a generic placeholder schedule. Ask Claude to load the factory schedule for the ${esc(fullName(c))}.`;
