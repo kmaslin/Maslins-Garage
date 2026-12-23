@@ -16,3 +16,7 @@ Keith pastes the Google Apps Script backend by hand, so every backend file you g
 4. The script returns `SCRIPT_VERSION` in its responses (as `script`), and the app shows it in Settings or the footer, so Keith can confirm which version is actually deployed (not just pasted). If the script doesn't report one, the app says "v? (older script)".
 5. Keep the current backend source committed in this repo under `backend/` (no secrets in it: passwords and API keys live in Script Properties), so it's never lost between chats.
 6. Remind him that pasting isn't enough: Deploy → Manage deployments → edit → Version: New version → Deploy.
+
+## Weekly parts sweep (scheduled Claude task)
+`parts.json` in the repo root maps car id → service item id → parts text (part numbers, spec, amount). The app fills
+only blank Parts lines from it. It must never contain a VIN, plate or anything personal: this repo is public.

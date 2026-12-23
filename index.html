@@ -550,6 +550,7 @@ async function load(){
       // One-time: EPA ratings for the 2026 Outback XT (fueleconomy.gov: 21 city / 29 hwy / 24 combined; the automatic lookup missed it)
       {const ob=S.cars.find(c=>c.id==='outback26');if(ob&&!ob.epa){Object.assign(ob,{epa:24,epaCity:21,epaHwy:29});save()}}
       setTimeout(()=>loadSafety(),1500);   // recalls for the banner (at most every 6 hours)
+      setTimeout(()=>loadParts(),2500);    // part numbers found by the weekly Claude parts sweep
       // One-time (Dec 2026): the stored odometer offset had drifted from the real readings on most cars (a leftover from
       // first fill-ups being reset to 0 miles), so it now matches each car's latest reading.
       if(!ls.get('maslingarage.mig.odofix')){for(const c of S.cars){const st=stats(c),lf=[...st.f].reverse().find(x=>x.odo>0);
@@ -1193,6 +1194,12 @@ function renderDue(c,st){const el=$('#svcDue');if(!el)return;
   else{if(s.remMi!=null)bits.push(`in ${n0(Math.max(0,s.remMi))} mi`);if(s.remD!=null)bits.push(`by ${fd(ymdL(s.dueDate))}`)}
   el.className='on'+(over?' over':'');el.innerHTML=`🔧 <b>${esc(it.name)}</b> ${over?'overdue':'due'} ${bits.join(over?' · ':' or ')}${due.length>1?` <span class="mute">· +${due.length-1} more</span>`:''}`}
 $('#svcDue').addEventListener('click',()=>{const b=document.querySelector('#nav [data-v=svc]');b?.click()});
+// ---- Part numbers from the weekly Claude parts sweep ----
+// The sweep writes parts.json (car id → service item id → text; no VINs) next to this page. Anything found fills in
+// only blank Parts lines, so nothing typed by hand is ever replaced. Filled lines then save to the sheet as usual.
+async function loadParts(){try{const r=await fetch('parts.json?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;const P=await r.json();let n=0;
+  for(const c of S.cars){const cp=P[c.id];if(!cp)continue;for(const it of c.schedule||[])if(cp[it.id]&&!it.parts){it.parts=cp[it.id];n++}}
+  if(n){save();render()}}catch(e){}}
 // ---- Recalls & owner complaints: checked weekly by the sheet's script (NHTSA data, by year / make / model) ----
 const SAFEK='maslingarage.safety';let safety=ls.get(SAFEK)||{},safetyAt=0;
 const isNewRecall=r=>r.first&&days(pd(r.first),pd(today()))<=60;
