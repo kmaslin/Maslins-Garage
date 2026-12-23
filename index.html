@@ -186,7 +186,7 @@ h2{font-size:24px;margin:0 0 10px}
         <label class="win key" id="wT"><span class="kl">Total<span class="tag">calculated</span></span><span class="kv"><em>$</em><input id="iTotal" inputmode="decimal" enterkeyhint="next" placeholder="0.00"></span></label>
         <label class="win key" id="wG"><span class="kl">Gallons<span class="tag">calculated</span></span><span class="kv"><input id="iGal" inputmode="numeric" enterkeyhint="next" placeholder="0.000"></span></label>
         <label class="win key" id="wP"><span class="kl">Price / gal<span class="tag">calculated</span></span><span class="kv"><em>$</em><input id="iPrice" inputmode="decimal" enterkeyhint="next" placeholder="0.000"></span></label>
-        <label class="win key odo"><span class="kl"><span id="milesLbl">Odometer</span><button type="button" class="modeBtn" id="modeBtn"></button></span><span class="kv"><em id="odoPre">…</em><input id="iMiles" inputmode="numeric" enterkeyhint="done"></span></label>
+        <label class="win key odo"><span class="kl"><span id="milesLbl">Odometer</span></span><span class="kv"><em id="odoPre">…</em><input id="iMiles" inputmode="numeric" enterkeyhint="done"></span></label>
       </div>
       <div class="grades" id="gradeSeg" role="radiogroup" aria-label="Fuel grade"></div>
       <div class="saveRow"><button type="button" class="key cam" id="camBtn" aria-label="Read pump and odometer photos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg></button><button class="save" id="saveBtn" disabled>Save fill-up</button></div>
@@ -578,6 +578,9 @@ function fills(c){
   let prevOdo=null,pend=[];
   for(const x of f){x.tankMpg=null;x.first=x===f[0];
     const br=lc(x.brand),po=prevOdo;if(x.odo)prevOdo=x.odo;
+    // Miles are always this odometer reading minus the one before (0 for a car's first fill-up), never a typed trip.
+    // (Old missed fill-ups imported from Fuelly keep their trip, used just below.)
+    if(!x.missed&&x.odo>0){const mi=po?Math.round((x.odo-po)*10)/10:0;if(mi>=0)x.miles=mi}
     // After a missed fill-up, trip miles that are clearly shorter than the odometer gap were measured from the
     // unlogged fill-up (Fuelly trip entries), so this tank's MPG is still real. Otherwise it can't be known.
     if(x.missed&&!x.partial&&x.miles>0&&x.odo&&po&&x.odo-po-x.miles>25){x.mm=x.miles;x.mg=x.gal;x.mpg=x.mm/x.mg;x.burn=null;am=0;ag=0;inTank=br||null;continue}
@@ -746,11 +749,7 @@ function render(){
 }
 
 function renderFill(c,st){
-  const mode=c.mode||'odo';
-  $('#milesLbl').textContent=mode==='trip'?'Trip miles':'Odometer';
-  $('#modeBtn').textContent=mode==='trip'?'use odo':'use trip';
-  $('#iMiles').placeholder=mode==='trip'?'0':'– – –';odoPre();
-  $('#iMiles').inputMode=mode==='trip'?'decimal':'numeric';
+  $('#iMiles').placeholder='– – –';odoPre();$('#iMiles').inputMode='numeric';
   if(!fillGrade||fillGradeCar!==c.id){fillGrade=grade(c);fillGradeCar=c.id}
 
   $('#gradeSeg').innerHTML=Object.entries(GRADES).map(([k,v])=>`<button type="button" role="radio" aria-checked="${k===fillGrade}" class="key ${k===fillGrade?'on':''}" data-g="${k}">${k==='midgrade'?'Mid':v[0]}</button>`).join('');
@@ -769,9 +768,9 @@ function renderFill(c,st){
 }
 
 function calc(){
-  const c=car(),st=stats(c),mode=c.mode||'trip';
-  let m=num($('#iMiles').value),odo=null;
-  if(mode==='odo'){const o=inferOdo($('#iMiles').value,st.odo);odo=o;m=o?o.full-st.odo:null}
+  const c=car(),st=stats(c),mode='odo';
+  // Miles always come from the odometer: this reading minus the last one.
+  const o=inferOdo($('#iMiles').value,st.odo),odo=o;let m=o?o.full-st.odo:null;
   const g=num($('#iGal').value),p=num($('#iPrice').value),t=num($('#iTotal').value);
   return {m,g,p,total:t,st,mode,odo,c};
 }
@@ -1158,8 +1157,8 @@ function renderSvc(c,st){
 // Odometer: accept the last few digits and infer the rest from the current reading
 // The digits in front of the odometer box: the part of the reading the app fills in for you
 // (e.g. "80," when you type the last 3 digits of 80,412). Hidden in trip mode or when a full reading is typed.
-function odoPre(){const c=car(),el=$('#odoPre');if(!c||!el)return;const mode=c.mode||'odo',odo=stats(c).odo,raw=$('#iMiles').value.replace(/\D/g,'');
-  if(mode==='trip'||odo<1000){el.style.display='none';return}
+function odoPre(){const c=car(),el=$('#odoPre');if(!c||!el)return;const odo=stats(c).odo,raw=$('#iMiles').value.replace(/\D/g,'');
+  if(odo<1000){el.style.display='none';return}
   const o=raw?inferOdo(raw,odo):null;if(o&&!o.short){el.style.display='none';return}
   const full=o?String(o.full):String(Math.floor(odo)),n=raw?raw.length:3,lead=full.slice(0,full.length-n);
   let f=Number(full).toLocaleString('en-US'),k=n;while(k>0&&f){if(/\d/.test(f.at(-1)))k--;f=f.slice(0,-1)}
@@ -1377,7 +1376,6 @@ $('#iDate').addEventListener('change',()=>render());
 $('#iTotal').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#iGal').focus()}});
 
 $('#iGal').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#iMiles').focus()}});
-$('#modeBtn').addEventListener('click',()=>{const c=car();c.mode=(c.mode||'odo')==='odo'?'trip':'odo';$('#iMiles').value='';save();render();padOpen?padOpen($('#iMiles')):$('#iMiles').focus()});
 // Typo check: compares a new fill-up with this car's recent history before saving.
 // A partial fill looks like this: far fewer gallons than the car usually takes, a normal-length trip, so the MPG
 // comes out much too high. (A missed fill-up is the other way round: normal gallons, a very long trip.)
@@ -1406,7 +1404,7 @@ function fillIssues(c,m,g,p,short){
 $('#fillForm').addEventListener('submit',e=>{
   e.preventDefault();const {m,g,p,odo}=calc();if(!(m>0&&g>0&&p>0))return;
   if(!$('#iPartial').checked&&!$('#iMissed').checked&&looksPartial(car(),m,g)){$('#iPartial').checked=true;autoPartial=true}
-  const st1=stats(car()),firstRead=(car().mode||'odo')==='odo'&&!st1.odo&&!st1.f?.length;
+  const st1=stats(car()),firstRead=!st1.odo&&!st1.f?.length;
   const iss=e.submitter?.dataset.ok||firstRead?{list:[]}:fillIssues(car(),m,g,p,odo?.short);
   if(iss.list.length){
     sheet(hd('Double-check this fill-up')+`<ul style="padding-left:18px;margin:0">${iss.list.map(t=>`<li style="margin:6px 0">${esc(t)}</li>`).join('')}</ul><div class="acts" style="flex-wrap:wrap"><button type="button" class="btn" id="ckFix">Fix it</button>${iss.trip?'<button type="button" class="btn" id="ckMiss">Missed a fill-up</button>':''}<button type="button" class="btn pri" id="ckOk">Save anyway</button></div>${iss.trip?'<p class="sm mute">“Missed a fill-up” saves it without counting MPG for this tank.</p>':''}`);
@@ -1429,7 +1427,7 @@ function saveFill(){
   stSeq++;stHint('');
   shot=newShot();   // (not shotReset: a location read from the photo is still needed for the station lookup)
   // A car's first reading only sets its odometer: no trip miles yet (MPG starts with the next fill-up).
-  const st0=stats(c);if((c.mode||'odo')==='odo'&&!st0.odo&&!st0.f?.length&&o){x.miles=0;c.odoAdj=o.full;c.odoSet=true}
+  const st0=stats(c);if(!st0.odo&&!st0.f?.length&&o){x.miles=0;c.odoAdj=o.full;c.odoSet=true}
   S.fuel.push(x);save();
   ['#iMiles','#iGal','#iTotal','#iPrice','#iNote'].forEach(s=>{$(s).value=''});edits=[];for(const k in PW)$(PW[k]).classList.remove('auto');delete $('#iCity').dataset.touched;$('#iPartial').checked=$('#iMissed').checked=false;$('#iDate').value=today();
   document.activeElement?.blur();render();
@@ -1556,9 +1554,8 @@ function applyRead(d,c,st){
   else if(p&&Math.round(p*1000)%10!==9)nine=`\n$${p.toFixed(3)}/gal doesn’t end in 9 · check it`;
   // Odometer: the full reading (no last-3-digit guessing). In trip mode, use the trip meter or the difference.
   // Only the odometer is used, never a trip meter. In trip mode the trip is the odometer minus the last reading.
-  const odo=okOdo(n(d.odometer),st),mode=c.mode||'odo';let mi=null;
-  if(mode==='odo'&&odo)mi=String(Math.round(odo));
-  else if(mode==='trip'&&odo&&st.odo)mi=String(Math.round((odo-st.odo)*10)/10);
+  const odo=okOdo(n(d.odometer),st);let mi=null;
+  if(odo)mi=String(Math.round(odo));
   if(mi){$('#iMiles').value=mi;odoPre();got.push('m')}
   const gr=String(d.grade||'').toLowerCase(),oct=+(gr.match(/\d{2}/)||[0])[0];
   const gk=/diesel/.test(gr)?'diesel':oct>=91||/prem|super|ultra|plus 9[13]/.test(gr)?'premium':oct===89||oct===88||oct===90||/mid|plus/.test(gr)?'midgrade':oct===87||oct===86||oct===85||/reg|unlead/.test(gr)?'regular':null;
@@ -1681,7 +1678,7 @@ function garage(){
 
 // Odometer
 $('#odoSet').addEventListener('click',()=>{const st=stats(car());
-  sheet(hd('Set odometer')+`<p class="sm mute">This keeps the service tracking accurate. Trip miles you log are added to it from here on.</p><form id="oF"><label>Current odometer reading<input id="oV" inputmode="numeric" value="${Math.round(st.odo)}"></label><div class="acts"><button class="btn pri">Save</button></div></form>`);
+  sheet(hd('Set odometer')+`<p class="sm mute">This keeps the service tracking accurate. Each fill-up’s odometer reading updates it from then on.</p><form id="oF"><label>Current odometer reading<input id="oV" inputmode="numeric" value="${Math.round(st.odo)}"></label><div class="acts"><button class="btn pri">Save</button></div></form>`);
   $('#oF').addEventListener('submit',e=>{e.preventDefault();const v=num($('#oV').value);if(v==null)return;const c=car();c.odoAdj=v-stats(c).miles;c.odoSet=true;c.odoSetV=v;c.odoSetT=Date.now();save();close();render()})});
 
 // Log edit
@@ -1691,8 +1688,8 @@ function editEntry(id){
   if(x.kind==='note')return noteSheet(x);
   sheet(hd('Edit fill-up')+`<form id="eF" class="ef">
   <div class="row"><label>Date<input type="date" id="eD" value="${x.date}"></label><label>Odometer<input id="eO" inputmode="numeric" value="${x.odo||''}" placeholder="—"></label></div>
-  <div class="row"><label>Trip miles<input id="eM" inputmode="decimal" value="${x.miles}"></label><label>Gallons<input id="eG" inputmode="decimal" value="${x.gal}"></label></div>
-  <p class="sm mute" style="margin:-4px 0 8px">Changing the odometer also updates trip miles here and on the next fill-up.</p>
+  <div class="row"><label>Gallons<input id="eG" inputmode="decimal" value="${x.gal}"></label><label>Miles<input value="${n0(x.miles)}" readonly tabindex="-1" style="opacity:.6"></label></div>
+  <p class="sm mute" style="margin:-4px 0 8px">Miles come from the odometer: this reading minus the one before.</p>
   <div class="row"><label>$ / gal<input id="eP" inputmode="decimal" value="${x.price}"></label><label>City %<input id="eC" inputmode="numeric" value="${x.city??50}"></label></div>
   <div class="row"><label>Fuel grade<select id="eGr">${Object.entries(GRADES).map(([k,v])=>`<option value="${k}" ${(x.grade||grade(car()))===k?'selected':''}>${v[0]}</option>`).join('')}</select></label><span></span></div>
   <div class="row"><label>Station<input id="eSt" value="${esc(x.station||(x.brand&&!x.stationAddr?x.brand:''))}" placeholder="Buc-ee’s, H-E-B…"></label><label>Fuel brand<input id="eBr" value="${esc(x.brand||'')}" placeholder="Valero…"></label></div>
@@ -1705,11 +1702,9 @@ function editEntry(id){
   <div class="acts efoot"><button type="button" class="btn del" id="eDel">Delete</button><button type="submit" class="btn pri">Save</button></div></form>`);
   $('#eF').addEventListener('submit',e=>{e.preventDefault();document.activeElement?.blur();
     // A changed odometer reading moves trip miles too: this fill-up's (from the one before) and the next one's.
-    const odo=num($('#eO').value)||null,oldOdo=x.odo||null,tripTyped=num($('#eM').value)!==x.miles;
-    if(odo&&odo!==oldOdo){const list=fills(car()),i=list.indexOf(x),pv=list[i-1],nx=list[i+1];
-      if(!tripTyped&&pv?.odo&&odo>pv.odo&&!x.missed)$('#eM').value=odo-pv.odo;
-      if(nx?.odo&&nx.odo>odo&&!nx.missed&&(!oldOdo||nx.miles===nx.odo-oldOdo)){nx.miles=nx.odo-odo;nx.estMi=0}}
-    Object.assign(x,{odo:odo||x.odo||'',date:$('#eD').value,miles:num($('#eM').value)||0,gal:num($('#eG').value)||0,price:num($('#eP').value)||0,city:num($('#eC').value)??50,grade:$('#eGr').value,station:$('#eSt').value.trim(),brand:$('#eBr').value.trim()||$('#eSt').value.trim(),stationAddr:$('#eSa').value.trim(),areaCity:$('#eCi').value.trim(),areaState:($('#eSs').value.trim().match(/[A-Za-z]{2}/)||[''])[0].toUpperCase(),areaZip:($('#eSz').value.match(/\d{5}/)||[''])[0],note:$('#eN').value.trim(),partial:$('#eX').checked,missed:$('#eMs').checked,est:0});
+    const odo=num($('#eO').value)||null,oldOdo=x.odo||null;
+    if(odo&&odo!==oldOdo){const list=fills(car()),i=list.indexOf(x),nx=list[i+1];if(nx)nx.estMi=0}
+    Object.assign(x,{odo:odo||x.odo||'',date:$('#eD').value,gal:num($('#eG').value)||0,price:num($('#eP').value)||0,city:num($('#eC').value)??50,grade:$('#eGr').value,station:$('#eSt').value.trim(),brand:$('#eBr').value.trim()||$('#eSt').value.trim(),stationAddr:$('#eSa').value.trim(),areaCity:$('#eCi').value.trim(),areaState:($('#eSs').value.trim().match(/[A-Za-z]{2}/)||[''])[0].toUpperCase(),areaZip:($('#eSz').value.match(/\d{5}/)||[''])[0],note:$('#eN').value.trim(),partial:$('#eX').checked,missed:$('#eMs').checked,est:0});
     // An edited estimate is a real fill-up now: drop the automatic note too.
     if(x.note==='Estimated: missed fill-up')x.note='';reEstimateAround(car(),x);save();close();render();toast('Fill-up updated')});
   $('#eDel').addEventListener('click',()=>{const i=S.fuel.indexOf(x);S.fuel.splice(i,1);save();close();render();toast('Fill-up deleted',()=>{S.fuel.splice(i,0,x);save();render()})});
@@ -2041,7 +2036,7 @@ pill();render();openLink();load();fitCard(true);
   function open(el){if(cur)cur.closest('.win').classList.remove('act');cur=el;fresh=true;el.closest('.win').classList.add('act');
     el.dispatchEvent(new FocusEvent('focus')); // resets the cash-register entry for this box, as a real tap did
     pad.classList.add('on');pad.setAttribute('aria-hidden','false');document.body.classList.add('padOn');
-    $('#npDot').disabled=el.id==='iMiles'&&(car()?.mode||'odo')==='odo';
+    $('#npDot').disabled=el.id==='iMiles';
     $('#npNext').textContent=el.id==='iMiles'?'Done':'Next';
     if(scrollY)scrollTo(0,0);requestAnimationFrame(layout)}
   padOpen=open;
