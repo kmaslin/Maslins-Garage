@@ -170,8 +170,8 @@ h2{font-size:24px;margin:0 0 10px}
 .shot{position:relative;aspect-ratio:3/4;border-radius:14px;border:1px dashed var(--pline,#8886);display:grid;place-items:center;text-align:center;font-weight:600;overflow:hidden;background:none;color:inherit;padding:0}
 .shot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.shot span{position:relative;padding:6px 8px;border-radius:10px;background:#0008;color:#fff;font-size:14px}
 .shot.empty span{background:none;color:var(--mute)}.shot.bad{border:2px solid var(--bad)}.shot.bad span{background:var(--bad)}
-@media (max-height:720px){.cam{width:46px;height:46px}}
-@media (max-height:720px){.pump:has(#svcDue.on) .gauge{min-height:128px}.pump:has(#svcDue.on) .gauge svg{min-height:80px}.pump{gap:6px}.gauge{min-height:150px;padding:8px 12px 4px}.gauge svg{min-height:96px;margin-top:-4px}.gtop b{font-size:15px}.gtop span{font-size:12.5px}.hint{font-size:12.5px}.win{height:56px;padding:5px 10px 3px}.win .kl{font-size:12.5px}.win input{font-size:28px}.win em{font-size:24px}.pgrid{gap:10px 8px}.grades button{height:36px;font-size:14px}.save{height:46px;font-size:18px}.more summary{min-height:34px;font-size:13px}}
+@media (max-height:720px){.hint:has(>.lastrd:only-child){display:none}.cam{width:46px;height:46px}}
+@media (max-height:720px){.pump:has(#svcDue.on) .gauge{min-height:128px}.pump:has(#svcDue.on) .gauge svg{min-height:80px}.pump{gap:6px}.gauge{min-height:150px;padding:8px 12px 4px}.gauge svg{min-height:96px}.gtop b{font-size:15px}.gtop span{font-size:12.5px}.hint{font-size:12.5px}.win{height:56px;padding:5px 10px 3px}.win .kl{font-size:12.5px}.win input{font-size:28px}.win em{font-size:24px}.pgrid{gap:10px 8px}.grades button{height:36px;font-size:14px}.save{height:46px;font-size:18px}.more summary{min-height:34px;font-size:13px}}
 </style>
 <div id="pv" role="dialog" aria-label="Photo"><div class="pvimg"><img id="pvImg" alt=""></div><p class="pvcap" id="pvCap"></p><div class="pvbar"><button type="button" class="btn" id="pvSave">Save to Photos</button><button type="button" class="btn pri" id="pvClose">Close</button></div></div>
 <main>
@@ -181,7 +181,7 @@ h2{font-size:24px;margin:0 0 10px}
       <div id="svcDue" role="button" tabindex="0"></div>
       <div class="gauge idle" id="gauge">
         <div class="gtop"><div><b id="pName"></b><span id="pModel"></span></div><div class="odo"><b id="odoTxt"></b><button type="button" id="odoSet">Set odometer</button></div></div>
-        <svg viewBox="0 0 250 182" role="img" aria-labelledby="liveMpg liveSub">
+        <svg viewBox="0 -14 250 196" role="img" aria-labelledby="liveMpg liveSub">
           <path class="trk" id="gTrk"/><path class="fil" id="gFil"/><circle class="knob" id="gKnob" r="6"/>
           <g class="epa" id="gEpa"><line id="gEpaL"/><text id="gEpaT"></text></g>
           <text class="glbl" id="gLbl" x="125" y="70" text-anchor="middle">LAST TANK</text>
@@ -794,7 +794,7 @@ function live(){
   const first=mode==='odo'&&!st.odo&&!st.f?.length;   // no reading yet: this one is the starting point
   if(mode==='odo'&&odo&&first)h.innerHTML=`Odometer <b>${n0(odo.full)}</b> · first reading`;
   else if(odo)h.innerHTML=(m>0?`Odometer <b>${n0(odo.full)}</b> · ${n0(m)} mi trip`:`<span style="color:var(--bad)">That’s below the current ${n0(st.odo)} mi. Check the reading or set the odometer.</span>`)+(m>900?' <span style="color:var(--warn)">— check this, it’s a long trip</span>':'');
-  else h.innerHTML=c.odoSet?`Last reading ${n0(st.odo)} mi`:`Odometer not set yet · tap <b>Set odometer</b>`;
+  else h.innerHTML=c.odoSet?`<span class="lastrd">Last reading ${n0(st.odo)} mi</span>`:`Odometer not set yet · tap <b>Set odometer</b>`;
   const partial=$('#iPartial').checked;
   const missed=$('#iMissed').checked,lastM=st.m?.[st.m.length-1]?.mpg;
   const lp=!partial&&!missed&&!first&&looksPartial(c,m,g);
@@ -811,7 +811,11 @@ function live(){
 // The dial's drawing scales with the space it gets; its words shouldn't. Size them in screen pixels.
 function gaugeText(){const sv=$('#gauge svg'),k=sv?.getScreenCTM()?.a;if(!k)return;
   const fs=(sel,px)=>$(sel).style.fontSize=(px/k).toFixed(1)+'px';
-  fs('#gLbl',Math.max(12,11*k));fs('#liveSub',Math.max(14,13*k));fs('#gEpaT',Math.max(12.5,11*k));fs('#liveMpg',Math.max(40,66*k));
+  // floors keep the words readable on a small dial without outgrowing it
+  fs('#gLbl',Math.max(10.5,11*k));fs('#liveSub',Math.max(12,13*k));fs('#gEpaT',Math.max(11,11*k));fs('#liveMpg',Math.max(36,66*k));
+  // the line under the number must fit between the ends of the arc: shrink it to fit (down to 10.5 px)
+  const sub=$('#liveSub'),w=sub.getComputedTextLength?.()||0,max=150;
+  if(w>max){const px=parseFloat(sub.style.fontSize)*k;sub.style.fontSize=(Math.max(10.5,px*max/w)/k).toFixed(1)+'px'}
   // bigger words need a little more room: nudge the label up and the sub-line down as the dial shrinks
   const t=Math.max(0,1-k);$('#gLbl').setAttribute('y',(70-18*t).toFixed(1));$('#liveSub').setAttribute('y',(147+6*t).toFixed(1));}
 new ResizeObserver(()=>gaugeText()).observe($('#gauge'));
@@ -830,8 +834,8 @@ function drawGauge(c,st,mpg,label,sub,idle){
     const L=$('#gEpaL');L.setAttribute('x1',GX+(GR-10)*cs);L.setAttribute('y1',GY-(GR-10)*sn);L.setAttribute('x2',GX+(GR+11)*cs);L.setAttribute('y2',GY-(GR+11)*sn);
     const T=$('#gEpaT'),tx=GX+(GR+20)*cs,ty=GY-(GR+20)*sn;T.textContent='EPA '+epa;T.setAttribute('x',tx);T.setAttribute('y',ty+4);T.setAttribute('text-anchor',cs>.25?'start':cs<-.25?'end':'middle')}
   $('#gLbl').textContent=label;$('#liveMpg').textContent=mpg!=null?mpg.toFixed(1):'—';
-  gaugeText();
   const S2=$('#liveSub');S2.textContent='';for(const part of sub){const t=document.createElementNS('http://www.w3.org/2000/svg','tspan');if(Array.isArray(part)){t.setAttribute('class',part[0]);t.textContent=part[1]}else t.textContent=part;S2.appendChild(t)}
+  gaugeText();
 }
 
 // Period helpers shared by the single-car and combined pages.
