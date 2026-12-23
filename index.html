@@ -950,7 +950,6 @@ function editCar(c){
   <div class="row"><label>EPA combined mpg<input id="ecE" inputmode="decimal" value="${esc(c.epa||'')}" placeholder="e.g. 26"></label><label>Status<select id="ecS"><option value="owned">Owned</option><option value="retired" ${retired(c)?'selected':''}>Retired</option></select></label></div>
   <div class="row"><label>License plate<input id="ecPl" value="${esc(c.plate||'')}" autocapitalize="characters" placeholder="ABC1234"></label><label>VIN<input id="ecV" value="${esc(c.vin||'')}" autocapitalize="characters" maxlength="17" placeholder="17 characters" style="font-variant-numeric:tabular-nums"></label></div>
   <p class="sm" id="ecVinMsg" style="margin:-4px 0 8px">${c.vinInfo?esc(c.vinInfo):''}</p>
-  <label>Current odometer<input id="ecO" inputmode="numeric" value="${Math.round(st.odo)}"></label>
   <div class="acts"><button type="button" class="btn" id="ecX">Cancel</button><button class="btn pri">Save</button></div><p class="sm" id="ecMsg"></p></form>`);
   $('#ecFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{newPhoto=await shrinkImage(f);removePhoto=false;$('#ecPrev').style.backgroundImage=`url('${newPhoto}')`;$('#ecPrev').textContent='';$('#ecRm').hidden=false}catch(x){$('#ecMsg').textContent='Couldn’t read that image.'}});
   $('#ecRm').addEventListener('click',()=>{newPhoto=null;removePhoto=true;$('#ecPrev').style.backgroundImage='';$('#ecPrev').textContent='No photo';$('#ecRm').hidden=true});
@@ -977,7 +976,7 @@ function editCar(c){
       if(!up)setTimeout(()=>toast(why==='offline'?'Photo saved on this phone. It uploads when you’re back online.':'Photo saved on this phone only. It uploads to the sheet once the updated Apps Script is deployed.'),400)}
     if(removePhoto)c.photo='';
     Object.assign(c,{vinInfo:vinDec?vinDec.info:($('#ecV').value.replace(/\s/g,'').toUpperCase()===c.vin?c.vinInfo||'':''),plate:$('#ecPl').value.trim().toUpperCase(),vin:$('#ecV').value.replace(/\s/g,'').toUpperCase(),owner:$('#ecOw').value.trim(),name:$('#ecN').value.trim()||c.name,year:num($('#ecY').value),make:$('#ecMk').value.trim(),model:$('#ecMd').value.trim(),trim:$('#ecTr').value.trim(),color:$('#ecC').value,fuel:$('#ecG').value,status:$('#ecS').value,epa:num($('#ecE').value),epaCity:num($('#ecEc').value),epaHwy:num($('#ecEh').value)});
-    const o=num($('#ecO').value);if(o!=null&&Math.round(o)!==Math.round(st.odo)){c.odoAdj=o-st.miles;c.odoSet=true;c.odoSetV=o;c.odoSetT=Date.now()}
+    
     fillGrade=null;save();close();render();toast('Car updated');
   });
 }
