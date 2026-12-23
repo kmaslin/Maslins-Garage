@@ -351,9 +351,11 @@ nav button.on{color:var(--carT);font-weight:700}
 .sheet h2{display:flex;justify-content:space-between;align-items:center}
 .sheet .x{border:0;background:none;font-size:26px;min-width:44px;min-height:44px;color:var(--mute)}
 .sheet label{display:block;font-size:13px;color:var(--mute);margin-top:10px}
-.sheet input,.sheet select,.sheet textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px;min-height:44px}
+.sheet input,.sheet select,.sheet textarea{color:var(--ink);width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px;min-height:44px}
 .sheet input:not([type=checkbox]),.sheet select{box-sizing:border-box;height:46px;min-height:46px;min-width:0;max-width:100%;display:block;line-height:normal}
 /* iPhone draws date boxes wider and taller than other boxes, with centered text; make them match */
+.sheet input::placeholder,.sheet textarea::placeholder{color:var(--mute);opacity:.55}
+#ecVinMsg{margin:6px 0 10px;color:var(--mute);line-height:1.4}#ecVinMsg:empty{display:none}
 .sheet input[type=date]{-webkit-appearance:none;appearance:none;text-align:left}
 .sheet input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
 .sheet input[type=date]::-webkit-calendar-picker-indicator{margin:0}
@@ -943,7 +945,9 @@ async function decodeVin(v){const r=await fetch(`https://vpic.nhtsa.dot.gov/api/
   const trans=[d.TransmissionSpeeds?d.TransmissionSpeeds+'-speed':'',d.TransmissionStyle?String(d.TransmissionStyle).toLowerCase():''].filter(Boolean).join(' ');
   const drive=d.DriveType?String(d.DriveType).replace(/\/.*$/,'').replace(/^(AWD|4WD|FWD|RWD).*$/,'$1'):'';
   return {year:+d.ModelYear||null,make:titleCase(d.Make),model:d.Model||'',trim:[d.Trim,d.Series].filter(Boolean).join(' ').trim(),
-    info:[`${d.ModelYear||''} ${titleCase(d.Make)} ${d.Model||''}${d.Trim?' '+d.Trim:''}`.trim(),eng,trans,drive,d.PlantCity?'built in '+titleCase(d.PlantCity):''].filter(Boolean).join(' · ')}}
+    info:[`${d.ModelYear||''} ${titleCase(d.Make)} ${d.Model||''}${d.Trim?' '+d.Trim:''}`.trim(),eng,trans,drive,d.PlantCity?'built in '+titleCase(d.PlantCity)+(d.PlantState&&/united states/i.test(d.PlantCountry||'')?', '+titleCase(d.PlantState):d.PlantCountry&&!/united states/i.test(d.PlantCountry)?', '+titleCase(String(d.PlantCountry).replace(/\s*\(.*\)/,'')):''):''].filter(Boolean).join(' · ')}}
+// The decoded line uses the car's own spelling of its model and trim (NHTSA writes "Trailsport", you write "TrailSport").
+const vinShow=(info,c)=>{let t=String(info||'');for(const w of [c.trim,c.model].filter(Boolean))t=t.replace(new RegExp('\\b'+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','i'),w);return t};
 function editCar(c){
   const st=stats(c);let newPhoto=null,removePhoto=false;
   sheet(hd('Edit '+esc(c.name))+`<form id="ecF"><label>Photo</label><div class="photoPrev" id="ecPrev" style="${photoData(c)?`background-image:url('${photoData(c)}')`:''}">${photoData(c)?'':'No photo'}</div>
@@ -955,8 +959,9 @@ function editCar(c){
   <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:10px"><span class="sm mute">EPA ratings</span><button type="button" class="modeBtn" id="ecLook">Look up on fueleconomy.gov</button></div>
   <div class="row"><label>EPA city<input id="ecEc" inputmode="decimal" value="${esc(c.epaCity||'')}" placeholder="23"></label><label>EPA highway<input id="ecEh" inputmode="decimal" value="${esc(c.epaHwy||'')}" placeholder="30"></label></div>
   <div class="row"><label>EPA combined mpg<input id="ecE" inputmode="decimal" value="${esc(c.epa||'')}" placeholder="e.g. 26"></label><label>Status<select id="ecS"><option value="owned">Owned</option><option value="retired" ${retired(c)?'selected':''}>Retired</option></select></label></div>
-  <div class="row"><label>License plate<input id="ecPl" value="${esc(c.plate||'')}" autocapitalize="characters" placeholder="ABC1234"></label><label>VIN<input id="ecV" value="${esc(c.vin||'')}" autocapitalize="characters" maxlength="17" placeholder="17 characters" style="font-variant-numeric:tabular-nums"></label></div>
-  <p class="sm" id="ecVinMsg" style="margin:-4px 0 8px">${c.vinInfo?esc(c.vinInfo):''}</p>
+  <label>License plate<input id="ecPl" value="${esc(c.plate||'')}" autocapitalize="characters" placeholder="ABC1234"></label>
+  <label>VIN<input id="ecV" value="${esc(c.vin||'')}" autocapitalize="characters" maxlength="17" placeholder="17 characters" style="font-variant-numeric:tabular-nums"></label>
+  <p class="sm" id="ecVinMsg">${c.vinInfo?'✓ '+esc(vinShow(c.vinInfo,c)):''}</p>
   <div class="acts"><button type="button" class="btn" id="ecX">Cancel</button><button class="btn pri">Save</button></div><p class="sm" id="ecMsg"></p></form>`);
   $('#ecFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{newPhoto=await shrinkImage(f);removePhoto=false;$('#ecPrev').style.backgroundImage=`url('${newPhoto}')`;$('#ecPrev').textContent='';$('#ecRm').hidden=false}catch(x){$('#ecMsg').textContent='Couldn’t read that image.'}});
   $('#ecRm').addEventListener('click',()=>{newPhoto=null;removePhoto=true;$('#ecPrev').style.backgroundImage='';$('#ecPrev').textContent='No photo';$('#ecRm').hidden=true});
@@ -970,7 +975,7 @@ function editCar(c){
       // Anything the VIN would change is listed (old → new) with a checkbox each; nothing changes until you accept.
       const norm=x=>String(x??'').trim().toLowerCase(),F=[['Year','#ecY',d.year?String(d.year):''],['Make','#ecMk',d.make],['Model','#ecMd',d.model],['Trim','#ecTr',d.trim]]
         .filter(([,q,v])=>v&&norm($(q).value)!==norm(v)&&!(q==='#ecMd'&&norm($(q).value).includes(norm(v))));
-      m.innerHTML=`✓ ${esc(d.info)}`+(F.length?`<div class="vinchg" style="margin-top:8px;padding:10px;border:1px solid var(--line);border-radius:12px"><b class="sm">The VIN says these differ. Update them?</b>
+      m.innerHTML=`✓ ${esc(vinShow(d.info,{model:$('#ecMd').value,trim:$('#ecTr').value}))}`+(F.length?`<div class="vinchg" style="margin-top:8px;padding:10px;border:1px solid var(--line);border-radius:12px"><b class="sm">The VIN says these differ. Update them?</b>
         ${F.map(([l,q,v],i)=>{const cur=$(q).value.trim();return `<label class="chk" style="margin:6px 0 0"><input type="checkbox" data-vf="${i}" checked> ${l}: ${cur?`<span style="text-decoration:line-through" class="mute">${esc(cur)}</span> → `:'<span class="mute">(blank)</span> → '}<b>${esc(v)}</b></label>`}).join('')}
         <div class="acts" style="margin-top:8px"><button type="button" class="btn" id="ecVinKeep">Keep mine</button><button type="button" class="btn pri" id="ecVinUse">Update checked</button></div></div>`:'');
       if(F.length)setTimeout(()=>m.scrollIntoView({block:'nearest',behavior:'smooth'}),50);
@@ -1229,7 +1234,7 @@ function renderSafety(c){const el=$('#svcSafety');if(!el)return;const d=safety[c
 function renderSvc(c,st){
   renderTires(c);renderSafety(c);loadSafety();
   $('#svcBanner').innerHTML=c.factory
-    ?`<b>${esc(fullName(c))}</b>${c.plate||c.vin?`<span class="sm" style="display:block;margin:2px 0 4px;font-variant-numeric:tabular-nums">${c.plate?'Plate <b>'+esc(c.plate)+'</b>':''}${c.plate&&c.vin?' · ':''}${c.vin?'VIN <b>'+esc(c.vin)+'</b>':''}${c.vinInfo?'<br><span class="mute">'+esc(c.vinInfo)+'</span>':''}</span>`:''} ${esc(c.make||'Factory')} factory schedule${S.svc.some(r=>r.car===c.id)?', with your service history loaded':''}. Countdowns use my recommended interval where it’s shorter than ${esc(c.make||'the factory')}’s. <span class="mute">“No record” means nothing is logged since new. If it was done, tap <b>Done</b> and enter when.</span>`
+    ?`<b>${esc(fullName(c))}</b>${c.plate||c.vin?`<span class="sm" style="display:block;margin:2px 0 4px;font-variant-numeric:tabular-nums">${c.plate?'Plate <b>'+esc(c.plate)+'</b>':''}${c.plate&&c.vin?' · ':''}${c.vin?'VIN <b>'+esc(c.vin)+'</b>':''}${c.vinInfo?'<br><span class="mute">'+esc(vinShow(c.vinInfo,c))+'</span>':''}</span>`:''} ${esc(c.make||'Factory')} factory schedule${S.svc.some(r=>r.car===c.id)?', with your service history loaded':''}. Countdowns use my recommended interval where it’s shorter than ${esc(c.make||'the factory')}’s. <span class="mute">“No record” means nothing is logged since new. If it was done, tap <b>Done</b> and enter when.</span>`
     :`<b>${esc(c.name)}</b> is on a generic placeholder schedule. Ask Claude to load the factory schedule for the ${esc(fullName(c))}.`;
   const order={over:0,norec:1,soon:2,unknown:3,ok:4};
   const list=c.schedule.map(it=>({it,s:svcStatus(c,it,st.odo)})).sort((a,b)=>order[a.s.state]-order[b.s.state]);
