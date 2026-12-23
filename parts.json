@@ -5,6 +5,33 @@
   "rdf": "Rear differential: Honda DPSF-II, 1.76 qt",
   "bfl": "Honda Heavy Duty Brake Fluid DOT 3",
   "plug": "Spark plugs 12290-6FB-A01 (NGK DILZKAR7H11H) × 6",
-  "cool": "Honda Long Life Antifreeze/Coolant Type 2, 50/50 premix · about 2.0 gal total"
+  "cool": "Honda Long Life Antifreeze/Coolant Type 2, 50/50 premix · about 2.0 gal total",
+  "rot": "No parts · lug nuts 80 ft-lb (108 N·m) (best guess) · tires 265/60R18",
+  "brk": "Front pads 45022-T90-A01 · rear pads 43022-T90-A01 (listed for 2023–25 Pilot; same for 2026 (best guess))",
+  "cab": "Cabin filter 80292-TYA-A41 (listed for 2023–26 Pilot)",
+  "tbelt": "Timing belt 14400-6FB-A01 (best guess) · water pump and tensioner: order by VIN at the dealer",
+  "tire": "265/60R18 all-terrain (TrailSport)"
+ },
+ "bluesteel": {
+  "rot": "No parts · lug bolts 89 ft-lb (120 N·m) · tires 235/35R19",
+  "brk": "Front pads 5Q0 698 151 K (340 mm rotors, wear sensor incl.) · rear pads 5Q0 698 451 P (310 mm rotors) · rotor sizes 340×30 mm front, 310×22 mm rear",
+  "insp": "Inspection only, no parts",
+  "plug": "Spark plugs 06K 905 601 M (NGK, replaces 601 L) × 4",
+  "tire": "235/35R19 91Y (best guess)",
+  "belt": "Accessory belt 06Q 903 137 A · tensioner 06Q 903 133 E (best guess)"
+ },
+ "outback26": {
+  "rot": "No parts · lug nuts 89 ft-lb (120 N·m) (best guess) · tires 225/55R19 (best guess)",
+  "brk": "Front pads 26296AN04A · rear pads 26696AN00A (best guess): these fit 2020–25; the 2026 is a new model, confirm by VIN",
+  "cab": "Cabin filter 72880FL00A (best guess)",
+  "air": "Engine air filter 16546AA16A (best guess)",
+  "bfl": "Subaru DOT 3 brake fluid (best guess)",
+  "dif": "Rear differential: Subaru 75W-90 GL-5 gear oil, about 0.8 qt · front differential is inside the CVT (best guess)",
+  "cvt": "Subaru High Torque CVT Fluid K0425Y0711 (best guess)",
+  "plug": "Spark plugs 22401AA92A (NGK SILKFR8A6) × 4 (fits 2020–25 2.4 turbo; likely the same (best guess))",
+  "cool": "Subaru Super Coolant (blue), 50/50 premix (best guess)",
+  "wipe": "26 in. driver · 16 in. passenger (best guess)",
+  "bat": "Group size 25 (best guess): check the label on the battery",
+  "tire": "225/55R19 (best guess): check the door sticker"
  }
 }
