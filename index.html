@@ -155,6 +155,7 @@ h2{font-size:24px;margin:0 0 10px}
 .tires .tv span{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}.tires .tn{font-size:12px;color:var(--mute);margin-top:4px;flex-basis:100%}
 .tires .tl{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.08em;flex-basis:100%;margin-bottom:-6px}
 .si .parts{margin-top:4px;color:var(--ink);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.psug{grid-column:1/-1;display:block;width:100%;box-sizing:border-box;margin-top:8px;padding:10px 12px;border:1px solid var(--warn);border-radius:12px;overflow-wrap:anywhere}.psug .psacts{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}.psug .btn{padding:8px 14px;font-size:15px;white-space:nowrap;flex:0 0 auto}
 #svcDue{display:none;margin:0;padding:7px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:14px;line-height:1.3;cursor:pointer;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#svcDue.on{display:block}#svcDue b{color:var(--warn)}#svcDue.over b{color:var(--bad)}
 #svcSafety h2{margin:0 0 6px}#svcSafety .rc{border-top:1px solid var(--line);padding:10px 0}#svcSafety .rc:first-of-type{border-top:0}
 #svcSafety .rc b{font-size:15px}#svcSafety .tag{display:inline-block;font-size:11px;font-weight:700;padding:1px 6px;border-radius:6px;background:var(--bad);color:#fff;margin-right:6px;vertical-align:1px}
@@ -448,7 +449,7 @@ const COLS={
   Cars:['id','name','year','make','model','color','since','mode','cost','odoAdj','odoSet','city','factory','fuel','status','epa','photo','epaCity','epaHwy','trim','owner','tireF','tireR','tireSpare','tireNote','odoSetV','odoSetT','vin','plate','vinInfo','startOdo'],
   Fuel:['id','car','kind','date','odo','miles','gal','price','city','partial','missed','brand','note','cost','t','grade','station','stationAddr','areaCity','areaState','areaZip','lat','lon','est','estMi','pumpPhoto','odoPhoto','photoBrand'],
   Service:['id','car','item','name','date','odo','cost','note','group'],
-  Schedule:['key','car','id','name','mi','mo','use','soft','oem','rec','order','parts']};
+  Schedule:['key','car','id','name','mi','mo','use','soft','oem','rec','order','parts','partsSrc','partsDismiss']};
 const NUMS=new Set(['startOdo','odoSetV','odoSetT','tireF','tireR','tireSpare','lat','lon','est','estMi','epa','year','odoAdj','city','odo','miles','gal','price','cost','t','mi','mo','use','order']);
 const BOOLS=new Set(['odoSet','factory','partial','missed','soft']);
 // Computed per fill-up on every load (MPG etc.): not worth saving, and a saved copy can go stale.
@@ -1180,8 +1181,20 @@ $('#svcDue').addEventListener('click',()=>{const b=document.querySelector('#nav 
 // The sweep writes parts.json (car id → service item id → text; no VINs) next to this page. Anything found fills in
 // only blank Parts lines, so nothing typed by hand is ever replaced. Filled lines then save to the sheet as usual.
 async function fillVinInfo(){for(const c of S.cars)if(c.vin&&!c.vinInfo&&vinOk(c.vin)){try{const d=await decodeVin(c.vin);c.vinInfo=d.info;save();render()}catch(e){}}}
+// Suggestions (parts.json "_suggest"): where someone edited a Parts line and the weekly check found confirmed data that
+// differs, it suggests a fix: {was: the edited text it checked, now: the confirmed text, why: where it's from}. Shown only
+// while the line still reads "was", until someone taps Use it or Keep mine (Keep mine is remembered in partsDismiss).
+let PSUG={};
+const partSug=(c,it)=>{const g=PSUG[c.id]?.[it.id];return g&&g.now&&it.parts&&it.parts===g.was&&it.parts!==g.now&&it.partsDismiss!==g.now?g:null};
 async function loadParts(){try{const r=await fetch('parts.json?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;const P=await r.json();let n=0;
-  for(const c of S.cars){const cp=P[c.id];if(!cp)continue;for(const it of c.schedule||[])if(cp[it.id]&&!it.parts){it.parts=cp[it.id];n++}}
+  PSUG=P._suggest||{};if(Object.keys(PSUG).length&&!n)render();
+  // Parts lines come from parts.json. partsSrc remembers the text the file put there: while the line still matches it,
+  // nobody has edited it, so a newer entry in the file (a confirmed number replacing a best guess) replaces it.
+  // A line someone typed or changed (it no longer matches partsSrc) is never touched again.
+  for(const c of S.cars){const cp=P[c.id];if(!cp)continue;for(const it of c.schedule||[]){const v=cp[it.id];if(!v)continue;
+    if(!it.parts){it.parts=v;it.partsSrc=v;n++}
+    else if(!it.partsSrc&&it.parts===v){it.partsSrc=v;n++}
+    else if(it.partsSrc&&it.parts===it.partsSrc&&v!==it.parts){it.parts=v;it.partsSrc=v;n++}}}
   if(n){save();render()}}catch(e){}}
 // ---- Recalls & owner complaints: checked weekly by the sheet's script (NHTSA data, by year / make / model) ----
 const SAFEK='maslingarage.safety';let safety=ls.get(SAFEK)||{},safetyAt=0;
@@ -1215,7 +1228,7 @@ function renderSvc(c,st){
     return `<div class="si"><h3><span class="dot" style="background:${col}"></span>${esc(it.name)}</h3><span class="sact"><button class="sedit" data-sedit="${it.id}" aria-label="Edit ${esc(it.name)} reminder">${PEN_SVG}</button><button class="done" data-done="${it.id}">Done</button></span>
     <span class="st" style="color:${col}">${lbl} <span class="mute" style="font-weight:400">· ${ivTxt(it)}</span></span>
     ${s.last?`<div class="bar"><i style="width:${Math.min(100,s.frac*100)}%;background:${col}"></i></div>`:''}
-    <p>${info}</p><p class="rec sm">${esc(it.oem)}${it.rec?' <b style="color:var(--ink)">Recommended:</b> '+esc(it.rec):''}</p>${it.parts?`<p class="sm parts"><b>Parts:</b> ${esc(it.parts)}</p>`:''}</div>`}).join('');
+    <p>${info}</p><p class="rec sm">${esc(it.oem)}${it.rec?' <b style="color:var(--ink)">Recommended:</b> '+esc(it.rec):''}</p>${it.parts?`<p class="sm parts"><b>Parts:</b> ${esc(it.parts)}</p>`:''}${(g=>g?`<div class="psug sm"><b>Suggested fix:</b> ${esc(g.now)}${g.why?`<br><span class="mute">${esc(g.why)}</span>`:''}<div class="psacts"><button type="button" class="btn" data-psug-keep="${it.id}">Keep mine</button><button type="button" class="btn pri" data-psug-use="${it.id}">Use it</button></div></div>`:'')(partSug(c,it))}</div>`}).join('');
   const h=S.svc.filter(r=>r.car===c.id).sort((a,b)=>b.date.localeCompare(a.date));
   $('#svcHist').innerHTML=h.length?h.map(r=>{const it=c.schedule.find(i=>i.id===r.item);return `<div class="rrow" data-svc="${r.id}" style="cursor:pointer"><span class="mute">${fd(r.date)}</span><span>${esc(it?.name||r.name||'Service')}${r.cost?' · '+money(r.cost):''}${r.note?' · <span class="mute">'+esc(r.note)+'</span>':''}</span><b>${n0(r.odo)}</b></div>`}).join(''):'<p class="mute">No service logged yet.</p>';
 }
@@ -1849,6 +1862,8 @@ function svcSheet(item,rec){
 }
 // One tap logs the service as done today at the current odometer; Edit changes the details.
 $('#svcList').addEventListener('click',e=>{
+  const pu=e.target.closest('[data-psug-use],[data-psug-keep]');if(pu){const c=car(),id=pu.dataset.psugUse||pu.dataset.psugKeep,it=c.schedule.find(i=>i.id===id),g=it&&partSug(c,it);
+    if(g){if(pu.dataset.psugUse){it.parts=g.now;it.partsSrc=g.now;toast('Parts updated')}else it.partsDismiss=g.now;save();render()}return}
   const ed=e.target.closest('[data-sedit]');if(ed)return editReminder(car(),car().schedule.find(i=>i.id===ed.dataset.sedit));
   const b=e.target.closest('[data-done]');if(!b)return;
   const c=car(),it=c.schedule.find(i=>i.id===b.dataset.done),rec={id:uid(),car:c.id,item:it.id,name:'',date:today(),odo:Math.round(stats(c).odo),cost:null,note:'',group:''};
