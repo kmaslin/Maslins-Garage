@@ -438,7 +438,7 @@ const days=(a,b)=>Math.round((b-a)/864e5);
 const CONFIG={api:'https://script.google.com/macros/s/AKfycbyMyTjA8z9T_YuYobmyYqTR6KZGIzJHj-hApdKI6k9vY1plyrrYvaAQ-QgAr4gLvDe8/exec'};
 const LASTSYNC='maslingarage.lastSync',PWKEY='maslingarage.familyPassword',CACHE='maslingarage.cache',PEND='maslingarage.pending';
 const COLS={
-  Cars:['id','name','year','make','model','color','since','mode','cost','odoAdj','odoSet','city','factory','fuel','status','epa','photo','epaCity','epaHwy','trim','owner','tireF','tireR','tireSpare','tireNote','odoSetV','odoSetT','vin','plate'],
+  Cars:['id','name','year','make','model','color','since','mode','cost','odoAdj','odoSet','city','factory','fuel','status','epa','photo','epaCity','epaHwy','trim','owner','tireF','tireR','tireSpare','tireNote','odoSetV','odoSetT','vin','plate','vinInfo'],
   Fuel:['id','car','kind','date','odo','miles','gal','price','city','partial','missed','brand','note','cost','t','grade','station','stationAddr','areaCity','areaState','areaZip','lat','lon','est','estMi','pumpPhoto','odoPhoto','photoBrand'],
   Service:['id','car','item','name','date','odo','cost','note','group'],
   Schedule:['key','car','id','name','mi','mo','use','soft','oem','rec','order','parts']};
@@ -924,6 +924,19 @@ function renderCarCard(c){
   $('#carCard').innerHTML=`<div class="cimg ${d?'':'none'}" ${d?`style="background-image:url('${d}')"`:''}>${d?'':CAR_SVG}</div><div class="cinfo"><b>${esc(c.name)}</b><span>${esc(fullName(c))}${c.owner?' · '+esc(c.owner)+'’s':''}${retired(c)?' · Retired':''} · ${GRADES[grade(c)][0]}${c.epa?` · EPA ${c.epa} mpg`:''}</span></div><button class="pen" id="editCar" aria-label="Edit ${esc(c.name)}">${PEN_SVG}</button>`;
 }
 document.addEventListener('click',e=>{if(e.target.closest('#editCar'))editCar(car())});
+// ---- VIN: checked and decoded with NHTSA's free decoder (vpic.nhtsa.dot.gov) ----
+function vinOk(v){if(!/^[A-HJ-NPR-Z0-9]{17}$/.test(v))return false;
+  const tr={A:1,B:2,C:3,D:4,E:5,F:6,G:7,H:8,J:1,K:2,L:3,M:4,N:5,P:7,R:9,S:2,T:3,U:4,V:5,W:6,X:7,Y:8,Z:9},w=[8,7,6,5,4,3,2,10,0,9,8,7,6,5,4,3,2];
+  let sum=0;for(let i=0;i<17;i++){const ch=v[i];sum+=(/\d/.test(ch)?+ch:tr[ch])*w[i]}const cd=sum%11===10?'X':String(sum%11);
+  return v[8]===cd}   // every US-market car's VIN carries this check digit (9th character), imports included
+const titleCase=t=>String(t||'').toLowerCase().replace(/\b([a-z])/g,m=>m.toUpperCase()).replace(/\bBmw\b|\bGmc\b|\bRam\b/g,m=>m.toUpperCase());
+async function decodeVin(v){const r=await fetch(`https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVinValues/${encodeURIComponent(v)}?format=json`,{signal:AbortSignal.timeout?.(12000)});
+  const d=(await r.json()).Results?.[0]||{};if(!d.Make)throw new Error(d.ErrorText||'not found');
+  const eng=[d.DisplacementL?(+d.DisplacementL).toFixed(1)+' L':'',d.EngineCylinders?d.EngineCylinders+'-cyl':'',/turbo/i.test(d.Turbo||'')||/Yes/i.test(d.Turbo||'')?'turbo':'',d.EngineHP?Math.round(d.EngineHP)+' hp':'',d.EngineModel?'('+d.EngineModel+')':''].filter(Boolean).join(' ');
+  const trans=[d.TransmissionSpeeds?d.TransmissionSpeeds+'-speed':'',d.TransmissionStyle?String(d.TransmissionStyle).toLowerCase():''].filter(Boolean).join(' ');
+  const drive=d.DriveType?String(d.DriveType).replace(/\/.*$/,'').replace(/^(AWD|4WD|FWD|RWD).*$/,'$1'):'';
+  return {year:+d.ModelYear||null,make:titleCase(d.Make),model:d.Model||'',trim:[d.Trim,d.Series].filter(Boolean).join(' ').trim(),
+    info:[`${d.ModelYear||''} ${titleCase(d.Make)} ${d.Model||''}${d.Trim?' '+d.Trim:''}`.trim(),eng,trans,drive,d.PlantCity?'built in '+titleCase(d.PlantCity):''].filter(Boolean).join(' · ')}}
 function editCar(c){
   const st=stats(c);let newPhoto=null,removePhoto=false;
   sheet(hd('Edit '+esc(c.name))+`<form id="ecF"><label>Photo</label><div class="photoPrev" id="ecPrev" style="${photoData(c)?`background-image:url('${photoData(c)}')`:''}">${photoData(c)?'':'No photo'}</div>
@@ -936,11 +949,23 @@ function editCar(c){
   <div class="row"><label>EPA city<input id="ecEc" inputmode="decimal" value="${esc(c.epaCity||'')}" placeholder="23"></label><label>EPA highway<input id="ecEh" inputmode="decimal" value="${esc(c.epaHwy||'')}" placeholder="30"></label></div>
   <div class="row"><label>EPA combined mpg<input id="ecE" inputmode="decimal" value="${esc(c.epa||'')}" placeholder="e.g. 26"></label><label>Status<select id="ecS"><option value="owned">Owned</option><option value="retired" ${retired(c)?'selected':''}>Retired</option></select></label></div>
   <div class="row"><label>License plate<input id="ecPl" value="${esc(c.plate||'')}" autocapitalize="characters" placeholder="ABC1234"></label><label>VIN<input id="ecV" value="${esc(c.vin||'')}" autocapitalize="characters" maxlength="17" placeholder="17 characters" style="font-variant-numeric:tabular-nums"></label></div>
+  <p class="sm" id="ecVinMsg" style="margin:-4px 0 8px">${c.vinInfo?esc(c.vinInfo):''}</p>
   <label>Current odometer<input id="ecO" inputmode="numeric" value="${Math.round(st.odo)}"></label>
   <div class="acts"><button type="button" class="btn" id="ecX">Cancel</button><button class="btn pri">Save</button></div><p class="sm" id="ecMsg"></p></form>`);
   $('#ecFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{newPhoto=await shrinkImage(f);removePhoto=false;$('#ecPrev').style.backgroundImage=`url('${newPhoto}')`;$('#ecPrev').textContent='';$('#ecRm').hidden=false}catch(x){$('#ecMsg').textContent='Couldn’t read that image.'}});
   $('#ecRm').addEventListener('click',()=>{newPhoto=null;removePhoto=true;$('#ecPrev').style.backgroundImage='';$('#ecPrev').textContent='No photo';$('#ecRm').hidden=true});
   $('#ecX').addEventListener('click',close);
+  let vinDec=null;
+  const vinCheck=async()=>{const v=$('#ecV').value.replace(/\s/g,'').toUpperCase(),m=$('#ecVinMsg');vinDec=null;
+    if(!v){m.textContent='';return}if(v.length<17){m.textContent=`${v.length} of 17 characters`;return}
+    if(!vinOk(v)){m.innerHTML='<span style="color:var(--bad)">That VIN doesn’t check out. A character may be off (VINs never use I, O or Q).</span>';return}
+    m.textContent='Looking up this VIN…';
+    try{const d=await decodeVin(v);if($('#ecV').value.replace(/\s/g,'').toUpperCase()!==v)return;vinDec=d;
+      const diff=[d.year&&+$('#ecY').value!==d.year,d.make&&$('#ecMk').value.trim().toLowerCase()!==d.make.toLowerCase(),d.model&&!$('#ecMd').value.trim().toLowerCase().includes(d.model.toLowerCase())].some(Boolean);
+      m.innerHTML=`✓ ${esc(d.info)}${diff?' <button type="button" class="modeBtn" id="ecVinUse">Use for year, make &amp; model</button>':''}`;
+      $('#ecVinUse')?.addEventListener('click',()=>{if(d.year)$('#ecY').value=d.year;if(d.make)$('#ecMk').value=d.make;if(d.model)$('#ecMd').value=d.model;if(d.trim&&!$('#ecTr').value.trim())$('#ecTr').value=d.trim;$('#ecVinUse').remove()})}
+    catch(err){m.textContent=navigator.onLine?'Couldn’t look up this VIN right now. It’ll still be saved.':'No signal: the VIN will be saved and can be looked up later.'}};
+  $('#ecV').addEventListener('input',vinCheck);if(c.vin&&!c.vinInfo)vinCheck();
   $('#ecLook').addEventListener('click',()=>{const t={...c,year:num($('#ecY').value)||c.year,make:$('#ecMk').value.trim()||c.make,model:$('#ecMd').value.trim()||c.model,trim:$('#ecTr').value.trim()};close();lookupEPA(Object.assign(c,{year:t.year,make:t.make,model:t.model,trim:t.trim}),false)});
   $('#ecF').addEventListener('submit',async e=>{e.preventDefault();
     if(newPhoto){$('#ecMsg').textContent='Uploading photo…';const v=Date.now().toString(36);
@@ -951,7 +976,7 @@ function editCar(c){
       const q=ls.get(PHQ)||{};if(up)delete q[c.id];else q[c.id]=v;ls.set(PHQ,q);
       if(!up)setTimeout(()=>toast(why==='offline'?'Photo saved on this phone. It uploads when you’re back online.':'Photo saved on this phone only. It uploads to the sheet once the updated Apps Script is deployed.'),400)}
     if(removePhoto)c.photo='';
-    Object.assign(c,{plate:$('#ecPl').value.trim().toUpperCase(),vin:$('#ecV').value.replace(/\s/g,'').toUpperCase(),owner:$('#ecOw').value.trim(),name:$('#ecN').value.trim()||c.name,year:num($('#ecY').value),make:$('#ecMk').value.trim(),model:$('#ecMd').value.trim(),trim:$('#ecTr').value.trim(),color:$('#ecC').value,fuel:$('#ecG').value,status:$('#ecS').value,epa:num($('#ecE').value),epaCity:num($('#ecEc').value),epaHwy:num($('#ecEh').value)});
+    Object.assign(c,{vinInfo:vinDec?vinDec.info:($('#ecV').value.replace(/\s/g,'').toUpperCase()===c.vin?c.vinInfo||'':''),plate:$('#ecPl').value.trim().toUpperCase(),vin:$('#ecV').value.replace(/\s/g,'').toUpperCase(),owner:$('#ecOw').value.trim(),name:$('#ecN').value.trim()||c.name,year:num($('#ecY').value),make:$('#ecMk').value.trim(),model:$('#ecMd').value.trim(),trim:$('#ecTr').value.trim(),color:$('#ecC').value,fuel:$('#ecG').value,status:$('#ecS').value,epa:num($('#ecE').value),epaCity:num($('#ecEc').value),epaHwy:num($('#ecEh').value)});
     const o=num($('#ecO').value);if(o!=null&&Math.round(o)!==Math.round(st.odo)){c.odoAdj=o-st.miles;c.odoSet=true;c.odoSetV=o;c.odoSetT=Date.now()}
     fillGrade=null;save();close();render();toast('Car updated');
   });
@@ -1164,7 +1189,7 @@ $('#svcDue').addEventListener('click',()=>{const b=document.querySelector('#nav 
 function renderSvc(c,st){
   renderTires(c);
   $('#svcBanner').innerHTML=c.factory
-    ?`<b>${esc(fullName(c))}</b>${c.plate||c.vin?`<span class="sm" style="display:block;margin:2px 0 4px;font-variant-numeric:tabular-nums">${c.plate?'Plate <b>'+esc(c.plate)+'</b>':''}${c.plate&&c.vin?' · ':''}${c.vin?'VIN <b>'+esc(c.vin)+'</b>':''}</span>`:''} ${esc(c.make||'Factory')} factory schedule${S.svc.some(r=>r.car===c.id)?', with your service history loaded':''}. Countdowns use my recommended interval where it’s shorter than ${esc(c.make||'the factory')}’s. <span class="mute">“No record” means nothing is logged since new. If it was done, tap <b>Done</b> and enter when.</span>`
+    ?`<b>${esc(fullName(c))}</b>${c.plate||c.vin?`<span class="sm" style="display:block;margin:2px 0 4px;font-variant-numeric:tabular-nums">${c.plate?'Plate <b>'+esc(c.plate)+'</b>':''}${c.plate&&c.vin?' · ':''}${c.vin?'VIN <b>'+esc(c.vin)+'</b>':''}${c.vinInfo?'<br><span class="mute">'+esc(c.vinInfo)+'</span>':''}</span>`:''} ${esc(c.make||'Factory')} factory schedule${S.svc.some(r=>r.car===c.id)?', with your service history loaded':''}. Countdowns use my recommended interval where it’s shorter than ${esc(c.make||'the factory')}’s. <span class="mute">“No record” means nothing is logged since new. If it was done, tap <b>Done</b> and enter when.</span>`
     :`<b>${esc(c.name)}</b> is on a generic placeholder schedule. Ask Claude to load the factory schedule for the ${esc(fullName(c))}.`;
   const order={over:0,norec:1,soon:2,unknown:3,ok:4};
   const list=c.schedule.map(it=>({it,s:svcStatus(c,it,st.odo)})).sort((a,b)=>order[a.s.state]-order[b.s.state]);
