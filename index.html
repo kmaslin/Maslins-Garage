@@ -154,6 +154,8 @@ h2{font-size:24px;margin:0 0 10px}
 .tires .tp{display:flex;gap:18px;flex:1;flex-wrap:wrap}.tires .tv{display:flex;flex-direction:column}.tires .tv b{font-size:30px;line-height:1.05;font-variant-numeric:tabular-nums}
 .tires .tv span{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}.tires .tn{font-size:12px;color:var(--mute);margin-top:4px;flex-basis:100%}
 .tires .tl{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.08em;flex-basis:100%;margin-bottom:-6px}
+.si .parts{margin-top:4px;color:var(--ink);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#svcDue{display:none;margin:0 0 8px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:14px;line-height:1.3;cursor:pointer;flex:none}#svcDue.on{display:block}#svcDue b{color:var(--warn)}#svcDue.over b{color:var(--bad)}
 .saveRow{display:flex;gap:8px;flex:none}.saveRow .save{flex:1;width:auto}
 .cam{flex:none;width:clamp(52px,7.4dvh,62px);height:clamp(52px,7.4dvh,62px);margin:0 0 5px;border-radius:16px;display:grid;place-items:center;color:var(--ink,inherit)}
 .cam svg{width:26px;height:26px}.cam:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ledge)}
@@ -170,6 +172,7 @@ h2{font-size:24px;margin:0 0 10px}
 <section class="view on" id="v-fill">
   <div class="wrap" id="fillWrap">
     <form class="pump" id="fillForm" autocomplete="off">
+      <div id="svcDue" role="button" tabindex="0"></div>
       <div class="gauge idle" id="gauge">
         <div class="gtop"><div><b id="pName"></b><span id="pModel"></span></div><div class="odo"><b id="odoTxt"></b><button type="button" id="odoSet">Set odometer</button></div></div>
         <svg viewBox="0 0 250 182" role="img" aria-labelledby="liveMpg liveSub">
@@ -435,10 +438,10 @@ const days=(a,b)=>Math.round((b-a)/864e5);
 const CONFIG={api:'https://script.google.com/macros/s/AKfycbyMyTjA8z9T_YuYobmyYqTR6KZGIzJHj-hApdKI6k9vY1plyrrYvaAQ-QgAr4gLvDe8/exec'};
 const LASTSYNC='maslingarage.lastSync',PWKEY='maslingarage.familyPassword',CACHE='maslingarage.cache',PEND='maslingarage.pending';
 const COLS={
-  Cars:['id','name','year','make','model','color','since','mode','cost','odoAdj','odoSet','city','factory','fuel','status','epa','photo','epaCity','epaHwy','trim','owner','tireF','tireR','tireSpare','tireNote','odoSetV','odoSetT'],
+  Cars:['id','name','year','make','model','color','since','mode','cost','odoAdj','odoSet','city','factory','fuel','status','epa','photo','epaCity','epaHwy','trim','owner','tireF','tireR','tireSpare','tireNote','odoSetV','odoSetT','vin','plate'],
   Fuel:['id','car','kind','date','odo','miles','gal','price','city','partial','missed','brand','note','cost','t','grade','station','stationAddr','areaCity','areaState','areaZip','lat','lon','est','estMi','pumpPhoto','odoPhoto','photoBrand'],
   Service:['id','car','item','name','date','odo','cost','note','group'],
-  Schedule:['key','car','id','name','mi','mo','use','soft','oem','rec','order']};
+  Schedule:['key','car','id','name','mi','mo','use','soft','oem','rec','order','parts']};
 const NUMS=new Set(['odoSetV','odoSetT','tireF','tireR','tireSpare','lat','lon','est','estMi','epa','year','odoAdj','city','odo','miles','gal','price','cost','t','mi','mo','use','order']);
 const BOOLS=new Set(['odoSet','factory','partial','missed','soft']);
 const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
@@ -546,6 +549,16 @@ async function load(){
       if(!ls.get('maslingarage.mig.odofix')){for(const c of S.cars){const st=stats(c),lf=[...st.f].reverse().find(x=>x.odo>0);
           if(lf&&Math.abs(st.miles+(c.odoAdj||0)-lf.odo)>1&&!(c.odoSetT>(lf.t||0))){c.odoAdj=lf.odo-st.miles}}
         save();ls.set('maslingarage.mig.odofix',1)}
+      // One-time (Dec 2026): part numbers for the service items where they're well documented. More come once VINs are in.
+      for(const [id,P] of Object.entries({
+        bluesteel:{oil:'Oil filter 06L 115 562 B · drain plug w/ seal 06L 103 801 · oil VW 502 00 full synthetic 5W-40, 6.0 qt (5.7 L)',
+          air:'Air filter 5Q0 129 620 B',cab:'Cabin filter 5Q0 819 653',bfl:'Brake fluid VW 501 14 (DOT 4), B 000 750',
+          hdx:'Haldex coupling oil G 060 175 A2 · 655 ml',dsg:'7-speed DSG (DQ381) fluid G 055 529 A2 (VIN-confirmed 7-speed)',
+          rdf:'Rear final drive oil G 052 145 A1 · 0.9 L; bevel box (PTU) G 052 145 S2 · 0.9 L'},
+        nessie:{oil:'Oil filter 15400-PLM-A02 · Honda 0W-20 full synthetic'},
+        outback26:{oil:'Oil filter 15208AA170 · Subaru 0W-20 full synthetic'}})){
+        const c=S.cars.find(x=>x.id===id);if(!c)continue;let ch=0;
+        for(const it of c.schedule||[])if(P[it.id]&&!it.parts){it.parts=P[it.id];ch=1}if(ch)save()}
       // One-time: recommended cold tire pressures (door-sticker spec for the original tire size). [front, rear, spare, note]
       for(const [id,t] of Object.entries({'bluesteel':[39,39,'','235/35R19'],'nessie':[35,35,35,'265/60R18 · full-size spare'],'outback26':[35,33,'','225/55R19 · check the door sticker on this new model'],
         'cx9':[34,34,60,'255/50R20 · compact spare'],'n53okm2t':[37,37,'','225/40R18'],'uvvua9zk':[36,42,'','120/70ZR17 front · 190/50ZR17 rear'],'eb89c9lg':[30,30,60,'225/65R17 · compact spare'],
@@ -742,7 +755,7 @@ function render(){
   document.body.classList.toggle('combo',!!combo);document.body.classList.toggle('ret',!combo&&retired(c));fitCard();
   if(!combo&&retired(c)&&view==='fill'){go('stats');return}
   if(combo){$('#pName').textContent='';renderCombo();return}
-  renderFill(c,st);
+  renderFill(c,st);renderDue(c,st);
   if(view==='stats')renderStats(c,st);
   if(view==='log')renderLog(c,st);
   if(view==='svc')renderSvc(c,st);
@@ -922,6 +935,7 @@ function editCar(c){
   <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:10px"><span class="sm mute">EPA ratings</span><button type="button" class="modeBtn" id="ecLook">Look up on fueleconomy.gov</button></div>
   <div class="row"><label>EPA city<input id="ecEc" inputmode="decimal" value="${esc(c.epaCity||'')}" placeholder="23"></label><label>EPA highway<input id="ecEh" inputmode="decimal" value="${esc(c.epaHwy||'')}" placeholder="30"></label></div>
   <div class="row"><label>EPA combined mpg<input id="ecE" inputmode="decimal" value="${esc(c.epa||'')}" placeholder="e.g. 26"></label><label>Status<select id="ecS"><option value="owned">Owned</option><option value="retired" ${retired(c)?'selected':''}>Retired</option></select></label></div>
+  <div class="row"><label>License plate<input id="ecPl" value="${esc(c.plate||'')}" autocapitalize="characters" placeholder="ABC1234"></label><label>VIN<input id="ecV" value="${esc(c.vin||'')}" autocapitalize="characters" maxlength="17" placeholder="17 characters" style="font-variant-numeric:tabular-nums"></label></div>
   <label>Current odometer<input id="ecO" inputmode="numeric" value="${Math.round(st.odo)}"></label>
   <div class="acts"><button type="button" class="btn" id="ecX">Cancel</button><button class="btn pri">Save</button></div><p class="sm" id="ecMsg"></p></form>`);
   $('#ecFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{newPhoto=await shrinkImage(f);removePhoto=false;$('#ecPrev').style.backgroundImage=`url('${newPhoto}')`;$('#ecPrev').textContent='';$('#ecRm').hidden=false}catch(x){$('#ecMsg').textContent='Couldn’t read that image.'}});
@@ -937,7 +951,7 @@ function editCar(c){
       const q=ls.get(PHQ)||{};if(up)delete q[c.id];else q[c.id]=v;ls.set(PHQ,q);
       if(!up)setTimeout(()=>toast(why==='offline'?'Photo saved on this phone. It uploads when you’re back online.':'Photo saved on this phone only. It uploads to the sheet once the updated Apps Script is deployed.'),400)}
     if(removePhoto)c.photo='';
-    Object.assign(c,{owner:$('#ecOw').value.trim(),name:$('#ecN').value.trim()||c.name,year:num($('#ecY').value),make:$('#ecMk').value.trim(),model:$('#ecMd').value.trim(),trim:$('#ecTr').value.trim(),color:$('#ecC').value,fuel:$('#ecG').value,status:$('#ecS').value,epa:num($('#ecE').value),epaCity:num($('#ecEc').value),epaHwy:num($('#ecEh').value)});
+    Object.assign(c,{plate:$('#ecPl').value.trim().toUpperCase(),vin:$('#ecV').value.replace(/\s/g,'').toUpperCase(),owner:$('#ecOw').value.trim(),name:$('#ecN').value.trim()||c.name,year:num($('#ecY').value),make:$('#ecMk').value.trim(),model:$('#ecMd').value.trim(),trim:$('#ecTr').value.trim(),color:$('#ecC').value,fuel:$('#ecG').value,status:$('#ecS').value,epa:num($('#ecE').value),epaCity:num($('#ecEc').value),epaHwy:num($('#ecEh').value)});
     const o=num($('#ecO').value);if(o!=null&&Math.round(o)!==Math.round(st.odo)){c.odoAdj=o-st.miles;c.odoSet=true;c.odoSetV=o;c.odoSetT=Date.now()}
     fillGrade=null;save();close();render();toast('Car updated');
   });
@@ -1136,10 +1150,21 @@ document.addEventListener('click',e=>{if(!e.target.closest('[data-tires],#svcTir
   <div class="row3" style="grid-template-columns:1fr 1fr 1fr"><label>Front psi<input id="tF" inputmode="numeric" value="${c.tireF||''}"></label><label>Rear psi<input id="tR" inputmode="numeric" value="${c.tireR||''}"></label><label>Spare psi<input id="tS" inputmode="numeric" value="${c.tireSpare||''}" placeholder="—"></label></div><label>Note (tire size etc.)<input id="tN" value="${esc(c.tireNote||'')}"></label>
   <div class="acts"><button class="btn pri" id="tSave">Save</button></div>`);
   $('#tSave').addEventListener('click',()=>{const n=q=>{const x=parseInt($(q).value,10);return x>0&&x<100?x:''};c.tireF=n('#tF');c.tireR=n('#tR');c.tireSpare=n('#tS');c.tireNote=$('#tN').value.trim();save();close();renderTires(c)})});
+// Fill-up screen banner: the next service that's overdue, or due within 500 miles or a month. Tap to open Service.
+const ymdL=d=>d instanceof Date?`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`:d;
+function renderDue(c,st){const el=$('#svcDue');if(!el)return;
+  const due=(c.schedule||[]).map(it=>({it,s:svcStatus(c,it,st.odo)})).filter(({s})=>s.last&&(s.state==='over'||(s.remMi!=null&&s.remMi<=500)||(s.remD!=null&&s.remD<=31)))
+    .sort((a,b)=>Math.min(a.s.remMi??1e9,(a.s.remD??1e9)*30)-Math.min(b.s.remMi??1e9,(b.s.remD??1e9)*30));
+  if(!due.length){el.className='';el.innerHTML='';return}
+  const {it,s}=due[0],over=s.state==='over',bits=[];
+  if(over){if(s.remD!=null&&s.remD<=0)bits.push(`since ${fd(ymdL(s.dueDate))}`);if(s.remMi!=null&&s.remMi<=0)bits.push(`${n0(-s.remMi)} mi past`)}
+  else{if(s.remMi!=null)bits.push(`in ${n0(Math.max(0,s.remMi))} mi`);if(s.remD!=null)bits.push(`by ${fd(ymdL(s.dueDate))}`)}
+  el.className='on'+(over?' over':'');el.innerHTML=`🔧 <b>${esc(it.name)}</b> ${over?'overdue':'due'} ${bits.join(over?' · ':' or ')}${due.length>1?` <span class="mute">· +${due.length-1} more</span>`:''}`}
+$('#svcDue').addEventListener('click',()=>{const b=document.querySelector('#nav [data-v=svc]');b?.click()});
 function renderSvc(c,st){
   renderTires(c);
   $('#svcBanner').innerHTML=c.factory
-    ?`<b>${esc(fullName(c))}</b> · ${esc(c.make||'Factory')} factory schedule${S.svc.some(r=>r.car===c.id)?', with your service history loaded':''}. Countdowns use my recommended interval where it’s shorter than ${esc(c.make||'the factory')}’s. <span class="mute">“No record” means nothing is logged since new. If it was done, tap <b>Done</b> and enter when.</span>`
+    ?`<b>${esc(fullName(c))}</b>${c.plate||c.vin?`<span class="sm" style="display:block;margin:2px 0 4px;font-variant-numeric:tabular-nums">${c.plate?'Plate <b>'+esc(c.plate)+'</b>':''}${c.plate&&c.vin?' · ':''}${c.vin?'VIN <b>'+esc(c.vin)+'</b>':''}</span>`:''} ${esc(c.make||'Factory')} factory schedule${S.svc.some(r=>r.car===c.id)?', with your service history loaded':''}. Countdowns use my recommended interval where it’s shorter than ${esc(c.make||'the factory')}’s. <span class="mute">“No record” means nothing is logged since new. If it was done, tap <b>Done</b> and enter when.</span>`
     :`<b>${esc(c.name)}</b> is on a generic placeholder schedule. Ask Claude to load the factory schedule for the ${esc(fullName(c))}.`;
   const order={over:0,norec:1,soon:2,unknown:3,ok:4};
   const list=c.schedule.map(it=>({it,s:svcStatus(c,it,st.odo)})).sort((a,b)=>order[a.s.state]-order[b.s.state]);
@@ -1149,7 +1174,7 @@ function renderSvc(c,st){
     return `<div class="si"><h3><span class="dot" style="background:${col}"></span>${esc(it.name)}</h3><span class="sact"><button class="sedit" data-sedit="${it.id}" aria-label="Edit ${esc(it.name)} reminder">${PEN_SVG}</button><button class="done" data-done="${it.id}">Done</button></span>
     <span class="st" style="color:${col}">${lbl} <span class="mute" style="font-weight:400">· ${ivTxt(it)}</span></span>
     ${s.last?`<div class="bar"><i style="width:${Math.min(100,s.frac*100)}%;background:${col}"></i></div>`:''}
-    <p>${info}</p><p class="rec sm">${esc(it.oem)}${it.rec?' <b style="color:var(--ink)">Recommended:</b> '+esc(it.rec):''}</p></div>`}).join('');
+    <p>${info}</p><p class="rec sm">${esc(it.oem)}${it.rec?' <b style="color:var(--ink)">Recommended:</b> '+esc(it.rec):''}</p>${it.parts?`<p class="sm parts"><b>Parts:</b> ${esc(it.parts)}</p>`:''}</div>`}).join('');
   const h=S.svc.filter(r=>r.car===c.id).sort((a,b)=>b.date.localeCompare(a.date));
   $('#svcHist').innerHTML=h.length?h.map(r=>{const it=c.schedule.find(i=>i.id===r.item);return `<div class="rrow" data-svc="${r.id}" style="cursor:pointer"><span class="mute">${fd(r.date)}</span><span>${esc(it?.name||r.name||'Service')}${r.cost?' · '+money(r.cost):''}${r.note?' · <span class="mute">'+esc(r.note)+'</span>':''}</span><b>${n0(r.odo)}</b></div>`}).join(''):'<p class="mute">No service logged yet.</p>';
 }
@@ -1792,10 +1817,10 @@ $('#svcList').addEventListener('click',e=>{
 function editReminder(c,it){
   sheet(hd('Edit reminder')+`<form id="erF"><label>Name<input id="erN" value="${esc(it.name)}" required></label>
   <div class="row"><label>Every … miles<input id="erM" inputmode="numeric" value="${esc(it.use||it.mi||'')}"></label><label>Every … months<input id="erT" inputmode="numeric" value="${esc(it.mo||'')}"></label></div>
-  <label>Factory schedule note<input id="erO" value="${esc(it.oem||'')}"></label><label>Recommendation<input id="erR" value="${esc(it.rec||'')}"></label>
+  <label>Factory schedule note<input id="erO" value="${esc(it.oem||'')}"></label><label>Parts &amp; fluids (part numbers, spec, amount)<textarea id="erP" rows="3">${esc(it.parts||'')}</textarea></label><label>Recommendation<input id="erR" value="${esc(it.rec||'')}"></label>
   <label class="chk"><input type="checkbox" id="erS" ${it.soft?'checked':''}>Inspection only (don’t flag as “no record”)</label>
   <div class="acts"><button type="button" class="btn del" id="erDel">Delete</button><button class="btn pri">Save</button></div></form>`);
-  $('#erF').addEventListener('submit',e=>{e.preventDefault();const mi=num($('#erM').value);Object.assign(it,{name:$('#erN').value.trim()||it.name,use:mi,mi:it.mi&&mi&&mi>it.mi?mi:it.mi,mo:num($('#erT').value),oem:$('#erO').value.trim(),rec:$('#erR').value.trim(),soft:$('#erS').checked?1:''});save();close();render()});
+  $('#erF').addEventListener('submit',e=>{e.preventDefault();const mi=num($('#erM').value);Object.assign(it,{name:$('#erN').value.trim()||it.name,use:mi,mi:it.mi&&mi&&mi>it.mi?mi:it.mi,mo:num($('#erT').value),oem:$('#erO').value.trim(),rec:$('#erR').value.trim(),parts:$('#erP').value.trim(),soft:$('#erS').checked?1:''});save();close();render()});
   $('#erDel').addEventListener('click',()=>{const i=c.schedule.indexOf(it);c.schedule.splice(i,1);save();close();render();toast(`${it.name} reminder deleted`,()=>{c.schedule.splice(i,0,it);save();render()})});
 }
 // ---- Settings ----
