@@ -284,7 +284,6 @@ body.combo nav{display:none}body.ret nav{grid-template-columns:repeat(3,1fr)}bod
   <div class="card chart"><h2>Cost of ownership</h2><div id="costBox"></div></div>
   <div class="card chart"><h2>Year by year</h2><div id="yearTbl" style="overflow-x:auto"></div></div>
   <div class="card chart"><h2 id="milesTitle">Miles per month</h2><p class="sm" id="milesTxt" style="margin:-6px 0 4px"></p><svg class="line" id="milesSvg" role="img" aria-label="Miles driven per month, last 12 months"></svg></div>
-  <div class="card chart"><h2>Cost per mile by fuel brand</h2><p class="sm mute" style="margin:-6px 0 4px">Cheapest first.</p><div class="stlist" id="brandList"></div></div>
   <div class="card chart"><h2>Gas price by city</h2><div class="seg" id="sCityGr" style="margin:-2px 0 8px"></div><p class="sm" id="sCityTxt" style="margin:0 0 4px"></p><svg class="line" id="sCitySvg" role="img" aria-label="Average price per gallon by city, by month"></svg><div class="legend" id="sCityLeg"></div></div>
   <div class="card chart"><h2>Gas price per gallon</h2><p class="sm" id="priceTxt" style="margin:-6px 0 4px"></p><svg class="line" id="priceSvg" role="img" aria-label="Average price per gallon by month"></svg></div>
   <div class="card chart"><h2>Gas stations</h2><p class="sm mute" style="margin:-6px 0 4px">Most visited in this period.</p><div class="stlist" id="stList"></div></div>
@@ -453,7 +452,7 @@ const COLS={
 const NUMS=new Set(['odoSetV','odoSetT','tireF','tireR','tireSpare','lat','lon','est','estMi','epa','year','odoAdj','city','odo','miles','gal','price','cost','t','mi','mo','use','order']);
 const BOOLS=new Set(['odoSet','factory','partial','missed','soft']);
 // Computed per fill-up on every load (MPG etc.): not worth saving, and a saved copy can go stale.
-const CALC=new Set(['tankMpg','first','estMpg','mm','mg','mpg','burn']);let lsWarned=false;
+const CALC=new Set(['tankMpg','first','estMpg','mm','mg','mpg','burn']);   // (burn: old field, dropped from saved copies)let lsWarned=false;
 const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v,k===CACHE?(kk,vv)=>CALC.has(kk)?undefined:vv:undefined))}
     catch(e){if(!lsWarned){lsWarned=true;setTimeout(()=>toast('This phone’s storage for the app is full. Changes still go to the sheet while online.'),500)}}}};
@@ -574,22 +573,21 @@ const car=()=>S.cars.find(c=>c.id===S.cur)||S.cars[0];
 const lc=v=>String(v||'').trim().toLowerCase();
 function fills(c){
   const f=S.fuel.filter(x=>x.car===c.id&&x.kind==='fuel').sort((a,b)=>a.date.localeCompare(b.date)||((a.odo&&b.odo)?a.odo-b.odo:0)||a.t-b.t);
-  let am=0,ag=0,inTank=null; // inTank: brand of the fuel in the tank, or '*' when brands were mixed
+  let am=0,ag=0;
   let prevOdo=null,pend=[];
   for(const x of f){x.tankMpg=null;x.first=x===f[0];
-    const br=lc(x.brand),po=prevOdo;if(x.odo)prevOdo=x.odo;
+    const po=prevOdo;if(x.odo)prevOdo=x.odo;
     // Miles are always this odometer reading minus the one before (0 for a car's first fill-up), never a typed trip.
     // (Old missed fill-ups imported from Fuelly keep their trip, used just below.)
     if(!x.missed&&x.odo>0){const mi=po?Math.round((x.odo-po)*10)/10:0;if(mi>=0)x.miles=mi}
     // After a missed fill-up, trip miles that are clearly shorter than the odometer gap were measured from the
     // unlogged fill-up (Fuelly trip entries), so this tank's MPG is still real. Otherwise it can't be known.
-    if(x.missed&&!x.partial&&x.miles>0&&x.odo&&po&&x.odo-po-x.miles>25){x.mm=x.miles;x.mg=x.gal;x.mpg=x.mm/x.mg;x.burn=null;am=0;ag=0;inTank=br||null;continue}
-    if(x.missed){x.mpg=null;x.burn=null;am=0;ag=0;pend=[];inTank=br||null;continue}
-    if(x.partial){am+=x.miles;ag+=x.gal;x.mpg=null;x.burn=null;pend.push(x);if(inTank!==br)inTank='*';continue}
+    if(x.missed&&!x.partial&&x.miles>0&&x.odo&&po&&x.odo-po-x.miles>25){x.mm=x.miles;x.mg=x.gal;x.mpg=x.mm/x.mg;am=0;ag=0;continue}
+    if(x.missed){x.mpg=null;am=0;ag=0;pend=[];continue}
+    if(x.partial){am+=x.miles;ag+=x.gal;x.mpg=null;pend.push(x);continue}
     // Estimated fill-ups, and the real one after them (its trip is estimated), get an MPG too, marked estMpg.
     x.estMpg=x.est||x.estMi?1:0;
     x.mm=x.miles+am;x.mg=x.gal+ag;x.mpg=x.mg>0&&x.mm>0?x.mm/x.mg:null;for(const q of pend)q.tankMpg=x.mpg;pend=[];am=0;ag=0;
-    x.burn=inTank&&inTank!=='*'?inTank:null;inTank=br||null;
   }
   return f;
 }
@@ -868,28 +866,6 @@ function stationList(fills,el){
   const list=Object.values(by).sort((a,b)=>b.n-a.n).slice(0,8),un=fills.filter(x=>!(x.station||x.brand||x.stationAddr)).length;
   el.innerHTML=list.length?list.map(o=>`<div><span><b style="font-family:inherit;font-size:16px">${esc(o.name)}</b>${o.addr?`<br><span class="sm mute">${esc(o.addr)}</span>`:''}</span><b>${o.n}</b><span class="sm mute">last ${fd(o.last)}</span><span class="sm mute" style="text-align:right">fill-up${o.n>1?'s':''}</span></div>`).join('')+(un?`<p class="sm mute" style="margin:8px 0 0">${un} fill-up${un>1?'s':''} without a station.</p>`:''):'<p class="sm mute">No stations recorded in this period yet.</p>';
 }
-// Cost per mile by fuel brand. Gas prices swing month to month, so each fill-up's price is compared with this car's
-// other fill-ups within a month either side; a brand's figure is how much more or less it cost than what you were paying
-// elsewhere at the time. Every brand uses the car's average MPG: real MPG differences between brands are smaller than
-// tank-to-tank noise, so they'd only add randomness.
-function brandList(st,el){
-  const all=stats(car()).f.filter(x=>x.price>0&&x.gal>0),ts=all.map(x=>pd(x.date).getTime());
-  const near=x=>{const t=pd(x.date).getTime();let c=0,g=0;all.forEach((y,i)=>{if(y!==x&&Math.abs(ts[i]-t)<=31*864e5){c+=y.gal*y.price;g+=y.gal}});return g?c/g:null};
-  const by={},nm={};
-  for(const x of st.f){const k=lc(x.brand);if(!k||!(x.price>0&&x.gal>0))continue;if(!nm[k])nm[k]=x.brand.trim();
-    const o=by[k]=by[k]||{n:0,g:0,c:0,dg:0,d:0};o.n++;o.g+=x.gal;o.c+=x.gal*x.price;const b=near(x);if(b!=null){o.d+=x.gal*(x.price-b);o.dg+=x.gal}}
-  const mpg=st.avg||stats(car()).avg,perYr=st.miles&&st.months?st.miles/st.months*12:null;
-  const list=Object.entries(by).map(([k,o])=>{const d=o.dg?o.d/o.dg:null;return {name:nm[k],n:o.n,d,price:o.c/o.g}}).filter(o=>o.d!=null);
-  if(!list.length||!mpg){el.innerHTML='<p class="sm mute">No fuel brands recorded for this period yet.</p>';return}
-  // $/mi at the period's average price, nudged by each brand's price difference
-  const avgP=st.avgPrice||list.reduce((a,o)=>a+o.price,0)/list.length;
-  list.forEach(o=>{o.cpm=(avgP+o.d)/mpg;o.yr=perYr?o.d/mpg*perYr:null});list.sort((a,b)=>(a.n<3)-(b.n<3)||a.cpm-b.cpm);
-  el.innerHTML=list.map(o=>{const few=o.n<3,c=Math.round(Math.abs(o.d)*100),same=c<2;
-    const col=few||same?'var(--mute)':o.d<0?'var(--ok)':'var(--bad)';
-    const line=same?'About the same as your other fill-ups':`${c}¢/gal ${o.d<0?'cheaper':'more'} than your other fill-ups`+(!few&&o.yr&&Math.abs(o.yr)>=5?` · ${o.d<0?'saves':'costs'} about ${money0(Math.abs(o.yr))} a year`:'');
-    return `<div class="brow"><span class="bn"><b>${esc(o.name)}</b><span class="sm mute">${o.n} fill-up${o.n>1?'s':''}${few?' · too few to judge':''}</span></span><b class="bc">$${o.cpm.toFixed(3)}<span class="sm mute">/mi</span></b><span class="sm bl" style="color:${col}">${line}</span></div>`}).join('')
-    +`<p class="sm mute" style="margin:8px 0 0">Prices are compared with what you paid elsewhere within a month, so gas price swings don’t skew a brand. All brands use your ${n1(mpg)} mpg average: brand MPG differences are smaller than normal tank-to-tank noise. Yearly figures assume ${perYr?n0(perYr):'—'} miles a year on that brand.</p>`;
-}
 // ---- Car photo (kept privately in the sheet's Photos tab, cached on the phone) ----
 const PHK='maslingarage.photo.';
 const photoData=c=>{const p=ls.get(PHK+c.id);return c.photo&&p&&p.v===c.photo?p.data:null};
@@ -1031,7 +1007,7 @@ function renderStats(c,stAll){
     [n1(st.avg),'Avg MPG',hasLY&&ly.mpg?vsLY(st.avg,ly.mpg,1):''],
     [n0(st.count),'Fill-ups · '+st.perMonth.toFixed(1)+' a month','']
   ].map(x=>`<div><b>${x[0]}</b><span class="sm mute">${x[1]}</span>${x[2]?`<span class="sm" style="display:block">${x[2]}</span>`:''}</div>`).join('');
-  drawMpg([c],per,'s');drawMiles(stAll,per);yearTable(c,stAll);drawPrice(stAll,per);statsPer=per;stationList(st.f,$('#stList'));brandList(st,$('#brandList'));drawCityPrices([c],'s',per);
+  drawMpg([c],per,'s');drawMiles(stAll,per);yearTable(c,stAll);drawPrice(stAll,per);statsPer=per;stationList(st.f,$('#stList'));drawCityPrices([c],'s',per);
 }
 let statsPer='12';
 const ro=new ResizeObserver(()=>{if(view!=='stats')return;const st=stats(car());drawMpg([car()],statsPer,'s');drawMiles(st,statsPer);drawPrice(st,statsPer)});
