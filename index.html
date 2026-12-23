@@ -967,9 +967,16 @@ function editCar(c){
     if(!vinOk(v)){m.innerHTML='<span style="color:var(--bad)">That VIN doesn’t check out. A character may be off (VINs never use I, O or Q).</span>';return}
     m.textContent='Looking up this VIN…';
     try{const d=await decodeVin(v);if($('#ecV').value.replace(/\s/g,'').toUpperCase()!==v)return;vinDec=d;
-      const diff=[d.year&&+$('#ecY').value!==d.year,d.make&&$('#ecMk').value.trim().toLowerCase()!==d.make.toLowerCase(),d.model&&!$('#ecMd').value.trim().toLowerCase().includes(d.model.toLowerCase())].some(Boolean);
-      m.innerHTML=`✓ ${esc(d.info)}${diff?' <button type="button" class="modeBtn" id="ecVinUse">Use for year, make &amp; model</button>':''}`;
-      $('#ecVinUse')?.addEventListener('click',()=>{if(d.year)$('#ecY').value=d.year;if(d.make)$('#ecMk').value=d.make;if(d.model)$('#ecMd').value=d.model;if(d.trim&&!$('#ecTr').value.trim())$('#ecTr').value=d.trim;$('#ecVinUse').remove()})}
+      // Anything the VIN would change is listed (old → new) with a checkbox each; nothing changes until you accept.
+      const norm=x=>String(x??'').trim().toLowerCase(),F=[['Year','#ecY',d.year?String(d.year):''],['Make','#ecMk',d.make],['Model','#ecMd',d.model],['Trim','#ecTr',d.trim]]
+        .filter(([,q,v])=>v&&norm($(q).value)!==norm(v)&&!(q==='#ecMd'&&norm($(q).value).includes(norm(v))));
+      m.innerHTML=`✓ ${esc(d.info)}`+(F.length?`<div class="vinchg" style="margin-top:8px;padding:10px;border:1px solid var(--line);border-radius:12px"><b class="sm">The VIN says these differ. Update them?</b>
+        ${F.map(([l,q,v],i)=>{const cur=$(q).value.trim();return `<label class="chk" style="margin:6px 0 0"><input type="checkbox" data-vf="${i}" checked> ${l}: ${cur?`<span style="text-decoration:line-through" class="mute">${esc(cur)}</span> → `:'<span class="mute">(blank)</span> → '}<b>${esc(v)}</b></label>`}).join('')}
+        <div class="acts" style="margin-top:8px"><button type="button" class="btn" id="ecVinKeep">Keep mine</button><button type="button" class="btn pri" id="ecVinUse">Update checked</button></div></div>`:'');
+      if(F.length)setTimeout(()=>m.scrollIntoView({block:'nearest',behavior:'smooth'}),50);
+      $('#ecVinUse')?.addEventListener('click',()=>{m.querySelectorAll('[data-vf]').forEach(b=>{if(b.checked){const [,q,v]=F[+b.dataset.vf];$(q).value=v}});
+        m.querySelector('.vinchg').outerHTML='<p class="sm mute" style="margin:6px 0 0">Updated. Tap Save to keep the changes.</p>'});
+      $('#ecVinKeep')?.addEventListener('click',()=>{m.querySelector('.vinchg').remove()})}
     catch(err){m.textContent=navigator.onLine?'Couldn’t look up this VIN right now. It’ll still be saved.':'No signal: the VIN will be saved and can be looked up later.'}};
   $('#ecV').addEventListener('input',vinCheck);if(c.vin&&!c.vinInfo)vinCheck();
   $('#ecLook').addEventListener('click',()=>{const t={...c,year:num($('#ecY').value)||c.year,make:$('#ecMk').value.trim()||c.make,model:$('#ecMd').value.trim()||c.model,trim:$('#ecTr').value.trim()};close();lookupEPA(Object.assign(c,{year:t.year,make:t.make,model:t.model,trim:t.trim}),false)});
