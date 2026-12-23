@@ -549,7 +549,11 @@ async function load(){
       setTimeout(()=>loadParts(),2500);    // part numbers found by the weekly Claude parts sweep
       setTimeout(()=>fillVinInfo(),3500);  // decode any VIN that was saved without its summary
       setTimeout(()=>{const P={bluesteel:['Lapiz Blue Metallic','LD5K'],nessie:['Ash Green Metallic','G-545M'],outback26:['Deep Emerald Green Pearl','1CQ']};let n=0;
-        for(const c of S.cars){const p=P[c.id];if(p&&!c.paint&&!c.paintCode){c.paint=p[0];c.paintCode=p[1];n++}}if(n){save();render()}},4000);  // paint (Dec 2026)
+        for(const c of S.cars){const p=P[c.id];if(p&&!c.paint&&!c.paintCode){c.paint=p[0];c.paintCode=p[1];n++}}
+        // Theme colours matched to those paints (approximate), only where the colour is still the old pick.
+        const T={bluesteel:['#1f4fc6','#1d4b9b'],nessie:['#5e6e58','#68715f'],outback26:['#2d6a4f','#1f4d3c']};
+        for(const c of S.cars){const t=T[c.id];if(t&&lc(c.color)===t[0]){c.color=t[1];n++}}
+        if(n){save();render()}},4000);  // paint (Dec 2026)
     }
     else if(d.error==='bad password'){showLogin(true);return}
   }catch(e){syncState='offline'}
