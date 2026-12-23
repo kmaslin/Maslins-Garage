@@ -445,11 +445,11 @@ const days=(a,b)=>Math.round((b-a)/864e5);
 const CONFIG={api:'https://script.google.com/macros/s/AKfycbyMyTjA8z9T_YuYobmyYqTR6KZGIzJHj-hApdKI6k9vY1plyrrYvaAQ-QgAr4gLvDe8/exec'};
 const LASTSYNC='maslingarage.lastSync',PWKEY='maslingarage.familyPassword',CACHE='maslingarage.cache',PEND='maslingarage.pending';
 const COLS={
-  Cars:['id','name','year','make','model','color','since','mode','cost','odoAdj','odoSet','city','factory','fuel','status','epa','photo','epaCity','epaHwy','trim','owner','tireF','tireR','tireSpare','tireNote','odoSetV','odoSetT','vin','plate','vinInfo'],
+  Cars:['id','name','year','make','model','color','since','mode','cost','odoAdj','odoSet','city','factory','fuel','status','epa','photo','epaCity','epaHwy','trim','owner','tireF','tireR','tireSpare','tireNote','odoSetV','odoSetT','vin','plate','vinInfo','startOdo'],
   Fuel:['id','car','kind','date','odo','miles','gal','price','city','partial','missed','brand','note','cost','t','grade','station','stationAddr','areaCity','areaState','areaZip','lat','lon','est','estMi','pumpPhoto','odoPhoto','photoBrand'],
   Service:['id','car','item','name','date','odo','cost','note','group'],
   Schedule:['key','car','id','name','mi','mo','use','soft','oem','rec','order','parts']};
-const NUMS=new Set(['odoSetV','odoSetT','tireF','tireR','tireSpare','lat','lon','est','estMi','epa','year','odoAdj','city','odo','miles','gal','price','cost','t','mi','mo','use','order']);
+const NUMS=new Set(['startOdo','odoSetV','odoSetT','tireF','tireR','tireSpare','lat','lon','est','estMi','epa','year','odoAdj','city','odo','miles','gal','price','cost','t','mi','mo','use','order']);
 const BOOLS=new Set(['odoSet','factory','partial','missed','soft']);
 // Computed per fill-up on every load (MPG etc.): not worth saving, and a saved copy can go stale.
 const CALC=new Set(['tankMpg','first','estMpg','mm','mg','mpg','burn']);   // (burn: old field, dropped from saved copies)let lsWarned=false;
@@ -571,10 +571,15 @@ const car=()=>S.cars.find(c=>c.id===S.cur)||S.cars[0];
 
 // ---- Calculations ----
 const lc=v=>String(v||'').trim().toLowerCase();
+// Starting point: the date the car arrived (since) and its odometer then, with a full tank. The first fill-up's
+// miles (and MPG) are measured from it. Ignored if a logged fill-up comes before it.
+function startOf(c,f){if(!(c.startOdo>=0&&c.startOdo!==''&&c.startOdo!=null&&c.since))return null;
+  const r=f.find(x=>x.odo>0);if(f[0]&&f[0].date<c.since||r&&r.odo<c.startOdo)return null;return {date:c.since,odo:+c.startOdo,start:1}}
 function fills(c){
   const f=S.fuel.filter(x=>x.car===c.id&&x.kind==='fuel').sort((a,b)=>a.date.localeCompare(b.date)||((a.odo&&b.odo)?a.odo-b.odo:0)||a.t-b.t);
   let am=0,ag=0;
-  let prevOdo=null,pend=[];
+  const s0=startOf(c,f);
+  let prevOdo=s0?s0.odo:null,pend=[];
   for(const x of f){x.tankMpg=null;x.first=x===f[0];
     const po=prevOdo;if(x.odo)prevOdo=x.odo;
     // Miles are always this odometer reading minus the one before (0 for a car's first fill-up), never a typed trip.
@@ -653,7 +658,7 @@ function prior(c,f){
 // Current odometer: the latest fill-up's actual reading (or a reading set by hand after it). Adding up trip miles
 // drifts whenever one entry's miles don't match its odometer, so the readings themselves are trusted.
 function curOdo(c,f,miles){const lf=[...f].reverse().find(x=>x.odo>0),sum=miles+(c.odoAdj||0);
-  if(!lf)return sum;
+  if(!lf){const s0=startOf(c,f);return s0&&!(c.odoSetT>0&&c.odoSetV>s0.odo)?Math.max(s0.odo,sum):sum}
   return c.odoSetV>lf.odo&&(c.odoSetT||0)>(lf.t||0)?c.odoSetV:lf.odo}
 function stats(c){
   const f=fills(c),p=prior(c,f);
@@ -666,10 +671,10 @@ function stats(c){
   let best=c.fuelly?{...c.fuelly.best}:null;const minG=Math.max(0,...f.map(x=>x.gal))/3;
   for(const x of m)if(x.mg>=minG&&!x.estMpg&&(!best||x.mpg>best.mpg))best={mpg:x.mpg,date:x.date};
   const last=m[m.length-1]||null;
-  const first=c.fuelly?c.since:(f[0]?.date||today());
+  const start=startOf(c,f),first=c.fuelly||start?c.since:(f[0]?.date||today());
   const months=Math.max(1,(pd(c.status==='retired'&&f.length?f[f.length-1].date:today())-pd(first))/(864e5*30.44));
   const cityW=f.length?f.reduce((a,x)=>a+(x.city??50),0)/f.length:(c.city??50);
-  return {minG,f,m,miles,gal,spent,count,avg:mg?mm/mg:null,best,last,avgPrice:gal?spent/gal:null,perFill:count?spent/count:null,perMile:miles?spent/miles:null,perMonth:count/months,odo:curOdo(c,f,miles),city:cityW};
+  return {minG,f,m,miles,gal,spent,count,avg:mg?mm/mg:null,best,last,avgPrice:gal?spent/gal:null,perFill:count?spent/count:null,perMile:miles?spent/miles:null,perMonth:count/months,odo:curOdo(c,f,miles),city:cityW,start};
 }
 
 // ---- Service ----
@@ -916,6 +921,9 @@ function editCar(c){
   <label>License plate<input id="ecPl" value="${esc(c.plate||'')}" autocapitalize="characters" placeholder="ABC1234"></label>
   <label>VIN<input id="ecV" value="${esc(c.vin||'')}" autocapitalize="characters" maxlength="17" placeholder="17 characters" style="font-variant-numeric:tabular-nums"></label>
   <p class="sm" id="ecVinMsg">${c.vinInfo?'✓ '+esc(vinShow(c.vinInfo,c)):''}</p>
+  ${c.fuelly?'':`<div class="sm mute" style="margin-top:10px">Starting point: when you got it, with a full tank</div>
+  <div class="row"><label>Date<input type="date" id="ecSd" value="${esc(c.since||'')}"></label><label>Odometer then<input id="ecSo" inputmode="numeric" value="${c.startOdo===''||c.startOdo==null?'':esc(c.startOdo)}" placeholder="e.g. 6"></label></div>
+  <p class="sm mute" style="margin:-4px 0 0">The first fill-up’s miles and MPG are measured from here.</p>`}
   <div class="acts"><button type="button" class="btn" id="ecX">Cancel</button><button class="btn pri">Save</button></div><p class="sm" id="ecMsg"></p></form>`);
   $('#ecFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{newPhoto=await shrinkImage(f);removePhoto=false;$('#ecPrev').style.backgroundImage=`url('${newPhoto}')`;$('#ecPrev').textContent='';$('#ecRm').hidden=false}catch(x){$('#ecMsg').textContent='Couldn’t read that image.'}});
   $('#ecRm').addEventListener('click',()=>{newPhoto=null;removePhoto=true;$('#ecPrev').style.backgroundImage='';$('#ecPrev').textContent='No photo';$('#ecRm').hidden=true});
@@ -940,6 +948,12 @@ function editCar(c){
   $('#ecV').addEventListener('input',vinCheck);if(c.vin&&!c.vinInfo)vinCheck();
   $('#ecLook').addEventListener('click',()=>{const t={...c,year:num($('#ecY').value)||c.year,make:$('#ecMk').value.trim()||c.make,model:$('#ecMd').value.trim()||c.model,trim:$('#ecTr').value.trim()};close();lookupEPA(Object.assign(c,{year:t.year,make:t.make,model:t.model,trim:t.trim}),false)});
   $('#ecF').addEventListener('submit',async e=>{e.preventDefault();
+    let sd=null,so=null;
+    if($('#ecSd')){sd=$('#ecSd').value||c.since||'';so=$('#ecSo').value.trim()===''?'':num($('#ecSo').value);
+      const f=fills(c),r=f.find(x=>x.odo>0);
+      if(so!==''&&so!=null){if(!sd){$('#ecMsg').textContent='Add the date you got it for the starting point.';return}
+        if(f[0]&&f[0].date<sd){$('#ecMsg').textContent=`The starting point can’t be after the first fill-up (${fd(f[0].date)}).`;return}
+        if(r&&r.odo<so){$('#ecMsg').textContent=`The starting odometer can’t be more than the first fill-up’s (${n0(r.odo)} mi).`;return}}}
     if(newPhoto){$('#ecMsg').textContent='Uploading photo…';const v=Date.now().toString(36);
       // Keep the photo on this phone either way; if the sheet can't take it yet (offline, or the Apps Script
       // hasn't been updated to the version with photos), it's queued and uploaded on a later sync.
@@ -950,6 +964,7 @@ function editCar(c){
     if(removePhoto)c.photo='';
     Object.assign(c,{vinInfo:vinDec?vinDec.info:($('#ecV').value.replace(/\s/g,'').toUpperCase()===c.vin?c.vinInfo||'':''),plate:$('#ecPl').value.trim().toUpperCase(),vin:$('#ecV').value.replace(/\s/g,'').toUpperCase(),owner:$('#ecOw').value.trim(),name:$('#ecN').value.trim()||c.name,year:num($('#ecY').value),make:$('#ecMk').value.trim(),model:$('#ecMd').value.trim(),trim:$('#ecTr').value.trim(),color:$('#ecC').value,fuel:$('#ecG').value,status:$('#ecS').value,epa:num($('#ecE').value),epaCity:num($('#ecEc').value),epaHwy:num($('#ecEh').value)});
     
+    if(sd!=null){c.since=sd;c.startOdo=so;if(so!==''&&so!=null)c.odoSet=true}
     fillGrade=null;save();close();render();toast('Car updated');
   });
 }
@@ -1132,9 +1147,10 @@ function renderLog(c,st){
   let rows=[...st.f,...notes].sort((a,b)=>b.date.localeCompare(a.date)||b.t-a.t);
   if(q)rows=rows.filter(x=>[x.date,fd(x.date),x.note,x.price,x.miles,x.cost,x.brand,x.odo].join(' ').toLowerCase().includes(q));
   $('#logMore').style.display=rows.length>logN?'block':'none';
+  const startRow=st.start&&!q&&rows.length<=logN?`<tr data-start="1"><td>${fd(st.start.date)}</td><td class="note" colspan="5">🏁 Starting point · ${n0(st.start.odo)} mi · full tank</td></tr>`:'';
   $('#logBody').innerHTML=rows.slice(0,logN).map(x=>x.kind==='note'
     ?`<tr data-id="${x.id}"><td>${fd(x.date)}</td><td class="note" colspan="4">✎ ${esc(x.note||'Note')}</td><td>${x.cost?money(x.cost):''}</td></tr>`
-    :`<tr data-id="${x.id}"${x.est?' class="est"':''}><td>${fd(x.date)}${x.note&&!x.est?' <span class="mute sm">✎</span>':''}${x.est?'<br><span class="mute" style="font-size:12px">Estimated</span>':''}${!x.est&&(x.station||x.brand||x.areaCity)?`<br><span class="mute" style="font-size:12px">${esc(stLabel(x.station,x.brand))}${(x.station||x.brand)&&x.areaCity?', ':''}${esc(x.areaCity||'')}</span>`:''}</td><td>${x.miles}</td><td>${x.gal.toFixed(3)}</td><td>${x.mpg!=null?(x.est?'~':'')+x.mpg.toFixed(2):x.partial?(x.tankMpg!=null?`<span class="mute" title="partial fill · MPG of its tank">${x.tankMpg.toFixed(2)}ᵖ</span>`:'partial'):x.first?'<span class="mute" title="No earlier fill-up to measure from">first</span>':'—'}</td><td>${x.price.toFixed(3)}</td><td>${money(x.gal*x.price)}</td></tr>`).join('')||'<tr><td colspan="6" class="mute">Nothing matches.</td></tr>';
+    :`<tr data-id="${x.id}"${x.est?' class="est"':''}><td>${fd(x.date)}${x.note&&!x.est?' <span class="mute sm">✎</span>':''}${x.est?'<br><span class="mute" style="font-size:12px">Estimated</span>':''}${!x.est&&(x.station||x.brand||x.areaCity)?`<br><span class="mute" style="font-size:12px">${esc(stLabel(x.station,x.brand))}${(x.station||x.brand)&&x.areaCity?', ':''}${esc(x.areaCity||'')}</span>`:''}</td><td>${x.miles}</td><td>${x.gal.toFixed(3)}</td><td>${x.mpg!=null?(x.est?'~':'')+x.mpg.toFixed(2):x.partial?(x.tankMpg!=null?`<span class="mute" title="partial fill · MPG of its tank">${x.tankMpg.toFixed(2)}ᵖ</span>`:'partial'):x.first?'<span class="mute" title="No earlier fill-up to measure from">first</span>':'—'}</td><td>${x.price.toFixed(3)}</td><td>${money(x.gal*x.price)}</td></tr>`).join('')+startRow||'<tr><td colspan="6" class="mute">Nothing matches.</td></tr>';
 }
 
 // Recommended cold tire pressures, at the top of Service (the door-sticker numbers). Tap to change.
@@ -1477,7 +1493,7 @@ function saveFill(){
   stSeq++;stHint('');
   shot=newShot();   // (not shotReset: a location read from the photo is still needed for the station lookup)
   // A car's first reading only sets its odometer: no trip miles yet (MPG starts with the next fill-up).
-  const st0=stats(c);if(!st0.odo&&!st0.f?.length&&o){x.miles=0;c.odoAdj=o.full;c.odoSet=true}
+  const st0=stats(c);if(!st0.odo&&!st0.f?.length&&!st0.start&&o){x.miles=0;c.odoAdj=o.full;c.odoSet=true}
   S.fuel.push(x);save();
   ['#iMiles','#iGal','#iTotal','#iPrice','#iNote'].forEach(s=>{$(s).value=''});edits=[];for(const k in PW)$(PW[k]).classList.remove('auto');delete $('#iCity').dataset.touched;$('#iPartial').checked=$('#iMissed').checked=false;$('#iDate').value=today();
   document.activeElement?.blur();render();
@@ -1732,7 +1748,7 @@ $('#odoSet').addEventListener('click',()=>{const st=stats(car());
   $('#oF').addEventListener('submit',e=>{e.preventDefault();const v=num($('#oV').value);if(v==null)return;const c=car();c.odoAdj=v-stats(c).miles;c.odoSet=true;c.odoSetV=v;c.odoSetT=Date.now();save();close();render()})});
 
 // Log edit
-$('#logBody').addEventListener('click',e=>{const tr=e.target.closest('tr[data-id]');if(tr)editEntry(tr.dataset.id)});
+$('#logBody').addEventListener('click',e=>{if(e.target.closest('tr[data-start]'))return editCar(car());const tr=e.target.closest('tr[data-id]');if(tr)editEntry(tr.dataset.id)});
 function editEntry(id){
   const x=S.fuel.find(f=>f.id===id);if(!x)return;
   if(x.kind==='note')return noteSheet(x);
@@ -1925,7 +1941,7 @@ $('#periodSeg').addEventListener('click',e=>{const b=e.target.closest('[data-p]'
 // period or a month count the driving actually done in it. A missed fill-up's miles come from the odometer jump.
 const mbdCache=new WeakMap();
 function milesByDay(st){if(mbdCache.has(st.f))return mbdCache.get(st.f);
-  const by={};let prev=null;
+  const by={};let prev=st.start||null;
   for(const x of st.f){let m=x.miles;if((x.missed||!m)&&x.odo&&prev?.odo&&x.odo>prev.odo)m=x.odo-prev.odo;
     if(m>0){if(!prev)by[x.date]=(by[x.date]||0)+m;else{const a=pd(prev.date),n=Math.max(1,days(a,pd(x.date)));for(let i=1;i<=n;i++){const d=new Date(a);d.setDate(a.getDate()+i);const k=isoD(d);by[k]=(by[k]||0)+m/n}}}
     prev=x}
