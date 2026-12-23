@@ -154,6 +154,7 @@ h2{font-size:24px;margin:0 0 10px}
 .tires .tp{display:flex;gap:18px;flex:1;flex-wrap:wrap}.tires .tv{display:flex;flex-direction:column}.tires .tv b{font-size:30px;line-height:1.05;font-variant-numeric:tabular-nums}
 .tires .tv span{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}.tires .tn{font-size:12px;color:var(--mute);margin-top:4px;flex-basis:100%}
 .tires .tl{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.08em;flex-basis:100%;margin-bottom:-6px}
+.paintln{display:flex;align-items:center;gap:8px;margin:4px 0 0}.paintln i{width:16px;height:16px;border-radius:50%;flex:0 0 16px;border:1px solid var(--line)}
 .si .parts{margin-top:4px;color:var(--ink);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .psug{grid-column:1/-1;display:block;width:100%;box-sizing:border-box;margin-top:8px;padding:10px 12px;border:1px solid var(--warn);border-radius:12px;overflow-wrap:anywhere}.psug .psacts{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}.psug .btn{padding:8px 14px;font-size:15px;white-space:nowrap;flex:0 0 auto}
 #svcDue{display:none;margin:0;padding:7px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:14px;line-height:1.3;cursor:pointer;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#svcDue.on{display:block}#svcDue b{color:var(--warn)}#svcDue.over b{color:var(--bad)}
@@ -446,7 +447,7 @@ const days=(a,b)=>Math.round((b-a)/864e5);
 const CONFIG={api:'https://script.google.com/macros/s/AKfycbyMyTjA8z9T_YuYobmyYqTR6KZGIzJHj-hApdKI6k9vY1plyrrYvaAQ-QgAr4gLvDe8/exec'};
 const LASTSYNC='maslingarage.lastSync',PWKEY='maslingarage.familyPassword',CACHE='maslingarage.cache',PEND='maslingarage.pending';
 const COLS={
-  Cars:['id','name','year','make','model','color','since','mode','cost','odoAdj','odoSet','city','factory','fuel','status','epa','photo','epaCity','epaHwy','trim','owner','tireF','tireR','tireSpare','tireNote','odoSetV','odoSetT','vin','plate','vinInfo','startOdo'],
+  Cars:['id','name','year','make','model','color','since','mode','cost','odoAdj','odoSet','city','factory','fuel','status','epa','photo','epaCity','epaHwy','trim','owner','tireF','tireR','tireSpare','tireNote','odoSetV','odoSetT','vin','plate','vinInfo','startOdo','paint','paintCode'],
   Fuel:['id','car','kind','date','odo','miles','gal','price','city','partial','missed','brand','note','cost','t','grade','station','stationAddr','areaCity','areaState','areaZip','lat','lon','est','estMi','pumpPhoto','odoPhoto','photoBrand'],
   Service:['id','car','item','name','date','odo','cost','note','group'],
   Schedule:['key','car','id','name','mi','mo','use','soft','oem','rec','order','parts','partsSrc','partsDismiss']};
@@ -547,6 +548,8 @@ async function load(){
       setTimeout(()=>loadSafety(),1500);   // recalls for the banner (at most every 6 hours)
       setTimeout(()=>loadParts(),2500);    // part numbers found by the weekly Claude parts sweep
       setTimeout(()=>fillVinInfo(),3500);  // decode any VIN that was saved without its summary
+      setTimeout(()=>{const P={bluesteel:['Lapiz Blue Metallic','LD5K'],nessie:['Ash Green Metallic','G-545M'],outback26:['Deep Emerald Green Pearl','1CQ']};let n=0;
+        for(const c of S.cars){const p=P[c.id];if(p&&!c.paint&&!c.paintCode){c.paint=p[0];c.paintCode=p[1];n++}}if(n){save();render()}},4000);  // paint (Dec 2026)
     }
     else if(d.error==='bad password'){showLogin(true);return}
   }catch(e){syncState='offline'}
@@ -916,6 +919,7 @@ function editCar(c){
   <div class="row"><label>Year<input id="ecY" inputmode="numeric" value="${esc(c.year||'')}"></label><label>Make<input id="ecMk" value="${esc(c.make||'')}"></label></div>
   <div class="row"><label>Model<input id="ecMd" value="${esc(c.model||'')}" placeholder="Golf R, Pilot"></label><label>Trim<input id="ecTr" value="${esc(c.trim||'')}" placeholder="TrailSport, Limited"></label></div>
   <div class="row"><label>Theme color<input id="ecC" type="color" value="${esc(c.color||'#1e40af')}" style="padding:4px;height:44px"></label><label>Fuel grade<select id="ecG">${Object.entries(GRADES).map(([k,v])=>`<option value="${k}" ${grade(c)===k?'selected':''}>${v[0]}</option>`).join('')}</select></label></div>
+  <div class="row" style="grid-template-columns:2fr 1fr"><label>Paint color<input id="ecPn" value="${esc(c.paint||'')}" placeholder="e.g. Lapiz Blue Metallic"></label><label>Paint code<input id="ecPc" value="${esc(c.paintCode||'')}" autocapitalize="characters" placeholder="e.g. LD5K" style="font-variant-numeric:tabular-nums"></label></div>
   <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:10px"><span class="sm mute">EPA ratings</span><button type="button" class="modeBtn" id="ecLook">Look up on fueleconomy.gov</button></div>
   <div class="row"><label>EPA city<input id="ecEc" inputmode="decimal" value="${esc(c.epaCity||'')}" placeholder="23"></label><label>EPA highway<input id="ecEh" inputmode="decimal" value="${esc(c.epaHwy||'')}" placeholder="30"></label></div>
   <div class="row"><label>EPA combined mpg<input id="ecE" inputmode="decimal" value="${esc(c.epa||'')}" placeholder="e.g. 26"></label><label>Status<select id="ecS"><option value="owned">Owned</option><option value="retired" ${retired(c)?'selected':''}>Retired</option></select></label></div>
@@ -963,7 +967,7 @@ function editCar(c){
       const q=ls.get(PHQ)||{};if(up)delete q[c.id];else q[c.id]=v;ls.set(PHQ,q);
       if(!up)setTimeout(()=>toast(why==='offline'?'Photo saved on this phone. It uploads when you’re back online.':'Photo saved on this phone only. It uploads to the sheet once the updated Apps Script is deployed.'),400)}
     if(removePhoto)c.photo='';
-    Object.assign(c,{vinInfo:vinDec?vinDec.info:($('#ecV').value.replace(/\s/g,'').toUpperCase()===c.vin?c.vinInfo||'':''),plate:$('#ecPl').value.trim().toUpperCase(),vin:$('#ecV').value.replace(/\s/g,'').toUpperCase(),owner:$('#ecOw').value.trim(),name:$('#ecN').value.trim()||c.name,year:num($('#ecY').value),make:$('#ecMk').value.trim(),model:$('#ecMd').value.trim(),trim:$('#ecTr').value.trim(),color:$('#ecC').value,fuel:$('#ecG').value,status:$('#ecS').value,epa:num($('#ecE').value),epaCity:num($('#ecEc').value),epaHwy:num($('#ecEh').value)});
+    Object.assign(c,{paint:$('#ecPn').value.trim(),paintCode:$('#ecPc').value.trim().toUpperCase(),vinInfo:vinDec?vinDec.info:($('#ecV').value.replace(/\s/g,'').toUpperCase()===c.vin?c.vinInfo||'':''),plate:$('#ecPl').value.trim().toUpperCase(),vin:$('#ecV').value.replace(/\s/g,'').toUpperCase(),owner:$('#ecOw').value.trim(),name:$('#ecN').value.trim()||c.name,year:num($('#ecY').value),make:$('#ecMk').value.trim(),model:$('#ecMd').value.trim(),trim:$('#ecTr').value.trim(),color:$('#ecC').value,fuel:$('#ecG').value,status:$('#ecS').value,epa:num($('#ecE').value),epaCity:num($('#ecEc').value),epaHwy:num($('#ecEh').value)});
     
     if(sd!=null){c.since=sd;c.startOdo=so;if(so!==''&&so!=null)c.odoSet=true}
     fillGrade=null;save();close();render();toast('Car updated');
@@ -1218,7 +1222,7 @@ function renderSafety(c){const el=$('#svcSafety');if(!el)return;const d=safety[c
 function renderSvc(c,st){
   renderTires(c);renderSafety(c);loadSafety();
   $('#svcBanner').innerHTML=c.factory
-    ?`<b>${esc(fullName(c))}</b>${c.plate||c.vin?`<span class="sm" style="display:block;margin:2px 0 4px;font-variant-numeric:tabular-nums">${c.plate?'Plate <b>'+esc(c.plate)+'</b>':''}${c.plate&&c.vin?' · ':''}${c.vin?'VIN <b>'+esc(c.vin)+'</b>':''}${c.vinInfo?'<br><span class="mute">'+esc(vinShow(c.vinInfo,c))+'</span>':''}</span>`:''} ${esc(c.make||'Factory')} factory schedule${S.svc.some(r=>r.car===c.id)?', with your service history loaded':''}. Countdowns use my recommended interval where it’s shorter than ${esc(c.make||'the factory')}’s. <span class="mute">“No record” means nothing is logged since new. If it was done, tap <b>Done</b> and enter when.</span>`
+    ?`<b>${esc(fullName(c))}</b>${c.paint||c.paintCode?`<span class="sm paintln"><i style="background:${esc(c.color||'#888')}"></i>${esc(c.paint||'Paint')}${c.paintCode?' · code <b>'+esc(c.paintCode)+'</b>':''}</span>`:''}${c.plate||c.vin?`<span class="sm" style="display:block;margin:2px 0 4px;font-variant-numeric:tabular-nums">${c.plate?'Plate <b>'+esc(c.plate)+'</b>':''}${c.plate&&c.vin?' · ':''}${c.vin?'VIN <b>'+esc(c.vin)+'</b>':''}${c.vinInfo?'<br><span class="mute">'+esc(vinShow(c.vinInfo,c))+'</span>':''}</span>`:''} ${esc(c.make||'Factory')} factory schedule${S.svc.some(r=>r.car===c.id)?', with your service history loaded':''}. Countdowns use my recommended interval where it’s shorter than ${esc(c.make||'the factory')}’s. <span class="mute">“No record” means nothing is logged since new. If it was done, tap <b>Done</b> and enter when.</span>`
     :`<b>${esc(c.name)}</b> is on a generic placeholder schedule. Ask Claude to load the factory schedule for the ${esc(fullName(c))}.`;
   const order={over:0,norec:1,soon:2,unknown:3,ok:4};
   const list=c.schedule.map(it=>({it,s:svcStatus(c,it,st.odo)})).sort((a,b)=>order[a.s.state]-order[b.s.state]);
