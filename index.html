@@ -1174,8 +1174,10 @@ document.addEventListener('click',e=>{if(!e.target.closest('[data-tires],#svcTir
   $('#tSave').addEventListener('click',()=>{const n=q=>{const x=parseInt($(q).value,10);return x>0&&x<100?x:''};c.tireF=n('#tF');c.tireR=n('#tR');c.tireSpare=n('#tS');c.tireNote=$('#tN').value.trim();save();close();renderTires(c)})});
 // Fill-up screen banner: the next service that's overdue, or due within 500 miles or a month. Tap to open Service.
 const ymdL=d=>d instanceof Date?`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`:d;
+// Banner: shows 500 mi or 1 month before due (whichever comes first) and stays until it's done, or until it's both
+// 1,000 mi and 2 months past due (whichever comes later). Past that it shows only on the Service tab.
 function renderDue(c,st){const el=$('#svcDue');if(!el)return;
-  const due=(c.schedule||[]).map(it=>({it,s:svcStatus(c,it,st.odo)})).filter(({s})=>s.last&&(s.state==='over'?(s.remMi==null||s.remMi>-5000)&&(s.remD==null||s.remD>-183):(s.remMi!=null&&s.remMi<=500)||(s.remD!=null&&s.remD<=31)))
+  const due=(c.schedule||[]).map(it=>({it,s:svcStatus(c,it,st.odo)})).filter(({s})=>s.last&&(s.state==='over'?(s.remMi!=null&&s.remMi>=-1000)||(s.remD!=null&&s.remD>=-61):(s.remMi!=null&&s.remMi<=500)||(s.remD!=null&&s.remD<=31)))
     .sort((a,b)=>Math.min(a.s.remMi??1e9,(a.s.remD??1e9)*30)-Math.min(b.s.remMi??1e9,(b.s.remD??1e9)*30));
   const nr=(safety[c.id]?.recalls||[]).filter(isNewRecall);
   if(nr.length){el.className='on over';el.innerHTML=`⚠ <b>New recall</b> for the ${esc(c.model||c.name)} · ${esc(titleCase(String(nr[0].component).split(':')[0]))}${nr.length>1?` <span class="mute">· +${nr.length-1} more</span>`:''}`;return}
