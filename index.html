@@ -449,7 +449,7 @@ const LASTSYNC='maslingarage.lastSync',PWKEY='maslingarage.familyPassword',CACHE
 const COLS={
   Cars:['id','name','year','make','model','color','since','mode','cost','odoAdj','odoSet','city','factory','fuel','status','epa','photo','epaCity','epaHwy','trim','owner','tireF','tireR','tireSpare','tireNote','odoSetV','odoSetT','vin','plate','vinInfo','startOdo','paint','paintCode'],
   Fuel:['id','car','kind','date','odo','miles','gal','price','city','partial','missed','brand','note','cost','t','grade','station','stationAddr','areaCity','areaState','areaZip','lat','lon','est','estMi','pumpPhoto','odoPhoto','photoBrand'],
-  Service:['id','car','item','name','date','odo','cost','note','group'],
+  Service:['id','car','item','name','date','odo','cost','note','group','checked'],
   Schedule:['key','car','id','name','mi','mo','use','soft','oem','rec','order','parts','partsSrc','partsDismiss']};
 const NUMS=new Set(['startOdo','odoSetV','odoSetT','tireF','tireR','tireSpare','lat','lon','est','estMi','epa','year','odoAdj','city','odo','miles','gal','price','cost','t','mi','mo','use','order']);
 const BOOLS=new Set(['odoSet','factory','partial','missed','soft']);
@@ -1174,18 +1174,17 @@ document.addEventListener('click',e=>{if(!e.target.closest('[data-tires],#svcTir
   $('#tSave').addEventListener('click',()=>{const n=q=>{const x=parseInt($(q).value,10);return x>0&&x<100?x:''};c.tireF=n('#tF');c.tireR=n('#tR');c.tireSpare=n('#tS');c.tireNote=$('#tN').value.trim();save();close();renderTires(c)})});
 // Fill-up screen banner: the next service that's overdue, or due within 500 miles or a month. Tap to open Service.
 const ymdL=d=>d instanceof Date?`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`:d;
-// Banner: shows 500 mi or 1 month before due (whichever comes first) and stays until it's done, or until it's both
-// 1,000 mi and 2 months past due (whichever comes later). Past that it shows only on the Service tab.
+// Banner: a plain "Service due" from 500 mi or 1 month before anything is due (whichever comes first), and it stays,
+// however far past due, until that service is marked done. Details are on the Service tab (tap the banner).
+// Items never logged ("No record") have no due point, so they show on the Service tab only.
 function renderDue(c,st){const el=$('#svcDue');if(!el)return;
-  const due=(c.schedule||[]).map(it=>({it,s:svcStatus(c,it,st.odo)})).filter(({s})=>s.last&&(s.state==='over'?(s.remMi!=null&&s.remMi>=-1000)||(s.remD!=null&&s.remD>=-61):(s.remMi!=null&&s.remMi<=500)||(s.remD!=null&&s.remD<=31)))
+  const due=(c.schedule||[]).map(it=>({it,s:svcStatus(c,it,st.odo)})).filter(({s})=>s.last&&(s.state==='over'||(s.remMi!=null&&s.remMi<=500)||(s.remD!=null&&s.remD<=31)))
     .sort((a,b)=>Math.min(a.s.remMi??1e9,(a.s.remD??1e9)*30)-Math.min(b.s.remMi??1e9,(b.s.remD??1e9)*30));
   const nr=(safety[c.id]?.recalls||[]).filter(isNewRecall);
   if(nr.length){el.className='on over';el.innerHTML=`⚠ <b>New recall</b> for the ${esc(c.model||c.name)} · ${esc(titleCase(String(nr[0].component).split(':')[0]))}${nr.length>1?` <span class="mute">· +${nr.length-1} more</span>`:''}`;return}
   if(!due.length){el.className='';el.innerHTML='';return}
-  const {it,s}=due[0],over=s.state==='over',bits=[];
-  if(over){if(s.remD!=null&&s.remD<=0)bits.push(`since ${fd(ymdL(s.dueDate))}`);if(s.remMi!=null&&s.remMi<=0)bits.push(`${n0(-s.remMi)} mi past`)}
-  else{if(s.remMi!=null)bits.push(`in ${n0(Math.max(0,s.remMi))} mi`);if(s.remD!=null)bits.push(`by ${fd(ymdL(s.dueDate))}`)}
-  el.className='on'+(over?' over':'');el.innerHTML=`🔧 <b>${esc(it.name)}</b> ${over?'overdue':'due'} ${bits.join(over?' · ':' or ')}${due.length>1?` <span class="mute">· +${due.length-1} more</span>`:''}`}
+  const over=due.some(d=>d.s.state==='over');
+  el.className='on'+(over?' over':'');el.innerHTML=`🔧 <b>Service due</b> <span class="mute">· tap to see</span>`}
 $('#svcDue').addEventListener('click',()=>{const b=document.querySelector('#nav [data-v=svc]');b?.click()});
 // ---- Part numbers from the weekly Claude parts sweep ----
 // The sweep writes parts.json (car id → service item id → text; no VINs) next to this page. Anything found fills in
@@ -1234,13 +1233,13 @@ function renderSvc(c,st){
   const list=c.schedule.map(it=>({it,s:svcStatus(c,it,st.odo)})).sort((a,b)=>order[a.s.state]-order[b.s.state]);
   $('#svcList').innerHTML=list.map(({it,s})=>{
     const [col,lbl]=SC[s.state];
-    const info=s.last?`Last ${fd(s.last.date)} at ${n0(s.last.odo)} mi · ${remTxt(s)}`:s.state==='norec'?`Nothing logged since new (${s.age>=24?Math.floor(s.age/12)+' yrs':Math.round(s.age)+' months'}, ${n0(st.odo)} mi). If it was done, tap Done and enter when.`:(s.next?`On schedule, the next one would be due at ${n0(s.next)} mi`:'Log when done');
+    const info=s.last?`Last ${s.last.checked?'checked (not performed) ':''}${fd(s.last.date)} at ${n0(s.last.odo)} mi · ${remTxt(s)}`:s.state==='norec'?`Nothing logged since new (${s.age>=24?Math.floor(s.age/12)+' yrs':Math.round(s.age)+' months'}, ${n0(st.odo)} mi). If it was done, tap Done and enter when.`:(s.next?`On schedule, the next one would be due at ${n0(s.next)} mi`:'Log when done');
     return `<div class="si"><h3><span class="dot" style="background:${col}"></span>${esc(it.name)}</h3><span class="sact"><button class="sedit" data-sedit="${it.id}" aria-label="Edit ${esc(it.name)} reminder">${PEN_SVG}</button><button class="done" data-done="${it.id}">Done</button></span>
     <span class="st" style="color:${col}">${lbl} <span class="mute" style="font-weight:400">· ${ivTxt(it)}</span></span>
     ${s.last?`<div class="bar"><i style="width:${Math.min(100,s.frac*100)}%;background:${col}"></i></div>`:''}
     <p>${info}</p><p class="rec sm">${esc(it.oem)}${it.rec?' <b style="color:var(--ink)">Recommended:</b> '+esc(it.rec):''}</p>${it.parts?`<p class="sm parts"><b>Parts:</b> ${esc(it.parts)}</p>`:''}${(g=>g?`<div class="psug sm"><b>Suggested fix:</b> ${esc(g.now)}${g.why?`<br><span class="mute">${esc(g.why)}</span>`:''}<div class="psacts"><button type="button" class="btn" data-psug-keep="${it.id}">Keep mine</button><button type="button" class="btn pri" data-psug-use="${it.id}">Use it</button></div></div>`:'')(partSug(c,it))}</div>`}).join('');
   const h=S.svc.filter(r=>r.car===c.id).sort((a,b)=>b.date.localeCompare(a.date));
-  $('#svcHist').innerHTML=h.length?h.map(r=>{const it=c.schedule.find(i=>i.id===r.item);return `<div class="rrow" data-svc="${r.id}" style="cursor:pointer"><span class="mute">${fd(r.date)}</span><span>${esc(it?.name||r.name||'Service')}${r.cost?' · '+money(r.cost):''}${r.note?' · <span class="mute">'+esc(r.note)+'</span>':''}</span><b>${n0(r.odo)}</b></div>`}).join(''):'<p class="mute">No service logged yet.</p>';
+  $('#svcHist').innerHTML=h.length?h.map(r=>{const it=c.schedule.find(i=>i.id===r.item);return `<div class="rrow" data-svc="${r.id}" style="cursor:pointer"><span class="mute">${fd(r.date)}</span><span>${esc(it?.name||r.name||'Service')}${r.checked?' · <span class="mute">checked, not performed</span>':''}${r.cost?' · '+money(r.cost):''}${r.note?' · <span class="mute">'+esc(r.note)+'</span>':''}</span><b>${n0(r.odo)}</b></div>`}).join(''):'<p class="mute">No service logged yet.</p>';
 }
 
 // Odometer: accept the last few digits and infer the rest from the current reading
@@ -1866,8 +1865,8 @@ $('#ioBtn').addEventListener('click',()=>{
 function svcSheet(item,rec){
   const c=car(),st=stats(c);const isNew=!rec;rec=rec||{id:uid(),car:c.id,item:item?.id||'',date:today(),odo:Math.round(st.odo),cost:null,note:''};
   const opts=c.schedule.map(i=>`<option value="${i.id}" ${i.id===rec.item?'selected':''}>${esc(i.name)}</option>`).join('')+`<option value="" ${!rec.item?'selected':''}>Other</option>`;
-  sheet(hd(isNew?(item?esc(item.name):'Log service'):'Edit service')+`<form id="sF"><label>Item<select id="sI">${opts}</select></label><div class="row"><label>Date<input type="date" id="sD" value="${rec.date}"></label><label>Odometer<input id="sO" inputmode="numeric" value="${rec.odo}"></label></div><div class="row"><label>Cost (optional)<input id="sC" inputmode="decimal" value="${rec.cost??''}"></label><label>Note<input id="sN" value="${esc(rec.note)}" placeholder="Shop, parts, oil used…"></label></div><div class="acts">${isNew?'':'<button type="button" class="btn del" id="sDel">Delete</button>'}<button class="btn pri">Save</button></div></form>`);
-  $('#sF').addEventListener('submit',e=>{e.preventDefault();Object.assign(rec,{item:$('#sI').value,date:$('#sD').value,odo:num($('#sO').value)||0,cost:num($('#sC').value),note:$('#sN').value.trim()});if(isNew)S.svc.push(rec);save();close();render()});
+  sheet(hd(isNew?(item?esc(item.name):'Log service'):'Edit service')+`<form id="sF"><label>Item<select id="sI">${opts}</select></label><div class="row"><label>Date<input type="date" id="sD" value="${rec.date}"></label><label>Odometer<input id="sO" inputmode="numeric" value="${rec.odo}"></label></div><div class="row"><label>Cost (optional)<input id="sC" inputmode="decimal" value="${rec.cost??''}"></label><label>Note<input id="sN" value="${esc(rec.note)}" placeholder="Shop, parts, oil used…"></label></div><label class="chk"><input type="checkbox" id="sK" ${rec.checked?'checked':''}>Checked, not performed</label><div class="acts">${isNew?'':'<button type="button" class="btn del" id="sDel">Delete</button>'}<button class="btn pri">Save</button></div></form>`);
+  $('#sF').addEventListener('submit',e=>{e.preventDefault();Object.assign(rec,{item:$('#sI').value,date:$('#sD').value,odo:num($('#sO').value)||0,cost:num($('#sC').value),note:$('#sN').value.trim(),checked:$('#sK').checked?1:''});if(isNew)S.svc.push(rec);save();close();render()});
   $('#sDel')?.addEventListener('click',()=>{S.svc=S.svc.filter(r=>r.id!==rec.id);save();close();render()});
 }
 // One tap logs the service as done today at the current odometer; Edit changes the details.
@@ -1878,7 +1877,7 @@ $('#svcList').addEventListener('click',e=>{
   const b=e.target.closest('[data-done]');if(!b)return;
   const c=car(),it=c.schedule.find(i=>i.id===b.dataset.done),rec={id:uid(),car:c.id,item:it.id,name:'',date:today(),odo:Math.round(stats(c).odo),cost:null,note:'',group:''};
   S.svc.push(rec);save();render();
-  toast(`${it.name} logged · today at ${n0(rec.odo)} mi`,()=>{S.svc=S.svc.filter(r=>r.id!==rec.id);save();render()},['Edit',()=>svcSheet(null,rec)]);
+  toast(`${it.name} logged · today at ${n0(rec.odo)} mi`,()=>{S.svc=S.svc.filter(r=>r.id!==rec.id);save();render()},['Edit',()=>svcSheet(null,rec)]);  // Edit has the “Checked, not performed” box
 });
 function editReminder(c,it){
   sheet(hd('Edit reminder')+`<form id="erF"><label>Name<input id="erN" value="${esc(it.name)}" required></label>
