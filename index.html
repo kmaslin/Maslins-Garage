@@ -1573,11 +1573,11 @@ $('#camIn').addEventListener('change',async e=>{const fs=[...e.target.files||[]]
   if(old){shot.lib=true;
     if(!meta.lat&&!earlyPos?.photo){earlyPos={none:true};stSeq++;stHint('📍 No location in the photo · you can add the station after saving');notes.push('No location in this photo (the station can be added after saving).')}
     if(meta.date&&meta.date!==($('#iDate').value||today())&&meta.date<=today()){$('#iDate').value=meta.date;$('#iDate').dispatchEvent(new Event('change'));notes.push(`Date set to ${fd(meta.date)}, when it was taken.`)}}
-  if(!(shot.pump&&shot.odo))notes.unshift(shot.pump?'Now the odometer, or tap Read. Either order is fine.':'Now the pump, or tap Read.');
+  if(!(shot.pump&&shot.odo))notes.unshift('Add the other photo, or tap Read.');
   shotSheet(notes.join('<br>'))});
 function shotSheet(msg){
-  const tile=(k,label)=>`<button type="button" class="shot ${shot[k]?'':'empty'} ${shot.bad[k]?'bad':''}" data-shot="${k}">${shot[k]?`<img src="${shot[k]}" alt="">`:''}<span>${shot[k]?(shot.bad[k]?'Retake '+label.toLowerCase():label+' ✓ · retake'):'Tap for '+label.toLowerCase()}</span></button>`;
-  sheet(hd('Photos')+`<p class="sm mute" style="margin-top:0">The pump display (total and gallons) and the odometer. Either works alone. Take them now, or choose both at once from Photo Library.</p><div class="shots">${tile('pump','Pump')}${tile('odo','Odometer')}</div><p class="sm" id="shotMsg">${msg||''}</p><div class="acts"><button type="button" class="btn pri" id="shotGo" ${shot.pump||shot.odo?'':'disabled'}>Read photos</button></div>`);
+  const tile=(k,label)=>`<button type="button" class="shot ${shot[k]?'':'empty'} ${shot.bad[k]?'bad':''}" data-shot="${k}">${shot[k]?`<img src="${shot[k]}" alt="">`:''}<span>${shot[k]?(shot.bad[k]?'Retake '+label.toLowerCase():(shot.sent[k]?label:'Photo')+' ✓ · retake'):'Tap to add pump or odometer photo'}</span></button>`;
+  sheet(hd('Photos')+`<p class="sm mute" style="margin-top:0">The pump display (total and gallons) and the odometer, in any order. Either works alone. Take them now, or choose both at once from Photo Library.</p><div class="shots">${tile('pump','Pump')}${tile('odo','Odometer')}</div><p class="sm" id="shotMsg">${msg||''}</p><div class="acts"><button type="button" class="btn pri" id="shotGo" ${shot.pump||shot.odo?'':'disabled'}>Read photos</button></div>`);
   $('#sheet').querySelectorAll('[data-shot]').forEach(b=>b.addEventListener('click',()=>{shotWant=b.dataset.shot;$('#camIn').value='';$('#camIn').click()}));
   $('#shotGo').addEventListener('click',shotRead);
 }
