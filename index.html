@@ -157,6 +157,7 @@ h2{font-size:24px;margin:0 0 10px}
 .paintln{display:flex;align-items:center;gap:8px;margin:4px 0 0}.paintln i{width:16px;height:16px;border-radius:50%;flex:0 0 16px;border:1px solid var(--line)}
 .si .parts{margin-top:4px;color:var(--ink);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .psug{grid-column:1/-1;display:block;width:100%;box-sizing:border-box;margin-top:8px;padding:10px 12px;border:1px solid var(--warn);border-radius:12px;overflow-wrap:anywhere}.psug .psacts{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}.psug .btn{padding:8px 14px;font-size:15px;white-space:nowrap;flex:0 0 auto}
+#draftBar{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 12px;border-radius:12px;border:1px solid var(--warn);background:var(--card);font-size:14px;line-height:1.25;flex:none}#draftBar[hidden]{display:none}.pump:has(#draftBar:not([hidden])) #svcDue{display:none}#draftBar span{flex:1;min-width:0}#draftBar button{flex:none;min-height:34px;padding:0 12px;border-radius:10px;font-size:14px}
 #svcDue{display:none;margin:0;padding:7px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:14px;line-height:1.3;cursor:pointer;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#svcDue.on{display:block}#svcDue b{color:var(--warn)}#svcDue.over b{color:var(--bad)}
 #svcSafety h2{margin:0 0 6px}#svcSafety .rc{border-top:1px solid var(--line);padding:10px 0}#svcSafety .rc:first-of-type{border-top:0}
 #svcSafety .rc b{font-size:15px}#svcSafety .tag{display:inline-block;font-size:11px;font-weight:700;padding:1px 6px;border-radius:6px;background:var(--bad);color:#fff;margin-right:6px;vertical-align:1px}
@@ -178,6 +179,7 @@ h2{font-size:24px;margin:0 0 10px}
 <section class="view on" id="v-fill">
   <div class="wrap" id="fillWrap">
     <form class="pump" id="fillForm" autocomplete="off">
+      <div id="draftBar" hidden></div>
       <div id="svcDue" role="button" tabindex="0"></div>
       <div class="gauge idle" id="gauge">
         <div class="gtop"><div><b id="pName"></b><span id="pModel"></span></div><div class="odo"><b id="odoTxt"></b><button type="button" id="odoSet">Set odometer</button></div></div>
@@ -785,7 +787,7 @@ function calc(){
   const g=num($('#iGal').value),p=num($('#iPrice').value),t=num($('#iTotal').value);
   return {m,g,p,total:t,st,mode,odo,c};
 }
-function live(){
+function live(){saveDraft();
   const {m,g,p,total,st,mode,odo,c}=calc();
   const ok=m>0&&g>0&&p>0;
   $('#saveBtn').disabled=!ok;
@@ -1520,13 +1522,45 @@ function saveFill(){
   shot=newShot();   // (not shotReset: a location read from the photo is still needed for the station lookup)
   // A car's first reading only sets its odometer: no trip miles yet (MPG starts with the next fill-up).
   const st0=stats(c);if(!st0.odo&&!st0.f?.length&&!st0.start&&o){x.miles=0;c.odoAdj=o.full;c.odoSet=true}
-  S.fuel.push(x);save();
+  S.fuel.push(x);save();clearDraft();
   ['#iMiles','#iGal','#iTotal','#iPrice','#iNote'].forEach(s=>{$(s).value=''});edits=[];for(const k in PW)$(PW[k]).classList.remove('auto');delete $('#iCity').dataset.touched;$('#iPartial').checked=$('#iMissed').checked=false;$('#iDate').value=today();
   document.activeElement?.blur();render();
   const mp=fills(c).find(f=>f.id===x.id)?.mpg;
   const head=`Saved · ${mp!=null?mp.toFixed(1)+' mpg':x.partial?(autoPartial?'partial fill (fewer gallons than usual · change in the Log)':'partial fill'):'first fill-up · odometer set'} · ${money(x.gal*x.price)}`;autoPartial=false;const undo=()=>{S.fuel=S.fuel.filter(f=>f.id!==x.id);save();render()};
   toast(head,undo);stationForFill(x,head,undo);
 }
+
+// ---- Unsaved fill-up ----
+// What's on the fill-up screen (numbers, and the photo reading with its Drive links) is kept on this phone as it's
+// entered, so a fill-up that never got saved (app closed, phone restarted) can be finished later: a bar offers
+// Finish / Discard the next time the app opens. Saving the fill-up clears it. The photos themselves aren't kept on the
+// phone; once read they're in Drive and the links come back with the draft.
+const DRAFT='maslingarage.draft',DF=['#iTotal','#iGal','#iPrice','#iMiles','#iDate','#iCity','#iNote'];
+let draftT=0,draftOffer=false;
+const formHas=()=>!!($('#iTotal').value||$('#iGal').value||$('#iMiles').value||shot.read);
+function clearDraft(){clearTimeout(draftT);try{localStorage.removeItem(DRAFT)}catch(e){}draftOffer=false;$('#draftBar').hidden=true}
+function saveDraft(){clearTimeout(draftT);draftT=setTimeout(()=>{const c=car();if(!c||retired(c))return;
+  if(!formHas()){if(!draftOffer)try{localStorage.removeItem(DRAFT)}catch(e){};return}
+  if(draftOffer){draftOffer=false;$('#draftBar').hidden=true}   // a new fill-up replaces the old unsaved one
+  const v={};DF.forEach(q=>v[q]=$(q).value);
+  ls.set(DRAFT,{car:c.id,t:Date.now(),v,edits:[...edits],auto:Object.keys(PW).filter(k=>$(PW[k]).classList.contains('auto')),
+    partial:$('#iPartial').checked,missed:$('#iMissed').checked,grade:fillGrade||null,
+    shot:shot.read&&shot.car===c.id?{read:shot.read,files:shot.files}:null,
+    pos:earlyPos?.photo?{lat:earlyPos.p.coords.latitude,lon:earlyPos.p.coords.longitude}:null})},300)}
+function offerDraft(){const d=ls.get(DRAFT);if(!d||!d.car||formHas())return;const c=S.cars.find(x=>x.id===d.car);
+  if(!c||Date.now()-d.t>14*864e5){clearDraft();return}
+  const when=new Date(d.t),day=isoD(when)===today()?'':fd(isoD(when))+' ',tm=when.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+  const amt=num(d.v['#iTotal']);
+  draftOffer=true;const b=$('#draftBar');b.hidden=false;
+  b.innerHTML=`<span>Unsaved fill-up${S.cars.filter(x=>!retired(x)).length>1?' · '+esc(c.name):''}${amt?' · '+money(amt):''} · ${day}${tm}</span><button type="button" class="btn" id="dfNo">Discard</button><button type="button" class="btn pri" id="dfGo">Finish</button>`;
+  $('#dfNo').onclick=()=>{clearDraft();toast('Unsaved fill-up discarded')};
+  $('#dfGo').onclick=()=>{draftOffer=false;b.hidden=true;if(S.cur!==c.id)switchCar(c.id);if(view!=='fill'){view='fill';render()}
+    DF.forEach(q=>{if(d.v[q]!=null)$(q).value=d.v[q]});edits=d.edits||[];
+    for(const k in PW)$(PW[k]).classList.toggle('auto',(d.auto||[]).includes(k));
+    $('#iPartial').checked=!!d.partial;$('#iMissed').checked=!!d.missed;if(d.grade){fillGrade=d.grade;fillGradeCar=c.id}
+    if(d.shot){shot=newShot();shot.car=c.id;shot.read=d.shot.read;shot.files=d.shot.files||{}}
+    if(d.pos){earlyPos={p:{coords:{latitude:d.pos.lat,longitude:d.pos.lon}},t:Date.now(),photo:true};previewStation(d.pos.lat,d.pos.lon)}
+    $('#iDate').dispatchEvent(new Event('change'));render();live();toast('Check it and tap Save')}}
 
 // ---- Photos: pump + odometer, read by the Apps Script (Gemini) ----
 // Take one or both photos, tap Read: the numbers drop into the boxes (highlighted) and you check them and Save.
@@ -1604,7 +1638,7 @@ async function shotRead(){
   if(!(r.files&&Object.keys(r.files).length)){const mine=shot,body={action:'savepics',pw:ls.get(PWKEY)||'',name:c.name,date:$('#iDate').value||today()};
     for(const k of send)if(shot[k])body[k]=b64(shot[k]);
     const pr=api(body,60000).then(q=>{if(q&&q.ok){for(const k in q.files||{})if(q.files[k])mine.files[k]=q.files[k];return mine.files}return null}).catch(()=>null);
-    mine.savePr=Promise.all([mine.savePr,pr]).then(()=>mine.files)}
+    mine.savePr=Promise.all([mine.savePr,pr]).then(()=>mine.files);mine.savePr.then(()=>{if(shot===mine)saveDraft()})}
   const R=shot.read,has=v=>+v>0,gotPump=['gallons','price','total'].filter(k=>has(R[k])).length>=2,badOdo=has(R.odometer)&&!okOdo(+R.odometer,st),gotOdo=has(R.odometer)&&!badOdo;
   if(badOdo){d.odo_issue='not_odo';shot.sent.odo=false}
   shot.bad={};const tips=[];
@@ -2114,7 +2148,7 @@ function openLink(){
   go('fill');
 }
 addEventListener('hashchange',openLink);
-pill();render();openLink();load();fitCard(true);
+pill();render();offerDraft();openLink();load();fitCard(true);
 // Number pad: on touch screens the four fill-up boxes never take real focus. iOS scrolls the page to any focused box
 // and puts selection handles on it, which made the card jump; instead the app tracks the active box itself and the pad
 // feeds it the same input events the boxes already handle (cash-register entry, "calculated" box, odometer prefix).
