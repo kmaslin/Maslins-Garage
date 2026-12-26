@@ -559,6 +559,7 @@ async function load(){
         {const g=S.cars.find(x=>x.id==='bluesteel'),d=S.svc.find(r=>r.id==='s0016');
           if(g&&d&&d.cost===200&&!d.note){d.cost=179.69;d.note='DIY · Febi Bilstein DQ381 service kit KIT-0GC325183AKT1 ($177.70) + mechatronic drain plug N90965401 ($1.99)';n++}
           if(g&&d&&!S.svc.some(r=>r.id==='sgr0416p')){S.svc.push({id:'sgr0416p',car:'bluesteel',item:'plug',date:'2024-04-16',odo:62659,cost:null,note:'DIY · done with the DSG service',group:'s0016'});n++}
+          {const pl=S.svc.find(r=>r.id==='sgr0416p');if(pl&&!pl.cost&&pl.note==='DIY · done with the DSG service'){pl.cost=77.16;pl.note='DIY · NGK 91006 × 4 (OE 06K 905 601 M) · done with the DSG service';n++}}
           if(g&&d&&!S.svc.some(r=>r.id==='sgr0416c')){S.svc.push({id:'sgr0416c',car:'bluesteel',item:'',name:'Ignition coil packs (upgrade)',date:'2024-04-16',odo:62659,cost:184.28,note:'DIY · APR ignition coil kit KIT-00195',group:'s0016'});n++}}
         if(n){save();render()}},4000);  // paint (Dec 2026)
     }
