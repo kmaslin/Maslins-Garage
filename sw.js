@@ -1,7 +1,7 @@
 // Maslin's Garage offline support.
 // Keeps a copy of the app on the phone so it opens with no signal. Data still comes from the
 // Google Sheet; requests to it are never cached here (the app keeps its own copy and queue).
-const CACHE = 'garage-v4';   // v4: app icon without the drawn border
+const CACHE = 'garage-v5';   // v5: app icon corners cleaned
 const SHELL = ['./', 'index.html', 'logo.png', 'icon.png', 'icon-512.png', 'manifest.json'];
 
 self.addEventListener('install', e => {
