@@ -1900,10 +1900,11 @@ $('#ioBtn').addEventListener('click',()=>{
 });
 
 // Service actions
-function svcSheet(item,rec){
+function svcSheet(item,rec,focusCost){
   const c=car(),st=stats(c);const isNew=!rec;rec=rec||{id:uid(),car:c.id,item:item?.id||'',date:today(),odo:Math.round(st.odo),cost:null,note:''};
   const opts=c.schedule.map(i=>`<option value="${i.id}" ${i.id===rec.item?'selected':''}>${esc(i.name)}</option>`).join('')+`<option value="" ${!rec.item?'selected':''}>Other</option>`;
-  sheet(hd(isNew?(item?esc(item.name):'Log service'):'Edit service')+`<form id="sF"><label>Item<select id="sI">${opts}</select></label><div class="row"><label>Date<input type="date" id="sD" value="${rec.date}"></label><label>Odometer<input id="sO" inputmode="numeric" value="${rec.odo}"></label></div><div class="row"><label>Cost (optional)<input id="sC" inputmode="decimal" value="${rec.cost??''}"></label><label>Note<input id="sN" value="${esc(rec.note)}" placeholder="Shop, parts, oil used…"></label></div><label class="chk"><input type="checkbox" id="sK" ${rec.checked?'checked':''}>Checked, not performed</label><div class="acts">${isNew?'':'<button type="button" class="btn del" id="sDel">Delete</button>'}<button class="btn pri">Save</button></div></form>`);
+  sheet(hd(isNew?(item?esc(item.name):'Log service'):'Edit service')+`<form id="sF"><label>Item<select id="sI">${opts}</select></label><div class="row"><label>Date<input type="date" id="sD" value="${rec.date}"></label><label>Odometer<input id="sO" inputmode="numeric" value="${rec.odo}"></label></div><div class="row"><label>Cost<input id="sC" inputmode="decimal" value="${rec.cost??''}" placeholder="$0.00"></label><label>Note<input id="sN" value="${esc(rec.note)}" placeholder="Shop, parts, oil used…"></label></div><label class="chk"><input type="checkbox" id="sK" ${rec.checked?'checked':''}>Checked, not performed</label><div class="acts">${isNew?'':'<button type="button" class="btn del" id="sDel">Delete</button>'}<button class="btn pri">Save</button></div></form>`);
+  if(focusCost)setTimeout(()=>$('#sC').focus(),350);
   $('#sF').addEventListener('submit',e=>{e.preventDefault();Object.assign(rec,{item:$('#sI').value,date:$('#sD').value,odo:num($('#sO').value)||0,cost:num($('#sC').value),note:$('#sN').value.trim(),checked:$('#sK').checked?1:''});if(isNew)S.svc.push(rec);save();close();render()});
   $('#sDel')?.addEventListener('click',()=>{S.svc=S.svc.filter(r=>r.id!==rec.id);save();close();render()});
 }
@@ -1915,7 +1916,7 @@ $('#svcList').addEventListener('click',e=>{
   const b=e.target.closest('[data-done]');if(!b)return;
   const c=car(),it=c.schedule.find(i=>i.id===b.dataset.done),rec={id:uid(),car:c.id,item:it.id,name:'',date:today(),odo:Math.round(stats(c).odo),cost:null,note:'',group:''};
   S.svc.push(rec);save();render();
-  toast(`${it.name} logged · today at ${n0(rec.odo)} mi`,()=>{S.svc=S.svc.filter(r=>r.id!==rec.id);save();render()},['Edit',()=>svcSheet(null,rec)]);  // Edit has the “Checked, not performed” box
+  toast(`${it.name} logged · today at ${n0(rec.odo)} mi`,()=>{S.svc=S.svc.filter(r=>r.id!==rec.id);save();render()},['Add cost',()=>svcSheet(null,rec,true)]);  // opens the record (cost, date, note, “Checked, not performed”)
 });
 function editReminder(c,it){
   sheet(hd('Edit reminder')+`<form id="erF"><label>Name<input id="erN" value="${esc(it.name)}" required></label>
