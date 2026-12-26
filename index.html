@@ -555,6 +555,11 @@ async function load(){
         // Theme colours matched to those paints (approximate), only where the colour is still the old pick.
         const T={bluesteel:['#1f4fc6','#1d4b9b'],nessie:['#5e6e58','#68715f'],outback26:['#2d6a4f','#1f4d3c']};
         for(const c of S.cars){const t=T[c.id];if(t&&lc(c.color)===t[0]){c.color=t[1];n++}}
+        // Golf R work on 4/16/24 (Keith, Dec 25): DSG service (parts from the order), spark plugs, APR coil packs.
+        {const g=S.cars.find(x=>x.id==='bluesteel'),d=S.svc.find(r=>r.id==='s0016');
+          if(g&&d&&d.cost===200&&!d.note){d.cost=179.69;d.note='DIY · Febi Bilstein DQ381 service kit KIT-0GC325183AKT1 ($177.70) + mechatronic drain plug N90965401 ($1.99)';n++}
+          if(g&&d&&!S.svc.some(r=>r.id==='sgr0416p')){S.svc.push({id:'sgr0416p',car:'bluesteel',item:'plug',date:'2024-04-16',odo:62659,cost:null,note:'DIY · done with the DSG service',group:'s0016'});n++}
+          if(g&&d&&!S.svc.some(r=>r.id==='sgr0416c')){S.svc.push({id:'sgr0416c',car:'bluesteel',item:'',name:'Ignition coil packs (upgrade)',date:'2024-04-16',odo:62659,cost:184.28,note:'DIY · APR ignition coil kit KIT-00195',group:'s0016'});n++}}
         if(n){save();render()}},4000);  // paint (Dec 2026)
     }
     else if(d.error==='bad password'){showLogin(true);return}
