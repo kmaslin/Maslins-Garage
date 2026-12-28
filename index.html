@@ -172,7 +172,7 @@ h2{font-size:24px;margin:0 0 10px}
 .shot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.shot span{position:relative;padding:6px 8px;border-radius:10px;background:#0008;color:#fff;font-size:14px}
 .shot.empty span{background:none;color:var(--mute)}.shot.bad{border:2px solid var(--bad)}.shot.bad span{background:var(--bad)}
 @media (max-height:720px){.hint:has(>.lastrd:only-child){display:none}.cam{width:46px;height:46px}}
-@media (max-height:720px){.pump:has(#svcDue.on) .gauge{min-height:128px}.pump:has(#svcDue.on) .gauge svg{min-height:80px}.pump{gap:6px}.gauge{min-height:150px;padding:8px 12px 4px}.gauge svg{min-height:96px}.gtop b{font-size:15px}.gtop span{font-size:12.5px}.hint{font-size:12.5px}.win{height:56px;padding:5px 10px 3px}.win .kl{font-size:12.5px}.win input{font-size:28px}.win em{font-size:24px}.pgrid{gap:10px 8px}.grades button{height:36px;font-size:14px}.save{height:46px;font-size:18px}.more summary{min-height:34px;font-size:13px}}
+@media (max-height:720px){.pump:has(#svcDue.on) .gauge{min-height:128px}.pump:has(#svcDue.on) .gauge svg{min-height:80px}.pump{gap:6px}.gauge{min-height:150px;padding:8px 12px 4px}.gauge svg{min-height:96px}.gauge.tiny #gLbl{display:none}.gtop b{font-size:15px}.gtop span{font-size:12.5px}.hint{font-size:12.5px}.win{height:56px;padding:5px 10px 3px}.win .kl{font-size:12.5px}.win input{font-size:28px}.win em{font-size:24px}.pgrid{gap:10px 8px}.grades button{height:36px;font-size:14px}.save{height:46px;font-size:18px}.more summary{min-height:34px;font-size:13px}}
 </style>
 <div id="pv" role="dialog" aria-label="Photo"><div class="pvimg"><img id="pvImg" alt=""></div><p class="pvcap" id="pvCap"></p><div class="pvbar"><button type="button" class="btn" id="pvSave">Save to Photos</button><button type="button" class="btn pri" id="pvClose">Close</button></div></div>
 <main>
@@ -820,12 +820,22 @@ function live(){saveDraft();
 function gaugeText(){const sv=$('#gauge svg'),k=sv?.getScreenCTM()?.a;if(!k)return;
   const fs=(sel,px)=>$(sel).style.fontSize=(px/k).toFixed(1)+'px';
   // floors keep the words readable on a small dial without outgrowing it
-  fs('#gLbl',Math.max(10.5,11*k));fs('#liveSub',Math.max(12,13*k));fs('#gEpaT',Math.max(11,11*k));fs('#liveMpg',Math.max(36,66*k));
+  // A very small dial (short phone with the service banner showing): drop the "LAST TANK" label and shorten the
+  // sub-line, so the number gets the room instead of four lines of text squeezed into the arc.
+  const tiny=k<0.62;$('#gauge').classList.toggle('tiny',tiny);
+  // (the label's meaning moves into the sub-line: "last tank · 20.5 avg" / "this tank, mpg")
+  const sb=$('#liveSub'),lb=$('#gLbl').textContent.toLowerCase();
+  if(tiny){if(!sb.dataset.full)sb.dataset.full=sb.textContent;const m=sb.dataset.full.match(/· ([\d.]+) average/);
+    const d=sb.dataset.full.match(/[▲▼].*/);
+    sb.textContent=m?`${lb} · ${m[1]} avg`:d?d[0]:`${lb}, ${sb.dataset.full}`}
+  else if(sb.dataset.full){sb.textContent=sb.dataset.full;delete sb.dataset.full}
+  fs('#gLbl',Math.max(10.5,11*k));fs('#liveSub',Math.max(tiny?11:12,13*k));fs('#gEpaT',Math.max(tiny?10:11,11*k));fs('#liveMpg',Math.max(tiny?32:36,66*k));
   // the line under the number must fit between the ends of the arc: shrink it to fit (down to 10.5 px)
-  const sub=$('#liveSub'),w=sub.getComputedTextLength?.()||0,max=150;
+  const sub=$('#liveSub'),w=sub.getComputedTextLength?.()||0,max=tiny?126:150;
   if(w>max){const px=parseFloat(sub.style.fontSize)*k;sub.style.fontSize=(Math.max(10.5,px*max/w)/k).toFixed(1)+'px'}
   // bigger words need a little more room: nudge the label up and the sub-line down as the dial shrinks
-  const t=Math.max(0,1-k);$('#gLbl').setAttribute('y',(70-18*t).toFixed(1));$('#liveSub').setAttribute('y',(147+6*t).toFixed(1));}
+  const t=Math.max(0,1-k);$('#gLbl').setAttribute('y',(70-18*t).toFixed(1));$('#liveSub').setAttribute('y',(tiny?150:147+6*t).toFixed(1));
+  $('#liveMpg').setAttribute('y',tiny?'118':'125');}
 new ResizeObserver(()=>gaugeText()).observe($('#gauge'));
 // The dial: 240° sweep centred on the car's average (half to one-and-a-half times it), with a tick at the EPA rating.
 const GX=125,GY=112,GR=96,gPt=f=>{const a=(210-240*f)*Math.PI/180;return [GX+GR*Math.cos(a),GY-GR*Math.sin(a)]};
@@ -842,7 +852,7 @@ function drawGauge(c,st,mpg,label,sub,idle){
     const L=$('#gEpaL');L.setAttribute('x1',GX+(GR-10)*cs);L.setAttribute('y1',GY-(GR-10)*sn);L.setAttribute('x2',GX+(GR+11)*cs);L.setAttribute('y2',GY-(GR+11)*sn);
     const T=$('#gEpaT'),tx=GX+(GR+20)*cs,ty=GY-(GR+20)*sn;T.textContent='EPA '+epa;T.setAttribute('x',tx);T.setAttribute('y',ty+4);T.setAttribute('text-anchor',cs>.25?'start':cs<-.25?'end':'middle')}
   $('#gLbl').textContent=label;$('#liveMpg').textContent=mpg!=null?mpg.toFixed(1):'—';
-  const S2=$('#liveSub');S2.textContent='';for(const part of sub){const t=document.createElementNS('http://www.w3.org/2000/svg','tspan');if(Array.isArray(part)){t.setAttribute('class',part[0]);t.textContent=part[1]}else t.textContent=part;S2.appendChild(t)}
+  const S2=$('#liveSub');S2.textContent='';delete S2.dataset.full;for(const part of sub){const t=document.createElementNS('http://www.w3.org/2000/svg','tspan');if(Array.isArray(part)){t.setAttribute('class',part[0]);t.textContent=part[1]}else t.textContent=part;S2.appendChild(t)}
   gaugeText();
 }
 
