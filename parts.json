@@ -6,32 +6,34 @@
   "bfl": "Honda Heavy Duty Brake Fluid DOT 3",
   "plug": "Spark plugs 12290-6FB-A01 (NGK DILZKAR7H11H) × 6",
   "cool": "Honda Long Life Antifreeze/Coolant Type 2, 50/50 premix · about 2.0 gal total",
-  "rot": "No parts · lug nuts 80 ft-lb (108 N·m) (best guess) · tires 265/60R18",
-  "brk": "Front pads 45022-T90-A01 · rear pads 43022-T90-A01 (listed for 2023–25 Pilot; same for 2026 (best guess))",
+  "rot": "No parts · lug nuts 94 ft-lb (127 N·m) · tires 265/60R18",
+  "brk": "Front pads 45022-T90-A12 · rear pads 43022-T90-A01 (Honda parts catalog, 2026 Pilot TrailSport)",
   "cab": "Cabin filter 80292-TYA-A41 (listed for 2023–26 Pilot)",
-  "tbelt": "Timing belt 14400-6FB-A01 (best guess) · water pump and tensioner: order by VIN at the dealer",
-  "tire": "265/60R18 all-terrain (TrailSport)"
+  "tbelt": "Timing belt 14400-6FB-A01 · water pump and tensioner: order by VIN at the dealer",
+  "tire": "265/60R18 all-terrain (TrailSport)",
+  "oil": "Oil filter 15400-PLM-A02 · Honda 0W-20 full synthetic, 5.8 qt with filter"
  },
  "bluesteel": {
   "rot": "No parts · lug bolts 89 ft-lb (120 N·m) · tires 235/35R19",
-  "brk": "Front pads 5Q0 698 151 K (340 mm rotors, wear sensor incl.) · rear pads 5Q0 698 451 P (310 mm rotors) · rotor sizes 340×30 mm front, 310×22 mm rear",
+  "brk": "Front pads 5Q0 698 151 K (340 mm rotors, wear sensor incl.) · rear pads 5Q0 698 451 T (310 mm rotors; replaces 5Q0 698 451 P) · rotor sizes 340×30 mm front, 310×22 mm rear",
   "insp": "Inspection only, no parts",
   "plug": "Spark plugs 06K 905 601 M (NGK 91006) × 4",
-  "tire": "235/35R19 91Y (best guess)",
-  "belt": "Accessory belt 06Q 903 137 A · tensioner 06Q 903 133 E (best guess)"
+  "tire": "235/35R19 91Y XL",
+  "belt": "Accessory belt 06L 903 137 A · tensioner 06L 903 133 F (best guess)"
  },
  "outback26": {
-  "rot": "No parts · lug nuts 89 ft-lb (120 N·m) (best guess) · tires 225/55R19 (best guess)",
+  "rot": "No parts · lug nuts 89 ft-lb (120 N·m) · tires 225/55R19 99H",
   "brk": "Front pads 26296AN04A · rear pads 26696AN00A (best guess): these fit 2020–25; the 2026 is a new model, confirm by VIN",
   "cab": "Cabin filter 72880FL00A (best guess)",
   "air": "Engine air filter 16546AA16A (best guess)",
-  "bfl": "Subaru DOT 3 brake fluid (best guess)",
-  "dif": "Rear differential: Subaru 75W-90 GL-5 gear oil, about 0.8 qt · front differential is inside the CVT (best guess)",
-  "cvt": "Subaru High Torque CVT Fluid K0425Y0711 (best guess)",
-  "plug": "Spark plugs 22401AA92A (NGK SILKFR8A6) × 4 (fits 2020–25 2.4 turbo; likely the same (best guess))",
-  "cool": "Subaru Super Coolant (blue), 50/50 premix (best guess)",
+  "bfl": "Brake fluid DOT 3 or DOT 4 (FMVSS 116) · don't mix brands, or DOT 3 with DOT 4",
+  "dif": "Rear differential: Subaru Extra MT 75W-90 GL-5, 0.8 qt · front differential (own fill, not the CVT): same oil, 1.3 qt",
+  "cvt": "CVT fluid: confirm type at the dealer (likely Subaru CVTF LV, not High Torque (best guess)) · 12.6 qt total",
+  "plug": "Spark plugs 22401AA92A (NGK SILKFR8A6) × 4",
+  "cool": "Subaru Super Coolant, 50/50 premix · about 9.2 qt total",
   "wipe": "26 in. driver · 16 in. passenger (best guess)",
-  "bat": "Group size 25 (best guess): check the label on the battery",
-  "tire": "225/55R19 (best guess): check the door sticker"
+  "bat": "Battery type LN3 (owner's manual) · check the label on the battery for CCA",
+  "tire": "225/55R19 99H all-season",
+  "oil": "Subaru 0W-20 full synthetic, 4.8 qt with filter · oil filter: confirm by VIN at the dealer"
  }
 }
