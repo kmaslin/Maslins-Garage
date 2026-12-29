@@ -2163,7 +2163,10 @@ if('serviceWorker' in navigator&&location.protocol==='https:'&&/github\.io$/.tes
 let fitW=0,fitH=0,navH=0;
 function fitCard(force){
   const w=innerWidth;let h=innerHeight;
-  if(!force&&fitH&&w===fitW&&Math.abs(h-fitH)>=1&&Math.abs(h-fitH)<120&&h<fitH)h=fitH; // keyboard open: keep the layout still
+  // keyboard open: keep the layout still. Only while a text box has focus: right after launch iOS reports a taller
+  // screen first and then settles, and holding on to that first height left the gauge too big until fonts loaded.
+  const typing=/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
+  if(!force&&typing&&fitH&&w===fitW&&Math.abs(h-fitH)>=1&&Math.abs(h-fitH)<120&&h<fitH)h=fitH;
   fitW=w;fitH=h;
   const hd=document.querySelector('header').offsetHeight,nv=$('#nav').offsetHeight||navH;if(nv)navH=nv; // the tab bar is hidden on the combined view; use its last height
   document.documentElement.style.setProperty('--avail',Math.max(330,h-hd-nv-18)+'px');
