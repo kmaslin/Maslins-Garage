@@ -116,11 +116,20 @@ h2{font-size:24px;margin:0 0 10px}
 .gauge .trk{fill:none;stroke:var(--track);stroke-width:12;stroke-linecap:round}
 .gauge .fil{fill:none;stroke:var(--arc);stroke-width:12;stroke-linecap:round;transition:opacity .2s}
 .gauge.idle .fil{opacity:.35}
+/* tank vs the car's average: within 5% green, worse red, better gold (with a shimmer and sparkles) */
+.gauge.g-ok .fil{stroke:#2fbf71}.gauge.g-ok .knob{stroke:#2fbf71}
+.gauge.g-low .fil{stroke:#e5484d}.gauge.g-low .knob{stroke:#e5484d}
+.gauge.g-gold .fil{stroke:url(#gGold);filter:drop-shadow(0 0 3px rgba(255,196,60,.75))}.gauge.g-gold .knob{stroke:#e9b63b}
+.gauge.idle.g-ok .fil,.gauge.idle.g-low .fil,.gauge.idle.g-gold .fil{opacity:.8}
+#gSpark{display:none;pointer-events:none}.gauge.g-gold #gSpark{display:inline}
+.spark{fill:#fff6cf;stroke:#d99a1e;stroke-width:.5;transform-box:fill-box;transform-origin:center;animation:twk 1.8s ease-in-out infinite;opacity:0}
+@keyframes twk{0%,100%{opacity:0;transform:scale(.3) rotate(0)}45%{opacity:1;transform:scale(1) rotate(45deg)}}
+@media (prefers-reduced-motion:reduce){.spark{animation:none;opacity:.85}}
 .gauge .knob{fill:#fff;stroke:var(--arc);stroke-width:3}.gauge.idle .knob{display:none}
 .gauge .epa line{stroke:var(--mute);stroke-width:2.5;stroke-linecap:round}.gauge .epa text{fill:var(--mute);font:600 11px Barlow,sans-serif;letter-spacing:.04em}
 .gauge .glbl{fill:var(--mute);font:600 11px Barlow,sans-serif;letter-spacing:.18em}
 .gauge .gnum{fill:var(--ink);font:700 66px "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}.gauge.idle .gnum{fill:var(--mute)}
-.gauge .gsub{fill:var(--mute);font:500 13px Barlow,sans-serif}.gauge .up{fill:var(--ok)}.gauge .dn{fill:var(--bad)}
+.gauge .gsub{fill:var(--mute);font:500 13px Barlow,sans-serif}.gauge .up{fill:var(--ok)}.gauge .dn{fill:var(--bad)}.gauge .eq{fill:#2fbf71}
 .hint{font-size:13px;color:var(--mute);text-align:center;min-height:1.3em;line-height:1.3;margin:0}.hint b{color:var(--ink)}
 .key{background:linear-gradient(180deg,var(--k1),var(--k2));border:1px solid var(--kline);border-bottom-color:var(--ledge);box-shadow:0 4px 0 var(--ledge),0 10px 14px -10px #0008,inset 0 1px 0 var(--ktop);border-radius:14px;transition:transform .08s,box-shadow .08s}
 .pgrid{flex:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 10px;margin-bottom:4px}
@@ -184,7 +193,8 @@ h2{font-size:24px;margin:0 0 10px}
       <div class="gauge idle" id="gauge">
         <div class="gtop"><div><b id="pName"></b><span id="pModel"></span></div><div class="odo"><b id="odoTxt"></b><button type="button" id="odoSet">Set odometer</button></div></div>
         <svg viewBox="0 -14 250 196" role="img" aria-labelledby="liveMpg liveSub">
-          <path class="trk" id="gTrk"/><path class="fil" id="gFil"/><circle class="knob" id="gKnob" r="6"/>
+          <defs><linearGradient id="gGold" x1="0" y1="0" x2="1" y2="0" spreadMethod="reflect"><stop offset="0" stop-color="#a87412"/><stop offset=".4" stop-color="#f2c14e"/><stop offset=".5" stop-color="#fff4c2"/><stop offset=".6" stop-color="#f2c14e"/><stop offset="1" stop-color="#a87412"/><animateTransform attributeName="gradientTransform" type="translate" values="-1 0;1 0" dur="2.6s" repeatCount="indefinite"/></linearGradient></defs>
+          <path class="trk" id="gTrk"/><path class="fil" id="gFil"/><circle class="knob" id="gKnob" r="6"/><g id="gSpark"></g>
           <g class="epa" id="gEpa"><line id="gEpaL"/><text id="gEpaT"></text></g>
           <text class="glbl" id="gLbl" x="125" y="70" text-anchor="middle">LAST TANK</text>
           <text class="gnum" id="liveMpg" x="125" y="125" text-anchor="middle">—</text>
@@ -456,7 +466,7 @@ const COLS={
 const NUMS=new Set(['startOdo','odoSetV','odoSetT','tireF','tireR','tireSpare','lat','lon','est','estMi','epa','year','odoAdj','city','odo','miles','gal','price','cost','t','mi','mo','use','order']);
 const BOOLS=new Set(['odoSet','factory','partial','missed','soft']);
 // Computed per fill-up on every load (MPG etc.): not worth saving, and a saved copy can go stale.
-const CALC=new Set(['tankMpg','first','estMpg','mm','mg','mpg','burn']);   // (burn: old field, dropped from saved copies)let lsWarned=false;
+const CALC=new Set(['tankMpg','first','estMpg','mm','mg','mpg','burn']);let lsWarned=false;   // (burn: old field, dropped from saved copies)
 const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v,k===CACHE?(kk,vv)=>CALC.has(kk)?undefined:vv:undefined))}
     catch(e){if(!lsWarned){lsWarned=true;setTimeout(()=>toast('This phone’s storage for the app is full. Changes still go to the sheet while online.'),500)}}}};
@@ -809,11 +819,13 @@ function live(){saveDraft();
   if(first&&m>0)drawGauge(c,st,null,'FIRST FILL-UP',['MPG starts with the next fill']);
   else if(lp)drawGauge(c,st,null,'LOOKS LIKE A PARTIAL FILL',[`${g.toFixed(1)} gal · usually about ${lp.gmed.toFixed(1)}`]);
   else if(m>0&&g>0&&!partial&&!missed){const tk=tankSoFar(st),mpg=(m+tk.am)/(g+tk.ag),d=st.avg?mpg-st.avg:null;
-    drawGauge(c,st,mpg,'THIS TANK',d!=null?[`mpg · `,[d>=0?'up':'dn',`${d>=0?'▲':'▼'} ${Math.abs(d).toFixed(1)}`],` vs ${st.avg.toFixed(1)} avg`]:['mpg'])}
+    // within 5% of average reads as "about the same" (green, ≈), matching the green bar
+    const near=d!=null&&Math.abs(d)<=st.avg*.05;
+    drawGauge(c,st,mpg,'THIS TANK',d!=null?[[near?'eq':d>=0?'up':'dn',`${near?'≈':d>=0?'▲':'▼'} ${Math.abs(d).toFixed(1)}`],` vs ${st.avg.toFixed(1)} avg`]:[])}
   else if(partial)drawGauge(c,st,null,'PARTIAL FILL',['MPG comes with the next full tank'])
   else if(missed)drawGauge(c,st,null,'MISSED A FILL-UP',['No MPG for this tank'])
   else if(m<0)drawGauge(c,st,null,'CHECK ODOMETER',['Lower than the last reading'])
-  else drawGauge(c,st,lastM??null,lastM!=null?'LAST TANK':'THIS TANK',lastM!=null&&st.avg?[`mpg · ${st.avg.toFixed(1)} average`]:['mpg'],true);
+  else drawGauge(c,st,lastM??null,lastM!=null?'LAST TANK':'THIS TANK',lastM!=null&&st.avg?[`${st.avg.toFixed(1)} average`]:[],true);
 }
 
 // The dial's drawing scales with the space it gets; its words shouldn't. Size them in screen pixels.
@@ -821,12 +833,12 @@ function gaugeText(){const sv=$('#gauge svg'),k=sv?.getScreenCTM()?.a;if(!k)retu
   const fs=(sel,px)=>$(sel).style.fontSize=(px/k).toFixed(1)+'px';
   // floors keep the words readable on a small dial without outgrowing it
   // A very small dial (short phone with a banner showing): smaller "LAST TANK" label above the number and a
-  // shorter line under it ("mpg · 22.8 avg"), so three short lines fit inside the arc.
+  // shorter line under it ("22.8 avg"), so three short lines fit inside the arc.
   const tiny=k<0.58;$('#gauge').classList.toggle('tiny',tiny);
   const sb=$('#liveSub');
-  if(tiny){if(!sb.dataset.full)sb.dataset.full=sb.textContent;const m=sb.dataset.full.match(/· ([\d.]+) average/);
-    const d=sb.dataset.full.match(/[▲▼].*/);
-    sb.textContent=m?`mpg · ${m[1]} avg`:d?d[0]:sb.dataset.full}
+  if(tiny){if(!sb.dataset.full)sb.dataset.full=sb.textContent;const m=sb.dataset.full.match(/^([\d.]+) average/);
+    const d=sb.dataset.full.match(/[▲▼≈].*/);
+    sb.textContent=m?`${m[1]} avg`:d?d[0]:sb.dataset.full}
   else if(sb.dataset.full){sb.textContent=sb.dataset.full;delete sb.dataset.full}
   fs('#gLbl',Math.max(tiny?9.5:10.5,11*k));fs('#liveSub',Math.max(tiny?11:12,13*k));fs('#gEpaT',Math.max(tiny?10:11,11*k));fs('#liveMpg',Math.max(tiny?30:36,66*k));
   // the line under the number must fit between the ends of the arc: shrink it to fit (down to 10.5 px)
@@ -845,6 +857,12 @@ function drawGauge(c,st,mpg,label,sub,idle){
   $('#gTrk').setAttribute('d',gArc(0,1));
   const f=mpg!=null?Math.max(.004,fr(mpg)):0;
   $('#gFil').setAttribute('d',f?gArc(0,f):'');$('#gFil').style.display=f?'':'none';
+  // colour by how this tank compares with the car's average
+  let tone='';if(mpg!=null&&st.avg){const r=mpg/st.avg;tone=r<.95?'g-low':r>1.05?'g-gold':'g-ok'}
+  for(const k of ['g-ok','g-low','g-gold'])$('#gauge').classList.toggle(k,k===tone);
+  const sp=$('#gSpark');sp.innerHTML='';
+  if(tone==='g-gold'&&f){const n=7;for(let i=0;i<n;i++){const a=(210-240*f*(i+.5)/n)*Math.PI/180,rr=GR+(i%2?11:-11),x=GX+rr*Math.cos(a),y=GY-rr*Math.sin(a),z=i%3?.8:1.2;
+    sp.insertAdjacentHTML('beforeend',`<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(z*1.5).toFixed(2)})"><path class="spark" style="animation-delay:${(i*.29).toFixed(2)}s" d="M0-5L1.1-1.1 5 0 1.1 1.1 0 5-1.1 1.1-5 0-1.1-1.1Z"/></g>`)}}
   const [kx,ky]=gPt(f);$('#gKnob').setAttribute('cx',kx);$('#gKnob').setAttribute('cy',ky);$('#gKnob').style.display=f?'':'none';
   const epa=Math.round(epaFor(c,$('#iCity').value!==''?+$('#iCity').value:c.city)||0);$('#gEpa').style.display=epa?'':'none';
   if(epa){const e=fr(epa),a=(210-240*e)*Math.PI/180,cs=Math.cos(a),sn=Math.sin(a);
