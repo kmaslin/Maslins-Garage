@@ -116,13 +116,14 @@ h2{font-size:24px;margin:0 0 10px}
 .gauge .trk{fill:none;stroke:var(--track);stroke-width:12;stroke-linecap:round}
 .gauge .fil{fill:none;stroke:var(--arc);stroke-width:12;stroke-linecap:round;transition:opacity .2s}
 .gauge.idle .fil{opacity:.35}
-/* tank vs the car's average: within 5% green, worse red, better gold (with a shimmer and sparkles) */
+/* tank vs the car's average: within 5% green, worse red, better rainbow (flowing colours and sparkles) */
 .gauge.g-ok .fil{stroke:#2fbf71}.gauge.g-ok .knob{stroke:#2fbf71}
 .gauge.g-low .fil{stroke:#e5484d}.gauge.g-low .knob{stroke:#e5484d}
-.gauge.g-gold .fil{stroke:url(#gGold);filter:drop-shadow(0 0 3px rgba(255,196,60,.75))}.gauge.g-gold .knob{stroke:#e9b63b}
+.gauge.g-gold .fil{stroke:url(#gRbw);filter:drop-shadow(0 0 4px rgba(160,120,255,.7))}.gauge.g-gold .knob{stroke:#b26cff}
 .gauge.idle.g-ok .fil,.gauge.idle.g-low .fil,.gauge.idle.g-gold .fil{opacity:.8}
 #gSpark{display:none;pointer-events:none}.gauge.g-gold #gSpark{display:inline}
-.spark{fill:#fff6cf;stroke:#d99a1e;stroke-width:.5;transform-box:fill-box;transform-origin:center;animation:twk 1.8s ease-in-out infinite;opacity:0}
+.spark{fill:#fff;transform-box:fill-box;transform-origin:center;animation:twk 1.8s ease-in-out infinite;opacity:0}
+#gSpark g:nth-child(7n+1) .spark{fill:#ff6b81}#gSpark g:nth-child(7n+2) .spark{fill:#ffb347}#gSpark g:nth-child(7n+3) .spark{fill:#ffe66d}#gSpark g:nth-child(7n+4) .spark{fill:#5ef08f}#gSpark g:nth-child(7n+5) .spark{fill:#5fd3ff}#gSpark g:nth-child(7n+6) .spark{fill:#9b8cff}#gSpark g:nth-child(7n) .spark{fill:#f08cff}
 @keyframes twk{0%,100%{opacity:0;transform:scale(.3) rotate(0)}45%{opacity:1;transform:scale(1) rotate(45deg)}}
 @media (prefers-reduced-motion:reduce){.spark{animation:none;opacity:.85}}
 .gauge .knob{fill:#fff;stroke:var(--arc);stroke-width:3}.gauge.idle .knob{display:none}
@@ -193,7 +194,7 @@ h2{font-size:24px;margin:0 0 10px}
       <div class="gauge idle" id="gauge">
         <div class="gtop"><div><b id="pName"></b><span id="pModel"></span></div><div class="odo"><b id="odoTxt"></b><button type="button" id="odoSet">Set odometer</button></div></div>
         <svg viewBox="0 -14 250 196" role="img" aria-labelledby="liveMpg liveSub">
-          <defs><linearGradient id="gGold" x1="0" y1="0" x2="1" y2="0" spreadMethod="reflect"><stop offset="0" stop-color="#a87412"/><stop offset=".4" stop-color="#f2c14e"/><stop offset=".5" stop-color="#fff4c2"/><stop offset=".6" stop-color="#f2c14e"/><stop offset="1" stop-color="#a87412"/><animateTransform attributeName="gradientTransform" type="translate" values="-1 0;1 0" dur="2.6s" repeatCount="indefinite"/></linearGradient></defs>
+          <defs><linearGradient id="gRbw" x1="0" y1="0" x2="1" y2="0" spreadMethod="repeat"><stop offset="0" stop-color="#ff3b5c"/><stop offset=".143" stop-color="#ff9f1c"/><stop offset=".286" stop-color="#ffe14d"/><stop offset=".429" stop-color="#3ee07a"/><stop offset=".571" stop-color="#33c3ff"/><stop offset=".714" stop-color="#7b6cff"/><stop offset=".857" stop-color="#e85cff"/><stop offset="1" stop-color="#ff3b5c"/><animateTransform attributeName="gradientTransform" type="translate" values="-1 0;1 0" dur="2s" repeatCount="indefinite"/></linearGradient></defs>
           <path class="trk" id="gTrk"/><path class="fil" id="gFil"/><circle class="knob" id="gKnob" r="6"/><g id="gSpark"></g>
           <g class="epa" id="gEpa"><line id="gEpaL"/><text id="gEpaT"></text></g>
           <text class="glbl" id="gLbl" x="125" y="70" text-anchor="middle">LAST TANK</text>
