@@ -853,7 +853,8 @@ new ResizeObserver(()=>gaugeText()).observe($('#gauge'));
 const GX=125,GY=112,GR=96,gPt=f=>{const a=(210-240*f)*Math.PI/180;return [GX+GR*Math.cos(a),GY-GR*Math.sin(a)]};
 const gArc=(f0,f1)=>{const [x0,y0]=gPt(f0),[x1,y1]=gPt(f1);return `M${x0.toFixed(1)} ${y0.toFixed(1)}A${GR} ${GR} 0 ${(f1-f0)*240>180?1:0} 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`};
 function drawGauge(c,st,mpg,label,sub,idle){
-  const mid=st.avg||c.epa||25,lo=mid*.5,hi=mid*1.5,fr=v=>Math.max(0,Math.min(1,(v-lo)/(hi-lo)));
+  // scale: top dead centre = the car's average; the ends are 25% below and 25% above it (beyond that the bar just stays at the end)
+  const mid=st.avg||c.epa||25,lo=mid*.75,hi=mid*1.25,fr=v=>Math.max(0,Math.min(1,(v-lo)/(hi-lo)));
   $('#gauge').classList.toggle('idle',!!idle||mpg==null);
   $('#gTrk').setAttribute('d',gArc(0,1));
   const f=mpg!=null?Math.max(.004,fr(mpg)):0;
