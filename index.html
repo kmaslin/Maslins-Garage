@@ -158,6 +158,7 @@ h2{font-size:24px;margin:0 0 10px}
 .si .parts{margin-top:4px;color:var(--ink);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .psug{grid-column:1/-1;display:block;width:100%;box-sizing:border-box;margin-top:8px;padding:10px 12px;border:1px solid var(--warn);border-radius:12px;overflow-wrap:anywhere}.psug .psacts{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}.psug .btn{padding:8px 14px;font-size:15px;white-space:nowrap;flex:0 0 auto}
 #draftBar{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 12px;border-radius:12px;border:1px solid var(--warn);background:var(--card);font-size:14px;line-height:1.25;flex:none}#draftBar[hidden]{display:none}.pump:has(#draftBar:not([hidden])) #svcDue{display:none}#draftBar span{flex:1;min-width:0}#draftBar button{flex:none;min-height:34px;padding:0 12px;border-radius:10px;font-size:14px}
+#gauge.tiny #gLbl{display:none}
 #svcDue{display:none;margin:0;padding:7px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:14px;line-height:1.3;cursor:pointer;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#svcDue.on{display:block}#svcDue b{color:var(--warn)}#svcDue.over b{color:var(--bad)}
 #svcSafety h2{margin:0 0 6px}#svcSafety .rc{border-top:1px solid var(--line);padding:10px 0}#svcSafety .rc:first-of-type{border-top:0}
 #svcSafety .rc b{font-size:15px}#svcSafety .tag{display:inline-block;font-size:11px;font-weight:700;padding:1px 6px;border-radius:6px;background:var(--bad);color:#fff;margin-right:6px;vertical-align:1px}
@@ -172,7 +173,7 @@ h2{font-size:24px;margin:0 0 10px}
 .shot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.shot span{position:relative;padding:6px 8px;border-radius:10px;background:#0008;color:#fff;font-size:14px}
 .shot.empty span{background:none;color:var(--mute)}.shot.bad{border:2px solid var(--bad)}.shot.bad span{background:var(--bad)}
 @media (max-height:720px){.hint:has(>.lastrd:only-child){display:none}.cam{width:46px;height:46px}}
-@media (max-height:720px){.pump:has(#svcDue.on) .gauge{min-height:128px}.pump:has(#svcDue.on) .gauge svg{min-height:80px}.pump{gap:6px}.gauge{min-height:150px;padding:8px 12px 4px}.gauge svg{min-height:96px}.gauge.tiny #gLbl{display:none}.gtop b{font-size:15px}.gtop span{font-size:12.5px}.hint{font-size:12.5px}.win{height:56px;padding:5px 10px 3px}.win .kl{font-size:12.5px}.win input{font-size:28px}.win em{font-size:24px}.pgrid{gap:10px 8px}.grades button{height:36px;font-size:14px}.save{height:46px;font-size:18px}.more summary{min-height:34px;font-size:13px}}
+@media (max-height:720px){.pump:has(#svcDue.on) .gauge{min-height:128px}.pump:has(#svcDue.on) .gauge svg{min-height:80px}.pump{gap:6px}.gauge{min-height:150px;padding:8px 12px 4px}.gauge svg{min-height:96px}.gtop b{font-size:15px}.gtop span{font-size:12.5px}.hint{font-size:12.5px}.win{height:56px;padding:5px 10px 3px}.win .kl{font-size:12.5px}.win input{font-size:28px}.win em{font-size:24px}.pgrid{gap:10px 8px}.grades button{height:36px;font-size:14px}.save{height:46px;font-size:18px}.more summary{min-height:34px;font-size:13px}}
 </style>
 <div id="pv" role="dialog" aria-label="Photo"><div class="pvimg"><img id="pvImg" alt=""></div><p class="pvcap" id="pvCap"></p><div class="pvbar"><button type="button" class="btn" id="pvSave">Save to Photos</button><button type="button" class="btn pri" id="pvClose">Close</button></div></div>
 <main>
@@ -822,7 +823,7 @@ function gaugeText(){const sv=$('#gauge svg'),k=sv?.getScreenCTM()?.a;if(!k)retu
   // floors keep the words readable on a small dial without outgrowing it
   // A very small dial (short phone with the service banner showing): drop the "LAST TANK" label and shorten the
   // sub-line, so the number gets the room instead of four lines of text squeezed into the arc.
-  const tiny=k<0.62;$('#gauge').classList.toggle('tiny',tiny);
+  const tiny=k<0.58;$('#gauge').classList.toggle('tiny',tiny);
   // (the label's meaning moves into the sub-line: "last tank · 20.5 avg" / "this tank, mpg")
   const sb=$('#liveSub'),lb=$('#gLbl').textContent.toLowerCase();
   if(tiny){if(!sb.dataset.full)sb.dataset.full=sb.textContent;const m=sb.dataset.full.match(/· ([\d.]+) average/);
